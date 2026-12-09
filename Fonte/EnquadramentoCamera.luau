@@ -62,16 +62,25 @@ local function intersects(part:BasePart,a:Vector3,b:Vector3):boolean
  end
  return true
 end
-function E.choose(model:Model,front:Vector3,viewport:Vector2,fov:number,scene:Model):(CFrame,Vector3,{BasePart})
+function E.decorBetween(scene:Model,a:Vector3,b:Vector3):{BasePart}
+ local result:{BasePart}={}
+ for _,p in ipairs(scene:GetDescendants()) do if p:IsA("BasePart") and p:GetAttribute("Decoracao")==true and intersects(p,a,b) then table.insert(result,p) end end
+ return result
+end
+function E.choose(model:Model,front:Vector3,viewport:Vector2,fov:number,scene:Model,area:Area?,extra:{Vector3}?,frontOnly:boolean?):(CFrame,Vector3,{BasePart})
  local points=E.corners(model)
  if #points==0 then local cf=model:GetPivot();points={cf.Position-V(.5,.5,.5),cf.Position+V(.5,.5,.5)} end
+ if extra then for _,p in ipairs(extra) do table.insert(points,p) end end
  local fallback:CFrame?=nil;local fallbackCenter=Vector3.zero;local fallbackDeco:{BasePart}={};local best=math.huge
  local rp=RaycastParams.new();rp.FilterType=Enum.RaycastFilterType.Exclude;rp.FilterDescendantsInstances={model}
  local decor:{BasePart}={}
  for _,p in ipairs(scene:GetDescendants()) do if p:IsA("BasePart") and p:GetAttribute("Decoracao")==true then table.insert(decor,p) end end
- for _,angle in ipairs({0,18,-18,34,-34,50,-50,70,-70}) do
+ for _,angle in ipairs(if frontOnly then {0,12,-12,24,-24} else {0,18,-18,34,-34,50,-50,70,-70}) do
   local dir=CFrame.Angles(0,math.rad(angle),0):VectorToWorldSpace(front)+V(0,.12+math.abs(angle)*.0015,0)
-  local pose,center=E.fit(points,dir,viewport,fov,E.area())
+  local pose,center=E.fit(points,dir,viewport,fov,area or E.area())
+  local toward=pose.Position-center
+  local horizontal=V(toward.X,0,toward.Z);local frontal=V(front.X,0,front.Z)
+  if frontOnly and horizontal.Magnitude>.001 and frontal.Magnitude>.001 and horizontal.Unit:Dot(frontal.Unit)<math.cos(math.rad(45)) then continue end
   local hit=workspace:Raycast(center,pose.Position-center,rp)
   local blocking:{BasePart}={}
   for _,p in ipairs(decor) do if intersects(p,center,pose.Position) then table.insert(blocking,p) end end
@@ -80,6 +89,9 @@ function E.choose(model:Model,front:Vector3,viewport:Vector2,fov:number,scene:Mo
   if not hit and #blocking==0 then return pose,center,blocking end
  end
  -- Não sacrifica enquadramento. Caso necessário, a decoração pode ser ocultada localmente.
- return assert(fallback),fallbackCenter,fallbackDeco
+ if fallback then return fallback,fallbackCenter,fallbackDeco end
+ -- Caso extremo de área assimétrica: preserve frente e aumente margem; nunca retaguarda.
+ local pose,center=E.fit(points,front+V(0,.12,0),viewport,fov,{left=.20,right=.64,top=.22,bottom=.75},.68)
+ return pose,center,E.decorBetween(scene,center,pose.Position)
 end
 return E

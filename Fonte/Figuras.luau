@@ -1,5 +1,6 @@
 --!strict
 -- A mesma escultura articulada serve para a mão e para o campo. Nenhum asset externo obrigatório.
+local Anime=require(script.Parent.TropasAnime)
 local F={}
 local V=Vector3.new
 local cf=CFrame.new
@@ -23,8 +24,13 @@ local function group(parent:Instance,name:string):Model
  m.WorldPivot=cf()
  return m
 end
-export type Rig={model:Model,body:Model,head:Model,left:Model,right:Model,scale:number,phase:number,family:string,base:CFrame}
+export type Rig={model:Model,body:Model,head:Model,left:Model,right:Model,scale:number,phase:number,family:string,base:CFrame,anime:Anime.Rig?}
 function F.make(parent:Instance,id:string,scale:number,hand:boolean):Rig
+ local custom=Anime.make(parent,id,scale)
+ if custom then
+  local m=custom.model
+  return {model=m,body=m,head=m,left=m,right=m,scale=scale,phase=0,family="NarutoSage",base=cf(),anime=custom}
+ end
  local family=string.match(id,"^%a+") or "Akari"
  if family=="AkariAsc" then family="Akari" end
  local coat=palettes[family] or palettes.Rival
@@ -98,7 +104,8 @@ function F.make(parent:Instance,id:string,scale:number,hand:boolean):Rig
  m:ScaleTo(scale)
  return {model=m,body=body,head=head,left=left,right=right,scale=scale,phase=#id*.79,family=family,base=cf()}
 end
-function F.pose(r:Rig,base:CFrame,t:number,gesture:number,recoil:number,lift:number)
+function F.pose(r:Rig,base:CFrame,t:number,gesture:number,recoil:number,lift:number,attackAge:number?)
+ if r.anime then Anime.pose(r.anime,base,t,attackAge,recoil);r.base=base;return end
  local s=r.scale
  local breathe=math.sin(t*(if r.family=="Goro" then 1.65 else 2.15)+r.phase)
  local sway=math.sin(t*1.3+r.phase)

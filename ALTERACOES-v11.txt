@@ -1,0 +1,60 @@
+V0.11 — alterações a partir da v0.10
+
+NOVOS (5)
+AtaquesAnime.luau
+CameraAtaque.luau
+Cinematica.luau
+HistoricoVisual.luau
+TestsCinematica.luau
+
+MODIFICADOS (10)
+Avatares.luau
+Duelo.client.luau
+EnquadramentoCamera.luau
+Mesa3D.luau
+NarutoRig.luau
+Rasengan.luau
+Servidor.server.luau
+TestsNarutoVisual.luau
+TestsVisuais.luau
+TropasAnime.luau
+
+PRESERVADOS BYTE A BYTE (36)
+Alvos.luau
+AnimeUI.luau
+ArteTerreno.luau
+AudioVFX.luau
+Biomas.luau
+BotAI.luau
+CardCatalog.luau
+CatalogoBiomas.luau
+Config.luau
+Figuras.luau
+Fusao.luau
+Inspecao.luau
+LuckAndSkills.luau
+Mana.luau
+Mao3D.luau
+Marcadores.luau
+MatchState.luau
+Mesa.server.luau
+ModelosBiomas.luau
+ModelosDados.luau
+Mundos.luau
+PoderBase.luau
+PosicoesArena.luau
+PrepararTropas.luau
+Progressao.luau
+Regras.luau
+Selection.luau
+SlotFeedback.luau
+Suporte.luau
+Tests.luau
+TestsArena.luau
+TestsFusao.luau
+TestsInteracao.luau
+TestsNaruto.luau
+TestsPosicoes.luau
+Types.luau
+
+Documentação: README, GUIA, CHANGELOG, docs/CINEMATICA_V11, NARUTO_SAGE, ARQUITETURA e TESTES; gerador de imports, ferramenta de diagnóstico e testes.

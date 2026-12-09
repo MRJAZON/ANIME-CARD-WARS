@@ -1,4 +1,26 @@
+# v0.11.1 — Orientação, retrato e escala (desenvolvimento)
+
+- Referência frontal única +Z, calibração AnimeFront e correção inicial explícita.
+- Diagnóstico de antebraços, pivôs calibráveis, ajustes IK, retrato frontal estável e chakra vinculado à mão.
+- Duelistas com altura corporal-alvo de 11,7 studs, cadeiras/cartas ampliadas e câmera recomposta.
+- Servidor e regras preservados. Homologação real e separação das malhas, se necessária, pendentes.
+
+# v0.11 — Combate cinematográfico (desenvolvimento)
+
+- Naruto: IK de dois segmentos, pivôs calibráveis, diagnóstico e respiração sobre a pose.
+- Duelistas sentados, cadeiras, três cartas em leque, bot próprio e ajuste do POV.
+- Rasengan: 4,50 s, filamentos, onda de impacto e câmera de acompanhamento.
+- Buffer privado online de 24 revisões, HUD no impacto e limpeza da apresentação.
+- Regras e atributos preservados. Homologação no Studio e asset original pendentes.
+
 # Histórico do ANIME CARSS
+
+## v0.10 — Naruto Sage (implementação, homologação pendente)
+
+- Akari@2:2 recebe nome e registro visual Naruto — Modo Sábio, sem rebalanceamento.
+- Template replicado do modelo aprovado; pose cinemática e Rasengan ligados ao combate original.
+- ViewportFrame da carta e opção de arte publicada; diagnóstico de rig e testes no Studio.
+- Não inclui a malha original nem arte PNG oficial: dependem do modelo local aprovado.
 
 Resumo do desenvolvimento anterior; o repositório inicia com snapshot v0.9, não com o histórico Git original de cada edição.
 

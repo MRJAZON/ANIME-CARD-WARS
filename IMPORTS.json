@@ -1,6 +1,6 @@
 {
-  "AnimeCarss-Servidor-v09.rbxmx": {
-    "folder": "AnimeCarssServidorV09",
+  "AnimeCarss-Servidor-v111.rbxmx": {
+    "folder": "AnimeCarssServidorV111",
     "scripts": [
       {
         "name": "Types",
@@ -91,11 +91,26 @@
         "name": "TestsFusao",
         "class": "ModuleScript",
         "source": "TestsFusao.luau"
+      },
+      {
+        "name": "PrepararTropas",
+        "class": "ModuleScript",
+        "source": "PrepararTropas.luau"
+      },
+      {
+        "name": "TestsNaruto",
+        "class": "ModuleScript",
+        "source": "TestsNaruto.luau"
+      },
+      {
+        "name": "HistoricoVisual",
+        "class": "ModuleScript",
+        "source": "HistoricoVisual.luau"
       }
     ]
   },
-  "AnimeCarss-Arena3D-v09.rbxmx": {
-    "folder": "AnimeCarssArenaV09",
+  "AnimeCarss-Arena3D-v111.rbxmx": {
+    "folder": "AnimeCarssArenaV111",
     "scripts": [
       {
         "name": "AnimeUI",
@@ -286,6 +301,66 @@
         "name": "TestsPosicoes",
         "class": "ModuleScript",
         "source": "TestsPosicoes.luau"
+      },
+      {
+        "name": "NarutoRig",
+        "class": "ModuleScript",
+        "source": "NarutoRig.luau"
+      },
+      {
+        "name": "TropasAnime",
+        "class": "ModuleScript",
+        "source": "TropasAnime.luau"
+      },
+      {
+        "name": "Rasengan",
+        "class": "ModuleScript",
+        "source": "Rasengan.luau"
+      },
+      {
+        "name": "TestsNarutoVisual",
+        "class": "ModuleScript",
+        "source": "TestsNarutoVisual.luau"
+      },
+      {
+        "name": "TestsNaruto",
+        "class": "ModuleScript",
+        "source": "TestsNaruto.luau"
+      },
+      {
+        "name": "Cinematica",
+        "class": "ModuleScript",
+        "source": "Cinematica.luau"
+      },
+      {
+        "name": "CameraAtaque",
+        "class": "ModuleScript",
+        "source": "CameraAtaque.luau"
+      },
+      {
+        "name": "TestsCinematica",
+        "class": "ModuleScript",
+        "source": "TestsCinematica.luau"
+      },
+      {
+        "name": "AtaquesAnime",
+        "class": "ModuleScript",
+        "source": "AtaquesAnime.luau"
+      },
+      {
+        "name": "OrientacaoPersonagem",
+        "class": "ModuleScript",
+        "source": "OrientacaoPersonagem.luau"
+      },
+      {
+        "name": "Retrato3D",
+        "class": "ModuleScript",
+        "source": "Retrato3D.luau"
+      },
+      {
+        "name": "TestsOrientacao",
+        "class": "ModuleScript",
+        "source": "TestsOrientacao.luau"
       }
     ]
   }

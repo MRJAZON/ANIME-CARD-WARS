@@ -1,0 +1,12 @@
+ANIME CARD WARS v0.11.1 — resultados locais
+
+PASS: build_imports.py e --check (50 scripts cliente, 21 servidor; XML, dependências e fontes correspondentes).
+PASS: validar_v0111.py — 1.825 combinações matemáticas de orientação; 3.000 IK; 135 projeções de retrato; 432 enquadramentos de arena; 23 módulos preservados byte a byte.
+PASS: validar_local.py — 16.384 pares de fusão (1.152 aceitos, 15.232 recusados), 5 índices/repetições, 1.440 enquadramentos matemáticos.
+PASS: validar_naruto.py — atributos do Naruto, evolução, classe, contrato visual.
+PASS: validar_v09.py — 20 GLB de biomas, 480 exclusões espaciais, 1.296 centros de slots e 72 enquadramentos, IDs 24/36/48.
+PASS: validar_v011.py — 27.006 pesos da linha de tempo, 2.000 configurações IK, buffer visual, contrato de apresentação; 630 enquadramentos de ataque e 144 composições históricas.
+
+Natureza dos testes: Python/NumPy, adaptação de trechos Luau para Lua, integridade estrutural. Não se executou Roblox Studio nem um compilador Luau completo. Não se verificou a geometria do Naruto, a pose real, oclusões, aparência do contorno no ViewportFrame, nem multiplayer real. Os novos testes Luau foram incluídos para execução manual, não executados aqui.
+
+Não houve alterações no dano, atributos, mana, turnos, fusão ou biomas. Rasengan (timeline e efeitos) permanece idêntico; integração posicional do chakra usa a mão até o impacto. Servidor v0.11 compatível.

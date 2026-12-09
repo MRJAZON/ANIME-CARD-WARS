@@ -1,0 +1,15 @@
+ANIME CARD WARS v0.10 - validação local
+Base Git: 5034cfa223d334f02f05428773582ae4a1d03d00
+
+EXECUTADO
+- Comparação de 10 hashes Git dos arquivos de integração e manifesto da v0.9: idênticos ao commit remoto.
+- Catálogo: única diferença de dados: nome e visual de Akari@2:2. Custo 2, ATQ 5, PV 4, mundo 2, tier 2, Duelista/Ofensiva e minRound 3 preservados.
+- validar_naruto.py: 8 atributos/contratos, evolução para/de Naruto e rejeição de combinações inválidas; verificação estrutural da separação de dano/efeitos.
+- validar_local.py: 16.384 combinações de fusão (1.152 válidas e 15.232 recusadas), 5 casos de índices/repetição; 1.440 caixas/resoluções/FOV.
+- validar_v09.py: 20 GLB lidos; 480 testes de exclusão espacial; 72 enquadramentos estratégicos; 1.296 projeções de slots; 24/36/48 IDs distintos.
+- build_imports.py --check: 43 scripts no cliente, 20 no servidor, nomes e dependências internas conferidos.
+
+NÃO EXECUTADO
+- Compilador/analisador Luau real, Roblox Studio, modelo Naruto aprovado, renderização, rig físico, pose/colisões visuais, animações, captura PNG, multiplayer e desempenho real.
+- TestsNaruto e TestsNarutoVisual foram adicionados para execução manual no Studio, não marcados como aprovados.
+- Testes adaptados Lua/Python não equivalem a execução Luau nem certificam qualidade da arte.

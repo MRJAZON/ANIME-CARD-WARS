@@ -1,5 +1,5 @@
 --!strict
--- Controlador da v0.9. Regras valida a ação antes de a mesa apresentar o resultado.
+-- Controlador da v0.11.1; protocolo v0.11 preservado. Regras valida a ação antes de a mesa apresentar o resultado.
 local T=require(script.Parent.Types)
 local Worlds=require(script.Parent.Mundos)
 local R=require(script.Parent.Regras)
@@ -8,7 +8,7 @@ local Cards=require(script.Parent.CardCatalog).cards
 local Powers=require(script.Parent.PoderBase)
 local Fusion=require(script.Parent.Fusao)
 local Players=game:GetService("Players")
-local remote=game:GetService("ReplicatedStorage"):WaitForChild("AnimeCarssV09RPC",10) :: RemoteFunction?
+local remote=game:GetService("ReplicatedStorage"):WaitForChild("AnimeCarssV11RPC",10) :: RemoteFunction?
 local Pick=require(script.Parent.Selection)
 local UI=require(script.Parent.AnimeUI)
 local FX=require(script.Parent.AudioVFX)
@@ -82,7 +82,7 @@ local render:()->()
 local choose:(number,number)->()
 local botTurn:()->()
 local submit:(T.Action)->()
-local update:(number?)->()
+local update:(number?,boolean?)->()
 local function name(i:number):string
  if online then return if i==seat then "Você" else "Rival online" end
  if solo then return if i==1 then "Você" else "Bot" end
@@ -125,7 +125,7 @@ local function setNotice(msg:string)
  notice=msg
  local h=hint;if h then h.Text=msg end
 end
-update=function(newAt:number?)
+update=function(newAt:number?,freezeHP:boolean?)
  local stageNow=stage;local r=rack
  if not stageNow or not r then return end
  local me=g.players[seat]
@@ -137,11 +137,13 @@ update=function(newAt:number?)
    local foe=g.players[3-id].field[lane]
    if foe and not R.defender(g,id,lane) and R.ready(g,foe) then threatened=true;break end
   end
-  c.Text=name(id).."   "..p.hpAtual.."/"..p.hpMaximo.." HP"..(if threatened then "  ⚠" else "")
-  b.BackgroundColor3=Color3.fromRGB(128,242,142)
-  Tween:Create(b,TweenInfo.new(.28),{Size=UDim2.fromScale(p.hpAtual/p.hpMaximo,1)}):Play()
-  if prevHP[id] and p.hpAtual<prevHP[id] then FX.pulse(c,"impact") end
-  prevHP[id]=p.hpAtual
+  if not freezeHP then
+   c.Text=name(id).."   "..p.hpAtual.."/"..p.hpMaximo.." HP"..(if threatened then "  ⚠" else "")
+   b.BackgroundColor3=Color3.fromRGB(128,242,142)
+   Tween:Create(b,TweenInfo.new(.28),{Size=UDim2.fromScale(p.hpAtual/p.hpMaximo,1)}):Play()
+   if prevHP[id] and p.hpAtual<prevHP[id] then FX.pulse(c,"impact") end
+   prevHP[id]=p.hpAtual
+  end
  end
  local ref=g.cfg.profile=="Referência"
  local resource=if ref then 3-me.entries else me.mana
@@ -161,6 +163,14 @@ update=function(newAt:number?)
  end
  stageNow.highlight(slot,if supportMode then 0 else att,targetPick.target)
  r.set(me.hand,resource,slot,ref,allowed(),newAt)
+end
+-- Serializa a apresentação: busy bloqueia ações/polling; falhas liberam a câmera e o HUD.
+local function present(st:Stage,actor:number,a:T.Action,e:T.Event?,point:Vector2?,heal:number?):number
+ local ok,duration=pcall(function()
+  return st.animate(actor,a,e,point,heal,function() if stage==st then update(nil) end end)
+ end)
+ if ok then return duration end
+ warn("[ANIME] Falha na apresentação: "..tostring(duration));st.cancelAnimation();return .05
 end
 local function cancelSelection()
  if busy or page~="duel" then return end
@@ -300,7 +310,8 @@ submit=function(a:T.Action)
  if data and data.last then a=data.last.action end
  local e:T.Event?=if data and data.last then data.last.event else nil
  local st=stage
- if st then st.animate(actor,a,e,from,if a.kind=="support" then tonumber(string.match(msg,"%+(%d+)")) else nil) end
+ local delayTime=if a.kind=="attack" then .86 elseif a.kind=="endTurn" then .56 else .44
+ if st then delayTime=present(st,actor,a,e,from,if a.kind=="support" then tonumber(string.match(msg,"%+(%d+)")) else nil) end
  FX.play(if a.kind=="attack" and e and string.sub(e.target,1,7)=="Jogador" then "direct" else a.kind)
  reset()
  notice=msg
@@ -314,9 +325,9 @@ submit=function(a:T.Action)
   added=oldCount+1
   notice=if profile=="Progressão" and g.round==3 then "Dois novos mundos · "..g.lanes.." colunas" else "Rodada "..g.round.." · recursos atualizados."
  end
- update(added)
+ update(added,a.kind=="attack" and e~=nil and st~=nil)
  local ticket=guard
- task.delay(if a.kind=="attack" then .86 elseif a.kind=="endTurn" then .56 else .44,function()
+ task.delay(delayTime,function()
   if ticket~=guard then return end
   busy=false
   if g.winner~=0 then
@@ -326,7 +337,7 @@ submit=function(a:T.Action)
    return
   end
   if not solo and not online and a.kind=="endTurn" then page="pass";render();return end
-  if st then st.sync(seat) end
+  if st then st.sync(seat);st.cancelAnimation() end
   update(nil)
   if solo and g.turn==2 then botTurn() end
  end)
@@ -424,21 +435,26 @@ task.spawn(function()
  while gui.Parent do
   task.wait(.55)
   if online and root.Visible and not busy and (page=="queue" or page=="worlds" or page=="duel") then
-   local ok,_,data,assigned=rpc("state",{})
+   local ok,_,data,assigned=rpc("state",if page=="duel" then {since=g.rev} else {})
    if ok and data and not busy and (page=="queue" or data.rev>g.rev) then
     local previous=g.rev;local oldPage=page;local oldRound=g.round;local oldCount=#g.players[seat].hand
     seat=assigned or seat;hydrate(data);reset();worldPicks={}
-    if g.winner~=0 then page="result";release();render()
+    if g.winner~=0 then
+     local st=stage
+     if oldPage=="duel" and st and data.last and data.last.rev>previous and data.last.actor~=seat and data.last.action.kind=="attack" then
+      busy=true;local ticket=guard;local duration=present(st,data.last.actor,data.last.action,data.last.event,nil,nil)
+      task.delay(duration,function() if guard==ticket and stage==st then busy=false;page="result";release();render() end end)
+     else page="result";release();render() end
     elseif g.choosing~=0 then page="worlds";render()
     elseif oldPage~="duel" then page="duel";render()
     else
      local st=stage
      if st and data.last and data.last.rev>previous and data.last.actor~=seat and oldRound==g.round then
-      st.animate(data.last.actor,data.last.action,data.last.event,nil,if data.last.action.kind=="support" then tonumber(string.match(data.last.message or "","%+(%d+)")) else nil)
-      local currentRev=g.rev;busy=true
-      task.delay(.86,function() busy=false;if stage==st and g.rev==currentRev then st.sync(seat);update(nil) end end)
+      local duration=present(st,data.last.actor,data.last.action,data.last.event,nil,if data.last.action.kind=="support" then tonumber(string.match(data.last.message or "","%+(%d+)")) else nil)
+      local currentRev=g.rev;local ticket=guard;busy=true
+      task.delay(duration,function() if guard==ticket and stage==st and g.rev==currentRev then busy=false;st.sync(seat);st.cancelAnimation();update(nil) end end)
      elseif st then st.sync(seat) end
-     notice=if data.last then data.last.message else "Partida atualizada.";update(if g.round>oldRound then oldCount+1 else nil)
+     notice=if data.last then data.last.message else "Partida atualizada.";update(if g.round>oldRound then oldCount+1 else nil,busy and data.last and data.last.action.kind=="attack")
     end
    end
   end

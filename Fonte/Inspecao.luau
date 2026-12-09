@@ -18,7 +18,7 @@ function I.open(root:Frame,g:T.Match,owner:number,lane:number,seat:number,onClos
  UI.tile(panel,(c.category or c.role).." · "..(if c.world then W.names[c.world] else "Livre"),.04,.28,.92,.09,UI.panel,nil)
  UI.tile(panel,"⚔ "..c.atk.." ATQ",.04,.39,.45,.13,UI.enemy,nil)
  UI.tile(panel,"♥ "..u.pv.."/"..c.pv.." PV",.51,.39,.45,.13,UI.ally,nil)
- local skill=if c.category=="Suporte" and g.cfg.profile=="Arena" then "Suporte: cura 2 PV de um aliado ferido." elseif c.producer then "Produção: +"..c.producer.." mana (conforme modo)." else "Sem habilidade ativa adicional."
+ local skill=if c.visual=="NarutoSage" then "Rasengan: apresentação visual do ataque normal (sem dano adicional)." elseif c.category=="Suporte" and g.cfg.profile=="Arena" then "Suporte: cura 2 PV de um aliado ferido." elseif c.producer then "Produção: +"..c.producer.." mana (conforme modo)." else "Sem habilidade ativa adicional."
  UI.tile(panel,skill.."\nEfeitos/bônus persistentes: não registrados neste sistema.",.04,.55,.92,.20,UI.panel,nil)
  local ready=R.ready(g,u) and g.turn==owner and g.winner==0 and g.choosing==0
  UI.tile(panel,if ready then "Pronto para atacar" else "Ataque indisponível",.04,.77,.92,.09,UI.panel,nil)

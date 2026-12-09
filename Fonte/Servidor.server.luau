@@ -6,15 +6,17 @@ local R=require(script.Parent.Regras)
 local T=require(script.Parent.Types)
 local Config=require(script.Parent.Config)
 local Bot=require(script.Parent.BotAI)
-local remote=Instance.new("RemoteFunction");remote.Name="AnimeCarssV09RPC";remote.Parent=RS
-type Session={g:T.Match,mode:string,users:{Player},last:any}
+local History=require(script.Parent.HistoricoVisual)
+require(script.Parent.PrepararTropas).prepare()
+local remote=Instance.new("RemoteFunction");remote.Name="AnimeCarssV11RPC";remote.Parent=RS
+type Session={g:T.Match,mode:string,users:{Player},last:any,history:{[Player]:History.Queue}}
 local sessions:{[Player]:Session}={}
 local waiting:Player?=nil
 local lastCall:{[Player]:number}={}
 local lastState:{[Player]:number}={}
 local function new(mode:string,users:{Player},profile:string,luck:string):Session
- local s:Session={g=R.new(Config.make(profile,luck)),mode=mode,users=users,last=nil}
- for _,p in ipairs(users) do sessions[p]=s end
+ local s:Session={g=R.new(Config.make(profile,luck)),mode=mode,users=users,last=nil,history={}}
+ for _,p in ipairs(users) do sessions[p]=s;s.history[p]={} end
  return s
 end
 local function seat(s:Session,p:Player):number return table.find(s.users,p) or 1 end
@@ -40,7 +42,7 @@ end
 local function detach(p:Player)
  if waiting==p then waiting=nil end
  local s=sessions[p];sessions[p]=nil
- if s and s.mode=="online" and s.g.winner==0 then s.g.winner=3-seat(s,p);s.g.rev+=1 end
+ if s and s.mode=="online" and s.g.winner==0 then s.g.winner=3-seat(s,p);s.g.rev+=1;table.clear(s.history) end
 end
 Players.PlayerRemoving:Connect(function(p) detach(p);lastCall[p]=nil;lastState[p]=nil end)
 local function integer(v:any,lo:number,hi:number):boolean return type(v)=="number" and v%1==0 and v>=lo and v<=hi end
@@ -98,5 +100,13 @@ remote.OnServerInvoke=function(p:Player,cmd:any,args:any)
   if #g.log>300 then local retained={} for i=#g.log-199,#g.log do table.insert(retained,g.log[i]) end;g.log=retained end
  elseif cmd~="start" and cmd~="state" then return false,"Comando desconhecido."
  end
- return ok,msg,snapshot(s,p),assigned
+ -- O cliente recebe revisões contíguas durante o duelo: um ataque por vez, mesmo após latência.
+ if s.mode=="online" and ok and (cmd=="select" or cmd=="action") then
+  for _,viewer in ipairs(s.users) do local queue=s.history[viewer];if queue then History.push(queue,snapshot(s,viewer)) end end
+ end
+ local latest=snapshot(s,p)
+ if cmd=="state" and s.mode=="online" and integer(args.since,0,g.rev) then
+  local queue=s.history[p];if queue then latest=History.next(queue,args.since,latest) end
+ end
+ return ok,msg,latest,assigned
 end
