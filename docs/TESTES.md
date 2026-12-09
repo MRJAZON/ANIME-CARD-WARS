@@ -1,0 +1,46 @@
+# Testes e homologação
+
+O relatório original [VALIDACAO.txt](../VALIDACAO.txt) registra testes locais da v0.9. Não é comprovação de execução no motor Roblox.
+
+## Offline
+
+Instale Python 3, `numpy`, `trimesh` e `Pillow` (`python -m pip install -r requirements.txt`). Instale TeX Live com `texlua` acessível no PATH para executar os scripts históricos de testes que adaptam pequenos trechos de Luau para Lua. No Windows, uma alternativa é usar WSL ou ambiente Linux. Execute da raiz:
+
+```sh
+python Testes/build_imports.py --check
+python Testes/validar_v09.py
+python Testes/validar_local.py
+```
+
+`validar_v09` verifica 20 GLB, zonas de exclusão, projeções e índices; a comparação com v0.8 só ocorre se a pasta irmã `v08/Fonte` estiver disponível. `validar_local` testa combinações de fusão e projeção de caixas, não o motor completo. `build_imports` verifica XML, fontes e dependências. O empacotador histórico `empacotar.py` necessita de arquivos da v0.8; para uso normal em equipe prefira `build_imports.py`, independente da versão anterior.
+
+## No Studio (pendente de homologação)
+
+Durante Play, antes de abrir o duelo, execute na barra de comando do cliente:
+
+```lua
+local p=game.Players.LocalPlayer.PlayerScripts.AnimeCarssArenaV09
+print(table.concat(require(p.TestsPosicoes).run(),"\n"))
+print(table.concat(require(p.TestsVisuais).run(),"\n"))
+print(table.concat(require(p.TestsInteracao).run(),"\n"))
+```
+
+No servidor:
+
+```lua
+local p=game.ServerScriptService.AnimeCarssServidorV09
+print(table.concat(require(p.TestsArena).run(),"\n"))
+print(table.concat(require(p.TestsFusao).run(),"\n"))
+```
+
+Verifique as assinaturas dos módulos ao atualizar a versão. Teste também em duas janelas de cliente do mesmo servidor: pareamento, mundo, turno, ações, segredo da mão, desconexão. Verifique Saída e Script Analysis Luau. Valide:
+
+- [ ] Início: 12 HP, 3 mana, 4 cartas e 2 mundos.
+- [ ] Progressão 3/5/7/9, compra, mundos e saldo acumulado.
+- [ ] Todos os oito biomas: 6 casas distintas, 0/1/2/5/6 ocupadas, afinidade, troca confirmada e retaguarda.
+- [ ] Fusão compatível/incompatível, mudança de alvo, clique duplo lógico, suporte e poderes.
+- [ ] Inspeção frontal com acessórios e obstáculos; HUD não corta cabeça/pés nem posições.
+- [ ] Aparência e proporção dos modelos, efeito holográfico, desktop/mobile e 48 tropas.
+- [ ] Partida longa, desconexão e limpeza do HUD/arena.
+
+Registre resultado, versão/commit, modo, resolução, passos e captura se relevante. Não aprove arte sem observar a renderização real.

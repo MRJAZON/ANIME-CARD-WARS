@@ -1,0 +1,77 @@
+# Arquitetura técnica
+
+Luau `--!strict`, comentários em português, módulos Roblox irmãos em duas árvores. A fonte está em `Fonte/` e é compartilhada para evitar divergências. O manifesto `IMPORTS.json` descreve exatamente o que vai em cada RBXMX; o pacote contém 40 fontes únicas, 38 scripts no cliente e 18 no servidor (há módulos duplicados na distribuição).
+
+```mermaid
+flowchart TD
+  Input[HUD / mão / clique / arraste] --> Client[Duelo.client]
+  Client --> Preview[Regras.check / Alvos / Selection]
+  Client -->|RemoteFunction + revisão| Server[Servidor.server]
+  Server --> Core[Regras.apply / selectWorlds]
+  Core --> State[MatchState / Types]
+  Core --> Systems[CardCatalog / Mana / Progressao / Mundos / Fusao / Suporte / PoderBase]
+  Core --> Events[LuckAndSkills]
+  Server -->|snapshot filtrado| Client
+  Client --> Scene[Mesa3D / Biomas / Figuras / Marcadores / EnquadramentoCamera]
+  Client --> UI[AnimeUI / Mao3D / Inspecao / AudioVFX]
+```
+
+## Responsabilidades dos arquivos
+
+| Arquivos | Função |
+|---|---|
+| `Types`, `Config`, `MatchState` | Contratos tipados, configuração, estado, gerador aleatório por partida |
+| `Progressao`, `Mana`, `Mundos` | Marcos de rodada, saldo, seleção e mapeamento lógico |
+| `CardCatalog`, `Fusao` | Catálogo e mutação validada de mão |
+| `Regras`, `Suporte`, `PoderBase` | Validação e execução de ações, combate, cura, poder e vitória |
+| `LuckAndSkills`, `BotAI` | Eventos, cálculo de dano, IA heurística que usa Regras.check |
+| `Servidor.server` | Sessões, pareamento local ao servidor, RPC, snapshots e proteção de ações |
+| `Duelo.client`, `Selection`, `Alvos` | Controlador da sessão, seleção e confirmação de ações |
+| `AnimeUI`, `Mao3D`, `Inspecao` | HUD, mão 3D, arraste e detalhes da tropa |
+| `Mesa3D`, `PosicoesArena`, `SlotFeedback`, `Marcadores` | Arena, coordenadas, hitboxes, feedback, seleção e animações |
+| `Biomas`, `CatalogoBiomas`, `ModelosBiomas`, `ModelosDados` | Composição dos terrenos, biblioteca nativa e modelos opcionais |
+| `Figuras`, `Avatares`, `AudioVFX`, `EnquadramentoCamera` | Personagens, avatares, feedback e enquadramento |
+| `ArteTerreno` | Recurso de arte anterior preservado, não é o piso principal da v0.9 |
+| `Mesa.server` | Script opcional legado para desativar avatar; não integra os RBXMX atuais |
+| `Tests`, `TestsArena`, `TestsFusao`, `TestsInteracao`, `TestsPosicoes`, `TestsVisuais` | Testes de regras, interações, posições e câmera |
+
+## Instâncias Roblox
+
+- `ServerScriptService/AnimeCarssServidorV09/Servidor` (Script).
+- `StarterPlayer/StarterPlayerScripts/AnimeCarssArenaV09/Duelo` (LocalScript), com módulos irmãos.
+- `ReplicatedStorage/AnimeCarssV09RPC` (RemoteFunction criada pelo servidor).
+- `ReplicatedStorage/AnimeCarssModelosV09` (pasta opcional de modelos importados).
+- `PlayerGui/AnimeCarssHUD` (ScreenGui criada pelo cliente).
+
+Não rode versões diferentes juntas. Cliente e servidor precisam usar o mesmo identificador de RPC e os mesmos módulos compartilhados.
+
+## Protocolo RPC (v0.9)
+
+`InvokeServer(cmd, args)` retorna `ok, mensagem, snapshot?, assento?`. Comandos:
+
+| Comando | Parâmetros |
+|---|---|
+| start | mode: bot/local/online; profile; luck |
+| select | actor, rev, a (id de mundo), b (segundo inicial), power (inicial) |
+| action | rev, action: kind, lane?, target?, card?, second? |
+| bot | rev (turno do bot, ação escolhida no servidor) |
+| state | tabela vazia, consulta de estado |
+| leave | tabela vazia, encerra vínculo |
+
+Ações: `summon`, `swap`, `evolve` (legado), `attack`, `support`, `fusion`, `power`, `endTurn`. Índices base 1. O servidor valida propriedade da sessão, assento, turno, fase, revisão, índices e regras antes de aplicar mutações. Rate limit de 55 ms para consultas e ações em buckets separados. Não enviar saldo, dano ou atributos calculados pelo cliente. O snapshot serializa o campo esparso como lista de unidades com `lane`; o cliente reconstrói o mapa. Mão/deck e escolhas do rival recebem filtragem no online; logs de fusão do rival são ocultos. Não tratar isso como auditoria de segurança completa.
+
+## Estado de partida
+
+`Match`: jogadores, turno, rodada, número de posições, fase choosing, vencedor, revisão, configuração, log, RNG e hooks. `Side`: mundos, ofertas, escolhas, HP, mana, gasto, crédito, entradas, poder equipado/rodada de uso, mão, deck e campo. `Unit`: id de catálogo, dono, posição, PV, rodada de entrada, rodada da última ação/farm. `Action`: intenção, não resultado. A revisão aumenta a cada ação aceita e impede repetição de intenções antigas. As cartas na mão são IDs de catálogo indexados por posição; não há UUID persistente de instância.
+
+## Separação lógica e visual
+
+A renderização local nunca decide dano, saldo ou resultado. O cliente calcula previews com módulos compartilhados, solicita ação e anima o resultado autoritativo. Inspeção, arraste, seleção, câmera e biomas não devem modificar o estado de partida. Na expansão, mantenha índices lógicos e dados das tropas; reconstruir somente arte que mudou. A arena usa dimensões de `PosicoesArena` (passo 12 studs, meio comprimento 10,3, distância lateral 2,1, profundidades 1,75/4,95/8,15) e `Mundos` para IDs. A exclusão visual é uma política de layout, não regra de jogo.
+
+## Como estender
+
+- Carta: altere `CardCatalog` e verifique IDs, classe, nível, evolução, aparência em `Figuras` e os testes de catálogo.
+- Poder: inclua definição/efeito em `PoderBase`, UI de seleção e feedback; valide recarga, custo, vitória e snapshots.
+- Mundo: sincronize lista/ID em `Mundos`, catálogo de cartas, arte/composição, escolhas, limites do RPC e testes. O código atual pressupõe oito mundos em vários pontos.
+- Combate: altere `Regras` primeiro, depois feedback/UI/bot; não adicione dano no cliente.
+- Visual: mantenha `CanQuery`/colisões e zonas reservadas, não altere IDs lógicos.

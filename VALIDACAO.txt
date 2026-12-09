@@ -1,0 +1,14 @@
+VALIDAÇÃO LOCAL — V0.9
+
+20 arquivos GLB: lidos, geometria finita e componentes conferidos.
+480 testes de exclusão espacial: 8 biomas, 2 orientações, 5 grupos por terreno, 6 zonas reservadas.
+72 enquadramentos estratégicos; 1296 centros de slots projetados e raios matemáticos dentro das hitboxes.
+Mapeamento: 24/36/48 IDs distintos; lados, fileiras e profundidades conferidos.
+15 módulos de regras e interação idênticos byte a byte à v0.8.
+Fusão: 1152 pares válidos, 15232 inválidos; 16384 mutações/recusas e 5 casos de índices/repetição.
+Câmera: 1440 combinações matemáticas de caixas/resoluções/FOV; todos os 8 cantos na área segura.
+
+AnimeCarss-Arena3D-v09.rbxmx: 38 scripts; XML, dependências e correspondência das fontes verificados.
+AnimeCarss-Servidor-v09.rbxmx: 18 scripts; XML, dependências e correspondência das fontes verificados.
+
+PENDENTE: execução de TestsPosicoes, TestsVisuais, TestsArena, TestsFusao no Studio; compilação Luau estrita; clique e toque reais; qualidade gráfica, multiplayer e desempenho. Não houve motor Roblox neste ambiente.

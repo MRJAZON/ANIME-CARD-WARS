@@ -1,0 +1,47 @@
+NOVOS (6)
+CatalogoBiomas.luau
+ModelosBiomas.luau
+ModelosDados.luau
+PosicoesArena.luau
+SlotFeedback.luau
+TestsPosicoes.luau
+
+MODIFICADOS (6)
+Biomas.luau
+Duelo.client.luau
+EnquadramentoCamera.luau
+Mesa3D.luau
+Servidor.server.luau
+TestsVisuais.luau
+
+PRESERVADOS BYTE A BYTE (28)
+Alvos.luau
+AnimeUI.luau
+ArteTerreno.luau
+AudioVFX.luau
+Avatares.luau
+BotAI.luau
+CardCatalog.luau
+Config.luau
+Figuras.luau
+Fusao.luau
+Inspecao.luau
+LuckAndSkills.luau
+Mana.luau
+Mao3D.luau
+Marcadores.luau
+MatchState.luau
+Mesa.server.luau
+Mundos.luau
+PoderBase.luau
+Progressao.luau
+Regras.luau
+Selection.luau
+Suporte.luau
+Tests.luau
+TestsArena.luau
+TestsFusao.luau
+TestsInteracao.luau
+Types.luau
+
+20 GLB originais, catálogo, gerador, prévia e testes novos.

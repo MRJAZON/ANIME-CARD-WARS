@@ -1,0 +1,292 @@
+{
+  "AnimeCarss-Servidor-v09.rbxmx": {
+    "folder": "AnimeCarssServidorV09",
+    "scripts": [
+      {
+        "name": "Types",
+        "class": "ModuleScript",
+        "source": "Types.luau"
+      },
+      {
+        "name": "Config",
+        "class": "ModuleScript",
+        "source": "Config.luau"
+      },
+      {
+        "name": "Progressao",
+        "class": "ModuleScript",
+        "source": "Progressao.luau"
+      },
+      {
+        "name": "Mana",
+        "class": "ModuleScript",
+        "source": "Mana.luau"
+      },
+      {
+        "name": "CardCatalog",
+        "class": "ModuleScript",
+        "source": "CardCatalog.luau"
+      },
+      {
+        "name": "Mundos",
+        "class": "ModuleScript",
+        "source": "Mundos.luau"
+      },
+      {
+        "name": "MatchState",
+        "class": "ModuleScript",
+        "source": "MatchState.luau"
+      },
+      {
+        "name": "LuckAndSkills",
+        "class": "ModuleScript",
+        "source": "LuckAndSkills.luau"
+      },
+      {
+        "name": "Fusao",
+        "class": "ModuleScript",
+        "source": "Fusao.luau"
+      },
+      {
+        "name": "Suporte",
+        "class": "ModuleScript",
+        "source": "Suporte.luau"
+      },
+      {
+        "name": "PoderBase",
+        "class": "ModuleScript",
+        "source": "PoderBase.luau"
+      },
+      {
+        "name": "Regras",
+        "class": "ModuleScript",
+        "source": "Regras.luau"
+      },
+      {
+        "name": "BotAI",
+        "class": "ModuleScript",
+        "source": "BotAI.luau"
+      },
+      {
+        "name": "Selection",
+        "class": "ModuleScript",
+        "source": "Selection.luau"
+      },
+      {
+        "name": "Tests",
+        "class": "ModuleScript",
+        "source": "Tests.luau"
+      },
+      {
+        "name": "TestsArena",
+        "class": "ModuleScript",
+        "source": "TestsArena.luau"
+      },
+      {
+        "name": "Servidor",
+        "class": "Script",
+        "source": "Servidor.server.luau"
+      },
+      {
+        "name": "TestsFusao",
+        "class": "ModuleScript",
+        "source": "TestsFusao.luau"
+      }
+    ]
+  },
+  "AnimeCarss-Arena3D-v09.rbxmx": {
+    "folder": "AnimeCarssArenaV09",
+    "scripts": [
+      {
+        "name": "AnimeUI",
+        "class": "ModuleScript",
+        "source": "AnimeUI.luau"
+      },
+      {
+        "name": "AudioVFX",
+        "class": "ModuleScript",
+        "source": "AudioVFX.luau"
+      },
+      {
+        "name": "BotAI",
+        "class": "ModuleScript",
+        "source": "BotAI.luau"
+      },
+      {
+        "name": "CardCatalog",
+        "class": "ModuleScript",
+        "source": "CardCatalog.luau"
+      },
+      {
+        "name": "Config",
+        "class": "ModuleScript",
+        "source": "Config.luau"
+      },
+      {
+        "name": "Duelo",
+        "class": "LocalScript",
+        "source": "Duelo.client.luau"
+      },
+      {
+        "name": "Figuras",
+        "class": "ModuleScript",
+        "source": "Figuras.luau"
+      },
+      {
+        "name": "LuckAndSkills",
+        "class": "ModuleScript",
+        "source": "LuckAndSkills.luau"
+      },
+      {
+        "name": "Mao3D",
+        "class": "ModuleScript",
+        "source": "Mao3D.luau"
+      },
+      {
+        "name": "MatchState",
+        "class": "ModuleScript",
+        "source": "MatchState.luau"
+      },
+      {
+        "name": "Mesa3D",
+        "class": "ModuleScript",
+        "source": "Mesa3D.luau"
+      },
+      {
+        "name": "Mundos",
+        "class": "ModuleScript",
+        "source": "Mundos.luau"
+      },
+      {
+        "name": "Regras",
+        "class": "ModuleScript",
+        "source": "Regras.luau"
+      },
+      {
+        "name": "Selection",
+        "class": "ModuleScript",
+        "source": "Selection.luau"
+      },
+      {
+        "name": "Tests",
+        "class": "ModuleScript",
+        "source": "Tests.luau"
+      },
+      {
+        "name": "TestsArena",
+        "class": "ModuleScript",
+        "source": "TestsArena.luau"
+      },
+      {
+        "name": "TestsVisuais",
+        "class": "ModuleScript",
+        "source": "TestsVisuais.luau"
+      },
+      {
+        "name": "Types",
+        "class": "ModuleScript",
+        "source": "Types.luau"
+      },
+      {
+        "name": "Progressao",
+        "class": "ModuleScript",
+        "source": "Progressao.luau"
+      },
+      {
+        "name": "Mana",
+        "class": "ModuleScript",
+        "source": "Mana.luau"
+      },
+      {
+        "name": "Fusao",
+        "class": "ModuleScript",
+        "source": "Fusao.luau"
+      },
+      {
+        "name": "Suporte",
+        "class": "ModuleScript",
+        "source": "Suporte.luau"
+      },
+      {
+        "name": "PoderBase",
+        "class": "ModuleScript",
+        "source": "PoderBase.luau"
+      },
+      {
+        "name": "Biomas",
+        "class": "ModuleScript",
+        "source": "Biomas.luau"
+      },
+      {
+        "name": "Avatares",
+        "class": "ModuleScript",
+        "source": "Avatares.luau"
+      },
+      {
+        "name": "Alvos",
+        "class": "ModuleScript",
+        "source": "Alvos.luau"
+      },
+      {
+        "name": "Inspecao",
+        "class": "ModuleScript",
+        "source": "Inspecao.luau"
+      },
+      {
+        "name": "Marcadores",
+        "class": "ModuleScript",
+        "source": "Marcadores.luau"
+      },
+      {
+        "name": "TestsInteracao",
+        "class": "ModuleScript",
+        "source": "TestsInteracao.luau"
+      },
+      {
+        "name": "ArteTerreno",
+        "class": "ModuleScript",
+        "source": "ArteTerreno.luau"
+      },
+      {
+        "name": "EnquadramentoCamera",
+        "class": "ModuleScript",
+        "source": "EnquadramentoCamera.luau"
+      },
+      {
+        "name": "TestsFusao",
+        "class": "ModuleScript",
+        "source": "TestsFusao.luau"
+      },
+      {
+        "name": "ModelosDados",
+        "class": "ModuleScript",
+        "source": "ModelosDados.luau"
+      },
+      {
+        "name": "ModelosBiomas",
+        "class": "ModuleScript",
+        "source": "ModelosBiomas.luau"
+      },
+      {
+        "name": "CatalogoBiomas",
+        "class": "ModuleScript",
+        "source": "CatalogoBiomas.luau"
+      },
+      {
+        "name": "PosicoesArena",
+        "class": "ModuleScript",
+        "source": "PosicoesArena.luau"
+      },
+      {
+        "name": "SlotFeedback",
+        "class": "ModuleScript",
+        "source": "SlotFeedback.luau"
+      },
+      {
+        "name": "TestsPosicoes",
+        "class": "ModuleScript",
+        "source": "TestsPosicoes.luau"
+      }
+    ]
+  }
+}

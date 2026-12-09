@@ -1,0 +1,69 @@
+--!strict
+-- Teste de integração no CLIENTE real do Studio, sem usar o servidor de uma partida ativa.
+local R=require(script.Parent.Regras)
+local T=require(script.Parent.Types)
+local Config=require(script.Parent.Config)
+local Scene=require(script.Parent.Mesa3D)
+local C=require(script.Parent.CardCatalog).cards
+local Run=game:GetService("RunService")
+local function run():{string}
+ assert(Run:IsClient() and not workspace:FindFirstChild("AnimeCarss_MesaLocal"),"Feche a arena; execute no cliente")
+ local cam=assert(workspace.CurrentCamera)
+ local count=0
+ for world=1,8,2 do
+  local g=R.new(Config.make("Arena"))
+  for actor=1,2 do assert(R.selectWorlds(g,actor,g.rev,world,world+1,"Meteoro")) end
+  local s=Scene.open(g,1,function(_actor:number,_lane:number) end)
+  local ok,err=pcall(function()
+   for owner=1,2 do
+    g.turn=owner;local p=g.players[owner];p.mana=20;p.entries=0;s.sync(owner);task.wait(1.2)
+    for index=1,2 do
+     local id="Akari@"..p.worlds[index]..":1";assert(C[id]);p.hand={id}
+     for _,n in ipairs({0,1,2,5,6}) do
+      table.clear(p.field)
+      for i=1,n do local lane=(index-1)*6+i;p.field[lane]={id=id,owner=owner,lane=lane,pv=C[id].pv,born=g.round,acted=0,farmed=0} :: T.Unit end
+      s.sync(owner);s.highlight(1,0,0);task.wait(.08)
+      local mesa=assert(workspace:FindFirstChild("AnimeCarss_MesaLocal"));local w=assert(mesa:FindFirstChild("Mundo "..index))
+      local slots,valid=0,0
+      for _,o in ipairs(w:GetDescendants()) do
+       if o:IsA("BasePart") and o:GetAttribute("SlotArena")==true and o:GetAttribute("Lado")==1 then
+        slots+=1
+        local mark=assert(o:FindFirstChild("Indicador da posição"));local outer=assert(mark:FindFirstChild("Contorno"))
+        local lane=o:GetAttribute("Coluna") :: number
+        if outer:GetAttribute("Disponivel")==true then
+         valid+=1;assert(not p.field[lane]);assert(R.check(g,owner,{kind="summon",card=1,lane=lane})==nil)
+         local q,visible=cam:WorldToViewportPoint(o.Position+Vector3.new(0,.223,0));assert(visible and q.Y<cam.ViewportSize.Y*.73,"Slot fora da área útil")
+         local hit=s.hitAt(Vector2.new(q.X,q.Y));assert(hit==o,"Clique em slot diferente")
+        end
+       end
+      end
+      assert(slots==6 and valid==6-n,"Contagem incorreta de slots")
+      -- Nenhum indicador de invocação no segundo mundo, incompatível com a carta atual.
+      local other=assert(mesa:FindFirstChild("Mundo "..(3-index)))
+      for _,o in ipairs(other:GetDescendants()) do assert(o:GetAttribute("Disponivel")~=true,"Mundo incompatível") end
+      count+=1
+     end
+    end
+    table.clear(p.field)
+   end
+   g.turn=1
+   while g.round<9 do
+    assert(R.apply(g,g.turn,g.rev,{kind="endTurn"}))
+    if g.choosing~=0 then
+     for actor=1,2 do assert(R.selectWorlds(g,actor,g.rev,g.players[actor].offered[1],nil,"Meteoro")) end
+     s.sync(1);task.wait(1.3)
+     local p=g.players[1];local index=#p.worlds;p.mana=20;p.entries=0
+     p.hand={"Akari@"..p.worlds[index]..":1"};s.highlight(1,0,0)
+     local w=assert(assert(workspace:FindFirstChild("AnimeCarss_MesaLocal")):FindFirstChild("Mundo "..index))
+     local n=0
+     for _,o in ipairs(w:GetDescendants()) do if o:GetAttribute("Disponivel")==true then n+=1 end end
+     assert(n==6,"Expansão não criou seis marcadores")
+     count+=1
+    end
+   end
+  end)
+  s.close();assert(ok,tostring(err))
+ end
+ return {"Cenários de ocupação, oito biomas, dois lados e clique real: "..count}
+end
+return {run=run}

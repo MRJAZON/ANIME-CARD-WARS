@@ -1,0 +1,1060 @@
+<?xml version='1.0' encoding='utf-8'?>
+<roblox version="4">
+  <Item class="Folder" referent="RBXAnimeCarssServidorV09">
+    <Properties>
+      <string name="Name">AnimeCarssServidorV09</string>
+    </Properties>
+    <Item class="ModuleScript" referent="RBXTypes">
+      <Properties>
+        <string name="Name">Types</string>
+        <ProtectedString name="Source">--!strict
+-- Contratos do núcleo; os índices de jogador são 1 e 2.
+export type Unit = {id:string, owner:number, lane:number, pv:number, born:number, acted:number, farmed:number}
+export type Side = {worlds:{number},offered:{number},unseen:{number},picks:{number},hpAtual:number,hpMaximo:number,mana:number,granted:number,entries:number,spent:number,power:string,powerRound:number,hand:{string},deck:{string},field:{[number]:Unit}}
+export type Card = {world:number?,name:string,role:string,atk:number,pv:number,cost:number,minRound:number,art:string?,from:string?,producer:number?,category:string?}
+export type Config = {drawOffset:number,profile:string,hp:number,hpMax:number,luck:string,seed:number,dodge:number,critical:number,multiplier:number,variation:number,cap:number,carry:boolean,grants:{number},draw:number,keepHand:boolean,postLimit:number?,farmEvent:string,farmUsesAction:boolean,evolutionPV:string,deck:{string}}
+export type Action = {kind:string,lane:number?,target:number?,card:number?,second:number?,power:string?}
+export type Event = {name:string,round:number,actor:number,lane:number,card:string,old:string,target:string,base:number,factor:number,bonus:number,crit:boolean,dodged:boolean,final:number,before:number,after:number,revision:number}
+export type Handler = (Event)-&gt;number?
+export type Match = {choosing:number,players:{Side},turn:number,round:number,lanes:number,winner:number,rev:number,cfg:Config,log:{Event},rng:()-&gt;number,hooks:{[string]:{Handler}}}
+return {}
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXConfig">
+      <Properties>
+        <string name="Name">Config</string>
+        <ProtectedString name="Source">--!strict
+local T=require(script.Parent.Types)
+-- Referência é o padrão do menu. Os valores de progressão são de teste.
+local function make(profile:string, luck:string?):T.Config
+ local c:T.Config={drawOffset=0,profile=profile,hp=12,hpMax=12,luck=luck or "Desativada",seed=71,dodge=0.10,
+ critical=0.15,multiplier=2,variation=0.15,cap=10,carry=true,grants={3,3,5},
+ draw=1,keepHand=true,postLimit=nil,farmEvent="onTurnEnd",farmUsesAction=false,evolutionPV="Ferimentos",
+ deck={"AkariAsc","Yuna","Rei","Goro","Akari","Yuna"}}
+ if profile=="Arena" then
+  c.cap=math.huge
+  c.grants={3,3,3,3,5,3,7,3,9,3}
+  c.draw=3
+  c.farmEvent=""
+ end
+ return c
+end
+return {make=make,defaultProfile="Arena"}
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXProgressao">
+      <Properties>
+        <string name="Name">Progressao</string>
+        <ProtectedString name="Source">--!strict
+-- Política única de marcos da Arena; os perfis antigos continuam independentes.
+local P={}
+function P.grant(round:number):number
+ if round==5 then return 5 elseif round==7 then return 7 elseif round==9 then return 9 end
+ return 3
+end
+function P.maxTier(round:number):number
+ if round&gt;=9 then return 4 elseif round&gt;=5 then return 3 elseif round&gt;=3 then return 2 end
+ return 1
+end
+function P.guaranteed(round:number):number
+ if round==3 then return 2 elseif round==5 or round==9 then return 1 end
+ return 0
+end
+function P.worldPicks(round:number):number
+ if round==1 then return 2 elseif round==5 or round==9 then return 1 end
+ return 0
+end
+return P
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXMana">
+      <Properties>
+        <string name="Name">Mana</string>
+        <ProtectedString name="Source">--!strict
+local T=require(script.Parent.Types)
+local P=require(script.Parent.Progressao)
+local M={}
+function M.begin(p:T.Side,c:T.Config,round:number)
+ p.granted=if c.profile=="Arena" then P.grant(round) else c.grants[math.min(round,#c.grants)]
+ p.mana=math.min(c.cap,(if c.carry then p.mana else 0)+p.granted)
+ p.spent=0;p.entries=0
+end
+function M.spend(p:T.Side,cost:number):boolean
+ if cost&lt;0 or cost&gt;p.mana then return false end
+ p.mana-=cost;p.spent+=cost;return true
+end
+return M
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXCardCatalog">
+      <Properties>
+        <string name="Name">CardCatalog</string>
+        <ProtectedString name="Source">--!strict
+local T=require(script.Parent.Types)
+local Progress=require(script.Parent.Progressao)
+local cards:{[string]:T.Card}={
+ Akari={name="Akari",role="Duelista",atk=4,pv=2,cost=1,minRound=1},
+ Goro={name="Goro",role="Guardião",atk=1,pv=6,cost=1,minRound=1},
+ Rei={name="Rei",role="Espadachim",atk=3,pv=3,cost=1,minRound=1},
+ Yuna={name="Yuna",role="Sentinela",atk=2,pv=5,cost=1,minRound=1,producer=1},
+ AkariAsc={name="Akari Ascendente",role="Duelista",atk=5,pv=4,cost=2,minRound=2,from="Akari"}
+}
+-- Variantes provisórias: cada par de rodadas entrega três cartas do tipo atual.
+local families={"Akari","Goro","Rei","Yuna"}
+local titles={"","Solar","Astral","Dimensional"}
+for tier=2,4 do
+ for _,base in ipairs(families) do
+  local c=cards[base]
+  cards[base..tier]={name=c.name.." "..titles[tier],role=c.role,atk=c.atk+tier-1,
+   pv=c.pv+2*(tier-1),cost=tier,minRound=tier*2-1}
+ end
+end
+-- Cada terreno oferece quatro famílias em cada nível. IDs preservam o tipo impresso.
+local function cardId(world:number,tier:number,family:number):string
+ return families[family].."@"..world..":"..tier
+end
+for world=1,8 do
+ for tier=1,4 do
+  for f,base in ipairs(families) do
+   local c=cards[base]
+   cards[cardId(world,tier,f)]={name=c.name.." "..titles[tier],role=c.role,cost=tier,
+    world=world,minRound=2*tier-1,pv=c.pv+2*(tier-1),atk=c.atk+tier-1}
+  end
+ end
+end
+local maxTier=Progress.maxTier
+local function deal(p:T.Side,round:number,offset:number)
+ if round==1 then
+  for _,world in ipairs(p.worlds) do
+   for i=0,1 do table.insert(p.hand,cardId(world,1,(world+i-1)%4+1)) end
+  end
+ else
+  local guaranteed=Progress.guaranteed(round)
+  local tier=maxTier(round)
+  for i=0,2 do
+   local world=p.worlds[(round-2+i+offset)%#p.worlds+1]
+   local level=if i&lt;guaranteed then tier else (round+i+offset)%math.max(1,tier-(if guaranteed&gt;0 then 1 else 0))+1
+   table.insert(p.hand,cardId(world,level,(round+world+i)%4+1))
+  end
+ end
+end
+for _,c in pairs(cards) do
+ c.category=if c.role=="Guardião" then "Defensiva" elseif c.role=="Sentinela" then "Suporte" else "Ofensiva"
+ if c.world then c.minRound=({1,3,5,9})[c.cost] end
+end
+-- Resultado conserva o mundo e a família da primeira carta escolhida.
+local function fusion(a:string,b:string):(string?,string?)
+ local x,y=cards[a],cards[b]
+ if not x or not y or not x.world or not y.world then return nil,"Cartas indisponíveis." end
+ if x.cost~=y.cost then return nil,"Mesmo nível necessário." end
+ if x.category~=y.category then return nil,"Mesma classe necessária." end
+ if x.cost&gt;=4 then return nil,"Tipo 4 não evolui." end
+ local family=string.match(a,"^%a+")
+ if not family then return nil,"Família inválida." end
+ local id=family.."@"..x.world..":"..(x.cost+1)
+ local result=cards[id]
+ if not result or result.category~=x.category then return nil,"Evolução incompatível." end
+ return id,nil
+end
+return {cards=cards,deal=deal,fusion=fusion,maxTier=maxTier,opening={"Akari","Goro","Rei","Yuna"}}
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXMundos">
+      <Properties>
+        <string name="Name">Mundos</string>
+        <ProtectedString name="Source">--!strict
+local T=require(script.Parent.Types)
+local Progress=require(script.Parent.Progressao)
+local W={}
+W.names={"Dunas","Pradaria","Inferno","Noite Escura","Bosque","Geleira","Céu","Rochoso"}
+W.depth={"Frente","Meio","Retaguarda"}
+function W.faixa(pos:number):number return math.ceil(pos/3) end
+function W.pos(faixa:number,depth:number):number return (faixa-1)*3+depth end
+function W.world(pos:number):number return math.ceil(pos/6) end
+function W.count(round:number):number return Progress.worldPicks(round) end
+function W.prepare(g:T.Match)
+ g.choosing=1
+ for _,p in ipairs(g.players) do
+  table.clear(p.offered)
+  for id=1,#W.names do if not table.find(p.worlds,id) then table.insert(p.offered,id) end end
+ end
+end
+function W.commit(p:T.Side)
+ for _,id in ipairs(p.picks) do
+  table.insert(p.worlds,id)
+  for i,v in ipairs(p.offered) do if v==id then table.remove(p.offered,i);break end end
+ end
+ table.clear(p.picks)
+end
+return W
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXMatchState">
+      <Properties>
+        <string name="Name">MatchState</string>
+        <ProtectedString name="Source">--!strict
+local T=require(script.Parent.Types)
+local catalog=require(script.Parent.CardCatalog)
+local function side(c:T.Config):T.Side
+ local opening=catalog.opening
+ if c.profile=="Arena" then opening={} end
+ return {worlds={},offered={},unseen={1,2,3,4,5,6,7,8},picks={},hpAtual=c.hp,hpMaximo=c.hpMax,mana=0,granted=0,entries=0,spent=0,power="",powerRound=0,
+ hand=table.clone(opening),deck=table.clone(c.deck),field={}}
+end
+local function new(c:T.Config, generator:(()-&gt;number)?):T.Match
+ assert(c.hp&gt;0 and c.hp&lt;=c.hpMax and #c.grants&gt;0,"Configuração de partida inválida")
+ local seed=c.seed%2147483646+1
+ if c.luck=="Aleatória" then seed=math.random(1,2147483646) end
+ -- Park-Miller: uma sequência privada por partida, independente das animações.
+ local function roll():number
+  seed=(seed*16807)%2147483647
+  return (seed-1)/2147483646
+ end
+ return {choosing=0,players={side(c),side(c)},turn=1,round=1,lanes=4,winner=0,rev=0,cfg=c,
+ log={},rng=generator or roll,hooks={}}
+end
+return {new=new}
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXLuckAndSkills">
+      <Properties>
+        <string name="Name">LuckAndSkills</string>
+        <ProtectedString name="Source">--!strict
+local T=require(script.Parent.Types)
+local M={}
+function M.event(g:T.Match,name:string,actor:number,lane:number,id:string):T.Event
+ return {name=name,round=g.round,actor=actor,lane=lane,card=id,old="",target="",base=0,
+ factor=1,bonus=0,crit=false,dodged=false,final=0,before=0,after=0,revision=g.rev}
+end
+function M.on(g:T.Match,name:string,handler:T.Handler)
+ local list=g.hooks[name] or {}
+ table.insert(list,handler)
+ g.hooks[name]=list
+end
+function M.emit(g:T.Match,name:string,e:T.Event)
+ local entry=table.clone(e)
+ entry.name=name
+ for _,handler in ipairs(g.hooks[name] or {}) do
+  -- Cada ouvinte recebe uma cópia. Só o retorno de onBeforeDamage altera o golpe.
+  local ok,v=pcall(handler,table.clone(entry))
+  if ok and name=="onBeforeDamage" and type(v)=="number" and v==v and math.abs(v)&lt;math.huge then
+   entry.bonus+=v
+  end
+ end
+ e.bonus=entry.bonus
+ table.insert(g.log,entry)
+end
+function M.damage(g:T.Match,e:T.Event)
+ M.emit(g,"onBeforeDamage",e)
+ if g.cfg.luck~="Desativada" then
+  e.dodged=g.rng()&lt;g.cfg.dodge
+  if not e.dodged then
+   e.crit=g.rng()&lt;g.cfg.critical
+   e.factor=(1+(2*g.rng()-1)*g.cfg.variation)*(if e.crit then g.cfg.multiplier else 1)
+  end
+ end
+ e.final=if e.dodged then 0 else math.max(0,math.floor((e.base+e.bonus)*e.factor+0.5))
+end
+return M
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXFusao">
+      <Properties>
+        <string name="Name">Fusao</string>
+        <ProtectedString name="Source">--!strict
+local T=require(script.Parent.Types)
+local C=require(script.Parent.CardCatalog)
+local F={}
+function F.preview(p:T.Side,i:number,j:number):(string?,string?)
+ if i==j or i%1~=0 or j%1~=0 then return nil,"Selecione duas cartas distintas." end
+ local a,b=p.hand[i],p.hand[j]
+ if not a or not b then return nil,"Cartas indisponíveis." end
+ return C.fusion(a,b)
+end
+function F.apply(p:T.Side,i:number,j:number):string?
+ local result=F.preview(p,i,j);if not result then return nil end
+ table.remove(p.hand,math.max(i,j));table.remove(p.hand,math.min(i,j));table.insert(p.hand,result)
+ return result
+end
+return F
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXSuporte">
+      <Properties>
+        <string name="Name">Suporte</string>
+        <ProtectedString name="Source">--!strict
+local T=require(script.Parent.Types)
+local C=require(script.Parent.CardCatalog).cards
+local S={}
+-- Cada família de suporte poderá registrar uma função de efeito diferente aqui.
+S.effects={Sentinela={heal=2}}
+function S.check(g:T.Match,actor:number,lane:number,target:number):string?
+ local p=g.players[actor];local u=p.field[lane];local ally=p.field[target]
+ if not u or not ally or C[u.id].category~="Suporte" or u.born&gt;=g.round or u.acted==g.round or ally.pv&gt;=C[ally.id].pv then
+  return "Selecione um suporte pronto e um aliado ferido."
+ end
+ return nil
+end
+function S.apply(g:T.Match,actor:number,lane:number,target:number):(boolean,string)
+ local err=S.check(g,actor,lane,target);if err then return false,err end
+ local p=g.players[actor];local u,ally=p.field[lane],p.field[target]
+ local before=ally.pv;ally.pv=math.min(C[ally.id].pv,ally.pv+S.effects.Sentinela.heal);u.acted=g.round
+ return true,"Suporte: +"..(ally.pv-before).." PV."
+end
+return S
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXPoderBase">
+      <Properties>
+        <string name="Name">PoderBase</string>
+        <ProtectedString name="Source">--!strict
+local T=require(script.Parent.Types)
+local C=require(script.Parent.CardCatalog).cards
+local S=require(script.Parent.LuckAndSkills)
+local Mana=require(script.Parent.Mana)
+local P={}
+P.catalog={
+ Meteoro={name="Meteoro",cost=8,cooldown=3,description="3 de dano a todas as tropas inimigas."},
+ Aurora={name="Aurora",cost=7,cooldown=3,description="Cura 4 HP e 2 PV de cada aliado."},
+ Ruptura={name="Ruptura",cost=10,cooldown=3,description="4 de dano direto ao rival."},
+} :: {[string]:{name:string,cost:number,cooldown:number,description:string}}
+function P.check(g:T.Match,actor:number):string?
+ local p=g.players[actor];local def=P.catalog[p.power]
+ if not def then return "Poder não equipado." end
+ if p.mana&lt;def.cost then return "Mana insuficiente para o Poder Base." end
+ if p.powerRound&gt;0 and g.round-p.powerRound&lt;def.cooldown then return "Poder em recarga." end
+ return nil
+end
+function P.apply(g:T.Match,actor:number):(boolean,string)
+ local err=P.check(g,actor);if err then return false,err end
+ local p,o=g.players[actor],g.players[3-actor];local def=P.catalog[p.power]
+ assert(Mana.spend(p,def.cost));p.powerRound=g.round
+ if p.power=="Meteoro" then
+  for lane,u in pairs(o.field) do u.pv=math.max(0,u.pv-3);if u.pv==0 then o.field[lane]=nil end end
+ elseif p.power=="Aurora" then
+  p.hpAtual=math.min(p.hpMaximo,p.hpAtual+4)
+  for _,u in pairs(p.field) do u.pv=math.min(C[u.id].pv,u.pv+2) end
+ elseif p.power=="Ruptura" then
+  o.hpAtual=math.max(0,o.hpAtual-4);if o.hpAtual==0 then g.winner=actor end
+ end
+ S.emit(g,"onPower",S.event(g,"",actor,0,p.power))
+ return true,def.name.." ativado!"
+end
+return P
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXRegras">
+      <Properties>
+        <string name="Name">Regras</string>
+        <ProtectedString name="Source">--!strict
+local T=require(script.Parent.Types)
+local State=require(script.Parent.MatchState)
+local Catalog=require(script.Parent.CardCatalog)
+local Skills=require(script.Parent.LuckAndSkills)
+local W=require(script.Parent.Mundos)
+local Powers=require(script.Parent.PoderBase)
+local Mana=require(script.Parent.Mana)
+local Fusion=require(script.Parent.Fusao)
+local Support=require(script.Parent.Suporte)
+local R={}
+function R.ready(g:T.Match,u:T.Unit):boolean
+ return u.born&lt;g.round and u.acted~=g.round
+end
+local function progress(g:T.Match):boolean
+ return g.cfg.profile~="Referência"
+end
+local function roundStart(g:T.Match)
+ if progress(g) then
+  if g.cfg.profile=="Arena" then g.lanes=#g.players[1].worlds*6
+  elseif g.round==3 then g.lanes=8 end
+  for _,p in ipairs(g.players) do
+   Mana.begin(p,g.cfg,g.round)
+   if g.cfg.profile=="Arena" then
+    Catalog.deal(p,g.round,g.cfg.drawOffset)
+   elseif g.round&gt;1 then
+    if not g.cfg.keepHand then table.clear(p.hand) end
+    local drawn=0
+    local i=1
+    while i&lt;=#p.deck and drawn&lt;g.cfg.draw do
+     local id=p.deck[i]
+     if Catalog.cards[id].minRound&lt;=g.round then
+      table.remove(p.deck,i)
+      table.insert(p.hand,id)
+      drawn+=1
+     else
+      i+=1
+     end
+    end
+   end
+  end
+ end
+ Skills.emit(g,"onRoundStart",Skills.event(g,"",g.turn,0,""))
+end
+local function turnEvent(g:T.Match,name:string)
+ local p=g.players[g.turn]
+ Skills.emit(g,name,Skills.event(g,"",g.turn,0,""))
+ if not progress(g) or g.cfg.farmEvent~=name then return end
+ for lane=1,g.lanes do
+  local u=p.field[lane]
+  if u and u.born&lt;g.round and u.farmed~=g.round and (not g.cfg.farmUsesAction or R.ready(g,u)) then
+   local amount=Catalog.cards[u.id].producer
+   if amount and amount&gt;0 and p.mana&lt;g.cfg.cap then
+    local e=Skills.event(g,"",g.turn,lane,u.id)
+    e.before=p.mana
+    p.mana=math.min(g.cfg.cap,p.mana+amount)
+    e.after=p.mana
+    u.farmed=g.round
+    if g.cfg.farmUsesAction then u.acted=g.round end
+    Skills.emit(g,"manaProduced",e)
+   end
+  end
+ end
+end
+local function startRound(g:T.Match)
+ if g.cfg.profile=="Arena" and W.count(g.round)&gt;0 then
+  W.prepare(g)
+ else roundStart(g);turnEvent(g,"onTurnStart") end
+end
+function R.selectWorlds(g:T.Match,actor:number,revision:number,a:number,b:number?,power:string?):(boolean,string)
+ if g.winner~=0 or g.rev~=revision or g.choosing~=actor or actor&lt;1 or actor&gt;2 then return false,"Seleção expirada." end
+ local p=g.players[actor]
+ local hasA,hasB=false,false
+ for _,id in ipairs(p.offered) do
+  if id==a then hasA=true end
+  if id==b then hasB=true end
+ end
+ local required=W.count(g.round)
+ if not hasA or (required==2 and (not hasB or a==b)) then return false,"Seleção de mundos inválida." end
+ if g.round==1 then
+  if not power or not Powers.catalog[power] then return false,"Escolha um Poder Base." end
+  p.power=power
+ end
+ p.picks={a};if required==2 and b then table.insert(p.picks,b) end
+ g.rev+=1
+ if actor==1 then g.choosing=2
+ else
+  for _,side in ipairs(g.players) do W.commit(side) end
+  g.choosing=0;roundStart(g);turnEvent(g,"onTurnStart")
+ end
+ return true,"Mundos confirmados."
+end
+function R.defender(g:T.Match,owner:number,origin:number):number?
+ if g.cfg.profile=="Arena" then
+  for depth=1,3 do
+   local pos=W.pos(W.faixa(origin),depth)
+   if g.players[owner].field[pos] then return pos end
+  end
+ elseif g.players[owner].field[origin] then return origin end
+ return nil
+end
+function R.new(c:T.Config,generator:(()-&gt;number)?,register:((T.Match)-&gt;())?):T.Match
+ local g=State.new(c,generator)
+ if register then register(g) end
+ if c.profile=="Arena" then g.lanes=0 end
+ startRound(g)
+ return g
+end
+function R.check(g:T.Match,actor:number,a:T.Action):string?
+ if actor~=1 and actor~=2 then return "Jogador inválido." end
+ if g.winner~=0 then return "Duelo encerrado." end
+ if g.choosing~=0 then return "Conclua a seleção de mundos." end
+ if actor~=g.turn then return "Aguarde seu turno." end
+ if a.kind=="endTurn" then return nil end
+ local side=g.players[actor]
+ if a.kind=="fusion" then
+  local i,j=a.card or 0,a.second or 0
+  if g.cfg.profile~="Arena" then return "Fusão disponível no modo Arena." end
+  local result,reason=Fusion.preview(side,i,j)
+  if not result then return reason or "Selecione duas cartas compatíveis." end
+  return nil
+ end
+ if a.kind=="power" then return Powers.check(g,actor) end
+ if a.kind=="support" then
+  if g.cfg.profile~="Arena" then return "Suporte disponível no modo Arena." end
+  return Support.check(g,actor,a.lane or 0,a.target or 0)
+ end
+ local lane=a.lane or 0
+ if lane%1~=0 or lane&lt;1 or lane&gt;g.lanes then return "Fileira indisponível." end
+ local p=g.players[actor]
+ local u=p.field[lane]
+ if a.kind=="attack" then
+  local target=a.target or 0
+  if target%1~=0 or target&lt;1 or target&gt;g.lanes then return "Alvo inválido." end
+  if g.cfg.profile=="Arena" then
+   if W.faixa(lane)~=W.faixa(target) then return "Escolha a mesma faixa." end
+  elseif target~=lane then return "Escolha a mesma fileira." end
+  local guard=R.defender(g,3-actor,lane)
+  if guard and guard~=target then
+   return Catalog.cards[g.players[3-actor].field[guard].id].name.." protege esta faixa ("..W.depth[(guard-1)%3+1]..")."
+  end
+  if not u or not R.ready(g,u) then return "Atacante indisponível." end
+  return nil
+ end
+ local slot=a.card or 0
+ local id=p.hand[slot]
+ if not id then return "Escolha uma carta da mão." end
+ local c=Catalog.cards[id]
+ if g.cfg.profile=="Arena" and c.world~=p.worlds[W.world(lane)] then return "Esta carta exige o terreno "..W.names[c.world or 1].."." end
+ if g.cfg.profile~="Arena" and c.minRound&gt;g.round then return "Carta ainda bloqueada." end
+ if c.from then
+  if a.kind~="evolve" or not u or u.id~=c.from then return "A evolução exige "..c.from.." em campo." end
+ elseif a.kind=="summon" then
+  if u then return "Confirme a troca na posição ocupada." end
+ elseif a.kind=="swap" then
+  if not u then return "Posição livre." end
+ else return "Ação desconhecida." end
+ local limit:number?=3
+ if progress(g) and g.round&gt;1 then limit=g.cfg.postLimit end
+ if limit and p.entries&gt;=limit then return "Limite de entradas atingido." end
+ if progress(g) and p.mana&lt;c.cost then return "Mana insuficiente." end
+ return nil
+end
+function R.apply(g:T.Match,actor:number,rev:number,a:T.Action):(boolean,string)
+ if rev~=g.rev then return false,"A seleção expirou." end
+ local problem=R.check(g,actor,a)
+ if problem then return false,problem end
+ g.rev+=1
+ local p=g.players[actor]
+ local other=g.players[3-actor]
+ local lane=a.lane or 0
+ if a.kind=="endTurn" then
+  turnEvent(g,"onTurnEnd")
+  g.turn=3-actor
+  if actor==2 then g.round+=1;startRound(g) else turnEvent(g,"onTurnStart") end
+  return true,"Novo turno."
+ end
+ if a.kind=="fusion" then
+  local i,j=a.card :: number,a.second :: number
+  local id=assert(Fusion.apply(p,i,j))
+  Skills.emit(g,"onFusion",Skills.event(g,"",actor,0,id))
+  return true,"Evolução: "..Catalog.cards[id].name
+ end
+ if a.kind=="power" then return Powers.apply(g,actor) end
+ if a.kind=="support" then
+  return Support.apply(g,actor,lane,a.target :: number)
+ end
+ if a.kind=="attack" then
+  local u=p.field[lane]
+  local target=R.defender(g,3-actor,lane) or lane
+  local defender=other.field[target]
+  local e=Skills.event(g,"",actor,lane,u.id)
+  e.base=Catalog.cards[u.id].atk
+  e.target=if defender then defender.id else "Jogador "..(3-actor)
+  e.before=if defender then defender.pv else other.hpAtual
+  u.acted=g.round
+  Skills.emit(g,"onAttackDeclared",e)
+  Skills.damage(g,e)
+  e.after=math.max(0,e.before-e.final)
+  if defender then
+   defender.pv=e.after
+   if defender.pv==0 then other.field[target]=nil end
+  else
+   other.hpAtual=e.after
+   if e.after==0 then g.winner=actor end
+  end
+  Skills.emit(g,"onAfterDamage",e)
+  if not defender then Skills.emit(g,"onDirectHit",e) end
+  if g.winner~=0 then Skills.emit(g,"victory",e) end
+  return true,string.format("%s → %s | %d de dano · %d → %d %s",u.id,e.target,e.final,e.before,e.after,if defender then "PV" else "HP")
+ end
+ local id=table.remove(p.hand,a.card or 0) :: string
+ local card=Catalog.cards[id]
+ local old=p.field[lane]
+ local unit:T.Unit={id=id,owner=actor,lane=lane,pv=card.pv,born=g.round,acted=0,farmed=0}
+ local e=Skills.event(g,"",actor,lane,id)
+ if old then e.old=old.id end
+ if a.kind=="evolve" then
+  unit.born,unit.acted,unit.farmed=old.born,old.acted,old.farmed
+  if g.cfg.evolutionPV=="Ferimentos" then unit.pv=math.clamp(card.pv-(Catalog.cards[old.id].pv-old.pv),1,card.pv)
+  elseif g.cfg.evolutionPV=="Proporção" then unit.pv=math.clamp(math.ceil(card.pv*old.pv/Catalog.cards[old.id].pv),1,card.pv) end
+ end
+ p.entries+=1
+ if progress(g) then assert(Mana.spend(p,card.cost)) end
+ p.field[lane]=unit
+ if a.kind=="swap" then Skills.emit(g,"onSwap",e) end
+ Skills.emit(g,if a.kind=="evolve" then "onEvolve" else "onSummon",e)
+ return true,card.name.." na fileira "..lane.."."
+end
+return R
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXBotAI">
+      <Properties>
+        <string name="Name">BotAI</string>
+        <ProtectedString name="Source">--!strict
+local T=require(script.Parent.Types)
+local R=require(script.Parent.Regras)
+local C=require(script.Parent.CardCatalog).cards
+local function choose(g:T.Match):T.Action
+ local p=g.players[g.turn]
+ local rival=g.players[3-g.turn]
+ local best:T.Action={kind="endTurn"}
+ local high=0
+ -- Empate mantém o primeiro candidato: fileira menor, ataque e depois ordem da mão.
+ local function consider(a:T.Action,score:number)
+  if score&gt;high and R.check(g,g.turn,a)==nil then high,best=score,a end
+ end
+ if g.cfg.profile=="Arena" then
+  local score=0
+  if p.power=="Ruptura" and rival.hpAtual&lt;=4 then score=1200
+  elseif p.power=="Meteoro" then for _,enemy in pairs(rival.field) do score+=if enemy.pv&lt;=3 then 38 else 16 end
+  elseif p.power=="Aurora" and p.hpAtual&lt;=p.hpMaximo-4 then score=105 end
+  consider({kind="power"},score)
+ end
+ for i=1,g.lanes do
+  local own=p.field[i]
+  local target=R.defender(g,3-g.turn,i) or i
+  local enemy=rival.field[target]
+  if g.cfg.profile=="Arena" and own and C[own.id].category=="Suporte" then
+   for lane,ally in pairs(p.field) do
+    consider({kind="support",lane=i,target=lane},if ally.pv&lt;C[ally.id].pv then 40+C[ally.id].atk else 0)
+   end
+  end
+  if own then
+   local dmg=C[own.id].atk
+   local score=80+dmg
+   if not enemy and dmg&gt;=rival.hpAtual then score=1000
+   elseif enemy and dmg&gt;=enemy.pv then score=120+C[enemy.id].atk
+   elseif not enemy then score=100+dmg end
+   consider({kind="attack",lane=i,target=target},score)
+  end
+  for slot,id in ipairs(p.hand) do
+   local card=C[id]
+   local kind=if card.from then "evolve" elseif own then "swap" else "summon"
+   local score=card.atk*2+card.pv
+   if enemy then
+    score+=card.pv+C[enemy.id].atk
+    if not own then score+=45 end
+    if not own and C[enemy.id].atk&gt;=p.hpAtual then score+=180 end
+   end
+   if own then
+    if card.from then score=28+card.atk
+    else score-=25+own.pv end
+   end
+   if g.cfg.profile=="Referência" and p.entries==2 and not enemy then score-=15 end
+   consider({kind=kind,lane=i,card=slot},score)
+  end
+ end
+ if g.cfg.profile=="Arena" and #p.hand&gt;=5 then
+  for i=1,#p.hand-1 do
+   for j=i+1,#p.hand do consider({kind="fusion",card=i,second=j},3) end
+  end
+ end
+ return best
+end
+return {choose=choose}
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXSelection">
+      <Properties>
+        <string name="Name">Selection</string>
+        <ProtectedString name="Source">--!strict
+local T=require(script.Parent.Types)
+local R=require(script.Parent.Regras)
+export type Selection={slot:number,lane:number,revision:number}
+local S={}
+function S.new():Selection return {slot=0,lane=0,revision=-1} end
+function S.confirm(s:Selection,g:T.Match,a:T.Action):(boolean,string)
+ local err=R.check(g,g.turn,a)
+ if err then return false,err end
+ if s.revision==g.rev and s.slot==a.card and s.lane==a.lane then
+  s.revision=-1
+  return true,""
+ end
+ s.slot=a.card or 0
+ s.lane=a.lane or 0
+ s.revision=g.rev
+ return false,"Confirme tocando no mesmo personagem."
+end
+return S
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXTests">
+      <Properties>
+        <string name="Name">Tests</string>
+        <ProtectedString name="Source">--!strict
+local T=require(script.Parent.Types)
+local R=require(script.Parent.Regras)
+local Config=require(script.Parent.Config)
+local S=require(script.Parent.Selection)
+local B=require(script.Parent.BotAI)
+local H=require(script.Parent.LuckAndSkills)
+local function run():{string}
+ local passed:{string}={}
+ local function fresh(profile:string?):T.Match return R.new(Config.make(profile or "Referência")) end
+ local function play(g:T.Match,a:T.Action)
+  local ok,msg=R.apply(g,g.turn,g.rev,a)
+  assert(ok,msg)
+ end
+ local function put(g:T.Match,card:number,lane:number)
+  play(g,{kind="summon",card=card,lane=lane})
+ end
+ local function finish(g:T.Match) play(g,{kind="endTurn"}) end
+ local function hit(g:T.Match,lane:number) play(g,{kind="attack",lane=lane,target=lane}) end
+ local function pass(s:string) table.insert(passed,s) end
+ local g=fresh()
+ assert(#g.players[1].hand==4 and #g.players[2].hand==4 and g.lanes==4)
+ put(g,1,1); put(g,1,2); put(g,1,3)
+ assert(R.check(g,1,{kind="summon",card=1,lane=4}) and R.check(g,1,{kind="attack",lane=1,target=1}))
+ assert(R.check(g,2,{kind="endTurn"}))
+ finish(g);assert(g.round==1 and g.turn==2)
+ finish(g);assert(g.round==2 and g.turn==1)
+ assert(R.check(g,1,{kind="summon",card=1,lane=4}))
+ pass("Abertura, alternância e limite global")
+ g=fresh();put(g,1,1);put(g,3,3);finish(g);put(g,2,1);put(g,2,4);finish(g)
+ assert(R.check(g,1,{kind="attack",lane=1,target=2}))
+ hit(g,1)
+ assert(g.players[2].field[1].pv==2 and g.players[1].field[1].pv==2)
+ assert(R.check(g,1,{kind="attack",lane=1,target=1}))
+ put(g,1,2)
+ assert(R.check(g,1,{kind="attack",lane=2,target=2}))
+ hit(g,3)
+ assert(g.players[2].hpAtual==10 and g.winner==0)
+ finish(g);finish(g);hit(g,1)
+ assert(not g.players[2].field[1] and g.players[2].hpAtual==10)
+ pass("Duelo do guia, alvo, intercalação, prontidão, sem revide e excesso")
+ g.players[2].hpAtual=2
+ hit(g,3)
+ assert(g.winner==1 and g.players[2].hpAtual==0 and g.players[2].field[4])
+ local revision=g.rev
+ assert(not R.apply(g,1,revision,{kind="endTurn"}) and g.rev==revision)
+ pass("Golpe letal e encerramento")
+ g=fresh();put(g,1,1)
+ local a:T.Action={kind="swap",card=1,lane=1}
+ local preview=S.new()
+ assert(not S.confirm(preview,g,a))
+ preview=S.new()
+ assert(g.players[1].entries==1 and g.players[1].field[1].id=="Akari" and #g.players[1].hand==3)
+ assert(not S.confirm(preview,g,a) and S.confirm(preview,g,a))
+ revision=g.rev
+ play(g,a)
+ assert(not R.apply(g,1,revision,a))
+ assert(g.players[1].entries==2 and g.players[1].field[1].id=="Goro" and #g.players[1].hand==2)
+ pass("Prévia, cancelamento, confirmação e repetição")
+ g=fresh();put(g,1,4);finish(g)
+ local decision=B.choose(g)
+ assert(decision.lane==4 and decision.kind=="summon")
+ play(g,decision);finish(g);finish(g)
+ assert(R.check(g,2,{kind="attack",lane=4,target=4})==nil)
+ pass("Bot cobre a quarta fileira")
+ local function sample():string
+  local c=Config.make("Referência","Semente")
+  local v=R.new(c)
+  put(v,1,4);finish(v);finish(v);hit(v,4)
+  local line=v.log[#v.log]
+  return string.format("%f/%d/%s/%s",line.factor,line.final,tostring(line.crit),tostring(line.dodged))
+ end
+ assert(sample()==sample())
+ g=fresh();put(g,1,1);finish(g);finish(g)
+ H.on(g,"onBeforeDamage",function(_e:T.Event):number? return 2 end)
+ hit(g,1)
+ assert(g.players[2].hpAtual==6)
+ local cfg=Config.make("Referência","Semente")
+ cfg.dodge=1
+ g=R.new(cfg);put(g,1,1);finish(g);finish(g);hit(g,1)
+ assert(g.players[2].hpAtual==12 and not R.ready(g,g.players[1].field[1]))
+ pass("Semente, modificador e desvio consomem a ação corretamente")
+ g=fresh("Progressão")
+ put(g,1,1);put(g,3,3)
+ assert(g.players[1].mana==1 and g.players[2].mana==3)
+ finish(g);finish(g)
+ assert(g.round==2 and g.lanes==4 and g.players[1].mana==4 and g.players[2].mana==6)
+ assert(g.players[1].hand[3]=="AkariAsc")
+ hit(g,1); play(g,{kind="evolve",lane=1,card=3})
+ assert(g.players[1].field[1].pv==4 and not R.ready(g,g.players[1].field[1]))
+ local pv=g.players[1].field[1].pv
+ finish(g);assert(g.players[1].mana==3)
+ finish(g)
+ assert(g.round==3 and g.turn==1 and g.lanes==8 and g.players[1].mana==8 and g.players[2].mana==10)
+ assert(g.players[1].field[1].pv==pv and R.ready(g,g.players[1].field[1]))
+ put(g,1,8)
+ assert(not R.ready(g,g.players[1].field[8]))
+ pass("Mana, compra, evolução, produção e expansão")
+ for _,profile in ipairs({"Referência","Progressão"}) do
+  g=fresh(profile)
+  local steps=0
+  while g.winner==0 and steps&lt;250 do
+   play(g,B.choose(g))
+   steps+=1
+  end
+  assert(g.winner~=0,"Bot não concluiu o duelo em "..profile)
+ end
+ pass("Dois duelos completos com agentes em ambos os lados")
+ return passed
+end
+return {run=run}
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXTestsArena">
+      <Properties>
+        <string name="Name">TestsArena</string>
+        <ProtectedString name="Source">--!strict
+local R=require(script.Parent.Regras)
+local T=require(script.Parent.Types)
+local Config=require(script.Parent.Config)
+local C=require(script.Parent.CardCatalog)
+local W=require(script.Parent.Mundos)
+local Bot=require(script.Parent.BotAI)
+local function run():{string}
+ local passed:{string}={}
+ local function act(g:T.Match,a:T.Action)
+  local ok,msg=R.apply(g,g.turn,g.rev,a);assert(ok,msg)
+ end
+ local function selectWorlds(g:T.Match)
+  local required=W.count(g.round)
+  for actor=1,2 do
+   local o=g.players[actor].offered
+   local rev=g.rev
+   assert(not R.selectWorlds(g,actor,rev,99,nil,"Meteoro"))
+   if required==2 then assert(not R.selectWorlds(g,actor,rev,o[1],o[1],"Meteoro")) end
+   assert(R.selectWorlds(g,actor,rev,o[1],if required==2 then o[2] else nil,if actor==1 then "Ruptura" else "Aurora"))
+   assert(not R.selectWorlds(g,actor,rev,o[1],nil,"Meteoro"))
+  end
+ end
+ local function fresh():T.Match
+  local g=R.new(Config.make("Arena"));assert(g.lanes==0 and #g.players[1].hand==0);selectWorlds(g);return g
+ end
+ local function advance(g:T.Match)
+  act(g,{kind="endTurn"});act(g,{kind="endTurn"});if g.choosing~=0 then selectWorlds(g) end
+ end
+ local g=fresh();local p=g.players[1]
+ assert(g.lanes==12 and #p.hand==4 and p.mana==3 and p.power=="Ruptura")
+ assert(not R.apply(g,2,g.rev,{kind="endTurn"}))
+ assert(not R.apply(g,1,g.rev,{kind="summon",card=1,lane=7}))
+ local keep=p.hand[4]
+ act(g,{kind="summon",card=1,lane=6});assert(p.mana==2 and p.spent==1 and p.field[6])
+ local unit=p.field[6];advance(g);assert(p.field[6]==unit and p.hand[3]==keep and p.mana==5 and #p.hand==6)
+ table.insert(passed,"Abertura: 12 posições, afinidade, gasto, mão e unidade preservadas")
+ g=fresh();p=g.players[1]
+ local balance={3,6,9,12,17,20,27,30,39,42,45,48,51,54}
+ for rd=1,14 do
+  assert(g.round==rd and p.mana==balance[rd] and #p.hand==4+3*(rd-1))
+  assert(#p.worlds==(if rd&gt;=9 then 4 elseif rd&gt;=5 then 3 else 2))
+  assert(g.lanes==#p.worlds*6)
+  local newTier=0
+  for i,id in ipairs(p.hand) do
+   local card=C.cards[id]
+   assert(table.find(p.worlds,card.world) and card.cost&lt;=C.maxTier(rd))
+   if i&gt;#p.hand-3 and card.cost==C.maxTier(rd) then newTier+=1 end
+  end
+  if rd==3 then assert(newTier==2) elseif rd==5 or rd==9 then assert(newTier==1) end
+  if rd&lt;14 then advance(g) end
+ end
+ assert(g.winner==0);table.insert(passed,"Rodadas 1–14: mana, três compras, tipos exatos, 2/3/4 mundos, sem fim automático")
+ g=fresh();p=g.players[1]
+ assert(not R.apply(g,1,g.rev,{kind="fusion",card=1,second=1}))
+ p.hand={"Akari@1:1","Goro@1:1","Rei@2:1","Yuna@2:1"}
+ local id=C.fusion(p.hand[1],p.hand[3]);assert(id)
+ act(g,{kind="fusion",card=1,second=3});assert(#p.hand==3 and p.hand[3]==id and p.mana==3)
+ assert(C.cards[id].cost==2 and C.cards[id].world==p.worlds[1])
+ act(g,{kind="summon",card=3,lane=4});assert(p.mana==1)
+ assert(not R.apply(g,1,g.rev,{kind="power"}))
+ assert(C.fusion("Akari@1:2","Rei@2:2")=="Akari@1:3")
+ assert(C.fusion("Akari@1:3","Rei@2:3")=="Akari@1:4")
+ assert(not C.fusion("Akari@1:4","Goro@2:4"))
+ assert(not C.fusion("Akari@1:1","Goro@2:2"))
+ assert(not C.fusion("Akari@1:1","Goro@2:1"))
+ table.insert(passed,"Fusão gratuita, consumo de duas cartas, preview, evolução antecipada e custo de invocação")
+ g=fresh();p=g.players[1]
+ for _=1,4 do advance(g) end
+ local other=g.players[2];other.hpAtual=4
+ act(g,{kind="power"});assert(g.winner==1 and other.hpAtual==0 and p.mana==7 and p.spent==10)
+ assert(not R.apply(g,1,g.rev,{kind="endTurn"}));table.insert(passed,"Poder Base: custo, dano letal, bloqueio após vitória")
+ g=fresh();p=g.players[1];p.power="Meteoro"
+ for _=1,3 do advance(g) end
+ local enemy=g.players[2];enemy.field[1]={id=enemy.hand[1],owner=2,lane=1,pv=2,born=1,acted=0,farmed=0}
+ act(g,{kind="power"});assert(not enemy.field[1] and p.mana==4)
+ p.mana=20;assert(not R.apply(g,1,g.rev,{kind="power"}))
+ p.field[1]={id="Yuna@1:1",owner=1,lane=1,pv=5,born=1,acted=0,farmed=0}
+ p.field[2]={id="Goro@1:1",owner=1,lane=2,pv=2,born=1,acted=0,farmed=0}
+ act(g,{kind="support",lane=1,target=2});assert(p.field[2].pv==4 and not R.ready(g,p.field[1]))
+ p.power="Aurora";p.powerRound=0;p.hpAtual=7;p.field[2].pv=1
+ act(g,{kind="power"});assert(p.hpAtual==11 and p.field[2].pv==3 and p.mana==13)
+ table.insert(passed,"Meteoro em área, Aurora, recarga e suporte de cura com consumo de ação")
+ g=fresh();p=g.players[1];local e=g.players[2]
+ p.field[4]={id="Akari@1:1",owner=1,lane=4,pv=2,born=0,acted=0,farmed=0}
+ e.field[5]={id="Goro@1:1",owner=2,lane=5,pv=1,born=0,acted=0,farmed=0}
+ e.field[6]={id="Goro@1:1",owner=2,lane=6,pv=6,born=0,acted=0,farmed=0}
+ assert(R.defender(g,2,4)==5 and R.check(g,1,{kind="attack",lane=4,target=6}))
+ act(g,{kind="attack",lane=4,target=5});assert(R.defender(g,2,4)==6 and e.hpAtual==12)
+ table.insert(passed,"Fileiras independentes, defesa por profundidade e ataque validado")
+ g=fresh();local actions=0
+ while g.winner==0 and actions&lt;1500 do
+  if g.choosing~=0 then selectWorlds(g) end
+  act(g,Bot.choose(g));actions+=1
+ end
+ assert(g.winner~=0 and g.players[3-g.winner].hpAtual==0)
+ table.insert(passed,"Duelo de bots concluído por HP em "..actions.." ações")
+ return passed
+end
+return {run=run}
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Script" referent="RBXServidor">
+      <Properties>
+        <string name="Name">Servidor</string>
+        <ProtectedString name="Source">--!strict
+-- Autoridade de partida: nenhum saldo, dano ou carta é aceito do cliente.
+local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local R=require(script.Parent.Regras)
+local T=require(script.Parent.Types)
+local Config=require(script.Parent.Config)
+local Bot=require(script.Parent.BotAI)
+local remote=Instance.new("RemoteFunction");remote.Name="AnimeCarssV09RPC";remote.Parent=RS
+type Session={g:T.Match,mode:string,users:{Player},last:any}
+local sessions:{[Player]:Session}={}
+local waiting:Player?=nil
+local lastCall:{[Player]:number}={}
+local lastState:{[Player]:number}={}
+local function new(mode:string,users:{Player},profile:string,luck:string):Session
+ local s:Session={g=R.new(Config.make(profile,luck)),mode=mode,users=users,last=nil}
+ for _,p in ipairs(users) do sessions[p]=s end
+ return s
+end
+local function seat(s:Session,p:Player):number return table.find(s.users,p) or 1 end
+local function snapshot(s:Session,p:Player):any
+ local g=s.g
+ local data:any={choosing=g.choosing,players={},turn=g.turn,round=g.round,lanes=g.lanes,winner=g.winner,rev=g.rev,log={},cfg=table.clone(g.cfg),users={},last=s.last}
+ -- Somente dados serializáveis; campos esparsos são transmitidos como listas.
+ data.cfg.cap=if g.cfg.cap==math.huge then 1e15 else g.cfg.cap
+ if s.mode=="online" and s.last and s.last.actor~=seat(s,p) and s.last.action.kind=="fusion" then data.last={actor=s.last.actor,action={kind="fusion"},rev=s.last.rev,message="O rival fundiu duas cartas."} end
+ for i,side in ipairs(g.players) do
+  local q:any=table.clone(side);q.field={};q.deck={}
+  for lane,u in pairs(side.field) do table.insert(q.field,table.clone(u)) end
+  if s.mode=="online" and i~=seat(s,p) then q.hand={};q.picks={} end
+  data.players[i]=q
+ end
+ for _,u in ipairs(s.users) do table.insert(data.users,u.UserId) end
+ for i=math.max(1,#g.log-35),#g.log do
+  local e=g.log[i]
+  if s.mode~="online" or e.name~="onFusion" or e.actor==seat(s,p) then table.insert(data.log,e) end
+ end
+ return data
+end
+local function detach(p:Player)
+ if waiting==p then waiting=nil end
+ local s=sessions[p];sessions[p]=nil
+ if s and s.mode=="online" and s.g.winner==0 then s.g.winner=3-seat(s,p);s.g.rev+=1 end
+end
+Players.PlayerRemoving:Connect(function(p) detach(p);lastCall[p]=nil;lastState[p]=nil end)
+local function integer(v:any,lo:number,hi:number):boolean return type(v)=="number" and v%1==0 and v&gt;=lo and v&lt;=hi end
+remote.OnServerInvoke=function(p:Player,cmd:any,args:any)
+ if type(cmd)~="string" or type(args)~="table" then return false,"Pedido inválido." end
+ local now=os.clock()
+ local limit=if cmd=="state" then lastState else lastCall
+ if now-(limit[p] or -10)&lt;.055 then return false,"Aguarde um instante." end;limit[p]=now
+ if cmd=="start" then
+  detach(p)
+  local mode=args.mode
+  if mode~="bot" and mode~="local" and mode~="online" then return false,"Modo inválido." end
+  local profile=if args.profile=="Referência" or args.profile=="Progressão" then args.profile else "Arena"
+  local luck=if args.luck=="Semente" or args.luck=="Aleatória" then args.luck else "Desativada"
+  if mode=="online" then
+   if waiting and waiting~=p and waiting.Parent==Players then local other=waiting;waiting=nil;new(mode,{other,p},"Arena","Desativada")
+   else waiting=p;return true,"Aguardando rival." end
+  else new(mode,{p},profile,luck) end
+ elseif cmd=="leave" then detach(p);return true,"Saiu do duelo."
+ end
+ local s=sessions[p]
+ if not s then return false,"Aguardando rival ou partida inexistente." end
+ local g=s.g;local assigned=seat(s,p);local ok,msg=true,""
+ if cmd=="select" then
+  local actor=args.actor
+  if not integer(actor,1,2) or not integer(args.rev,0,1e12) or not integer(args.a,1,8) or (args.b~=nil and not integer(args.b,1,8)) or (args.power~=nil and type(args.power)~="string") then return false,"Seleção inválida." end
+  if s.mode=="online" and actor~=assigned then return false,"Não é sua seleção." end
+  if s.mode=="bot" and actor==2 then return false,"Seleção do bot é automática." end
+  ok,msg=R.selectWorlds(g,actor,args.rev,args.a,args.b,args.power)
+  if ok and s.mode=="bot" and g.choosing==2 then
+   local o=g.players[2].offered
+   R.selectWorlds(g,2,g.rev,o[#o],if g.round==1 then o[#o-1] else nil,"Meteoro")
+  end
+ elseif cmd=="action" or cmd=="bot" then
+  if not integer(args.rev,0,1e12) then return false,"Revisão inválida." end
+  local actor=if s.mode=="online" then assigned else g.turn
+  local a:T.Action
+  if cmd=="bot" then
+   if s.mode~="bot" or g.turn~=2 or args.rev~=g.rev then return false,"Bot indisponível." end
+   a=Bot.choose(g)
+  else
+   if s.mode=="bot" and g.turn~=1 then return false,"Turno do bot." end
+   local raw=args.action
+   if type(raw)~="table" or type(raw.kind)~="string" then return false,"Ação inválida." end
+   for _,key in ipairs({"lane","target","card","second"}) do if raw[key]~=nil and not integer(raw[key],1,1e9) then return false,"Índice inválido." end end
+   a={kind=raw.kind,lane=raw.lane,target=raw.target,card=raw.card,second=raw.second}
+  end
+  local first=#g.log+1
+  ok,msg=R.apply(g,actor,args.rev,a)
+  if ok then
+   local event:T.Event?=nil
+   for i=first,#g.log do if g.log[i].name=="onAfterDamage" then event=g.log[i];break end end
+   s.last={actor=actor,action=a,event=event,rev=g.rev,message=msg}
+  end
+  if #g.log&gt;300 then local retained={} for i=#g.log-199,#g.log do table.insert(retained,g.log[i]) end;g.log=retained end
+ elseif cmd~="start" and cmd~="state" then return false,"Comando desconhecido."
+ end
+ return ok,msg,snapshot(s,p),assigned
+end
+</ProtectedString>
+        <bool name="Disabled">false</bool>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXTestsFusao">
+      <Properties>
+        <string name="Name">TestsFusao</string>
+        <ProtectedString name="Source">--!strict
+-- Teste exaustivo de pares do catálogo de Arena e mutação atômica da mão.
+local C=require(script.Parent.CardCatalog)
+local F=require(script.Parent.Fusao)
+local R=require(script.Parent.Regras)
+local Config=require(script.Parent.Config)
+local function run():{string}
+ local ids:{string}={}
+ for id,c in pairs(C.cards) do if c.world then table.insert(ids,id) end end
+ assert(#ids==128)
+ local accepted,rejected=0,0
+ for _,a in ipairs(ids) do for _,b in ipairs(ids) do
+  local x,y=C.cards[a],C.cards[b]
+  local result,reason=C.fusion(a,b)
+  local valid=x.cost==y.cost and x.cost&lt;4 and x.category==y.category
+  assert((result~=nil)==valid)
+  if result then
+   local z=C.cards[result];assert(z.category==x.category and z.cost==x.cost+1 and z.world==x.world);accepted+=1
+  else assert(reason~=nil);rejected+=1 end
+ end end
+ local g=R.new(Config.make("Arena"))
+ for i=1,2 do assert(R.selectWorlds(g,i,g.rev,1,2,"Meteoro")) end
+ local p=g.players[1];p.hand={"Akari@1:1","Goro@2:1","Rei@2:1","Yuna@1:4","Yuna@2:4"}
+ local rev=g.rev;local balance=p.mana;local original=table.concat(p.hand,"|")
+ assert(not R.apply(g,1,rev,{kind="fusion",card=1,second=2}))
+ assert(not R.apply(g,1,rev,{kind="fusion",card=1,second=1}))
+ assert(not R.apply(g,1,rev,{kind="fusion",card=4,second=5}))
+ assert(not R.apply(g,1,rev,{kind="fusion",card=1,second=99}))
+ assert(g.rev==rev and p.mana==balance and table.concat(p.hand,"|")==original)
+ assert(R.apply(g,1,rev,{kind="fusion",card=1,second=3}))
+ assert(#p.hand==4 and p.hand[4]=="Akari@1:2" and p.mana==balance)
+ assert(not R.apply(g,1,rev,{kind="fusion",card=1,second=3}))
+ return {"Pares aceitos: "..accepted,"Pares recusados: "..rejected,"Fusão autoritativa, sem perda e sem repetição de revisão"}
+end
+return {run=run}
+</ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>
