@@ -31,6 +31,9 @@ for world=1,8 do
   end
  end
 end
+-- Identidade visual específica; mantém família, ID e todos os atributos originais.
+cards["Akari@2:2"].name="Naruto — Modo Sábio"
+cards["Akari@2:2"].visual="NarutoSage"
 local maxTier=Progress.maxTier
 local function deal(p:T.Side,round:number,offset:number)
  if round==1 then

@@ -1,0 +1,31 @@
+ANIME CARD WARS v0.11.1
+
+CRIADOS:
+AnimeCarss-Arena3D-v111.rbxmx
+AnimeCarss-Servidor-v111.rbxmx
+Fonte/OrientacaoPersonagem.luau
+Fonte/Retrato3D.luau
+Fonte/TestsOrientacao.luau
+Testes/validar_v0111.py
+VALIDACAO-v111.txt
+docs/CORRECOES_V111.md
+ALTERADOS:
+CHANGELOG.md
+Fonte/Avatares.luau
+Fonte/Duelo.client.luau
+Fonte/EnquadramentoCamera.luau
+Fonte/Mao3D.luau
+Fonte/Mesa3D.luau
+Fonte/NarutoRig.luau
+Fonte/TestsNarutoVisual.luau
+Fonte/TropasAnime.luau
+GUIA.md
+IMPORTS.json
+README.md
+Testes/DiagnosticarNarutoStudio.luau
+Testes/validar_v011.py
+docs/ARQUITETURA.md
+docs/TESTES.md
+SUBSTITUÍDOS/REMOVIDOS (nomes dos imports):
+AnimeCarss-Arena3D-v11.rbxmx
+AnimeCarss-Servidor-v11.rbxmx

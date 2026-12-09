@@ -1,11 +1,15 @@
+# Instalação v0.11.1 — orientação, retrato e escala
+
+Leia primeiro [o guia específico da v0.11.1](docs/CORRECOES_V111.md). As instruções abaixo são a base histórica v0.9; use os imports V111 na atualização, desative todas as versões anteriores e mantenha o mapa original.
+
 # ANIME CARSS — v0.9 | Instalação e validação
 
 ## Instalação
 1. Faça backup do lugar original e encerre o Play. Não é necessário substituir o mapa.
 2. Desabilite ou remova **todos** os LocalScripts `Duelo` e Scripts `Servidor` de versões anteriores.
-3. Importe `AnimeCarss-Servidor-v09.rbxmx` em `ServerScriptService`, usando **Inserir de arquivo...**.
-4. Importe `AnimeCarss-Arena3D-v09.rbxmx` em `StarterPlayer > StarterPlayerScripts`.
-5. Confirme as pastas `AnimeCarssServidorV09`, `AnimeCarssArenaV09` e a comunicação `AnimeCarssV09RPC`. O servidor foi alterado apenas para identificar a versão; as regras permanecem idênticas.
+3. Importe `AnimeCarss-Servidor-v111.rbxmx` em `ServerScriptService`, usando **Inserir de arquivo...**.
+4. Importe `AnimeCarss-Arena3D-v111.rbxmx` em `StarterPlayer > StarterPlayerScripts`.
+5. Confirme as pastas `AnimeCarssServidorV111`, `AnimeCarssArenaV111` e a comunicação `AnimeCarssV11RPC`. O servidor inclui buffer visual online por participante; as regras permanecem idênticas.
 6. Pressione F5, abra Cartas, selecione Arena e treino contra bot. Escolha os mundos.
 
 ## Reconstrução visual
@@ -32,13 +36,13 @@ Na v0.9, `PosicoesArena` centraliza coordenadas. `SlotFeedback` usa discos físi
 ## Testes no Studio (ainda não executados)
 Na Command Bar do **cliente**, durante Play, antes de abrir o duelo:
 ```lua
-local p=game.Players.LocalPlayer.PlayerScripts.AnimeCarssArenaV09
+local p=game.Players.LocalPlayer.PlayerScripts.AnimeCarssArenaV111
 print(table.concat(require(p.TestsPosicoes).run(),"\n"))
 print(table.concat(require(p.TestsVisuais).run(),"\n"))
 ```
 Na Command Bar do **servidor**:
 ```lua
-local p=game.ServerScriptService.AnimeCarssServidorV09
+local p=game.ServerScriptService.AnimeCarssServidorV111
 print(table.concat(require(p.TestsArena).run(),"\n"))
 print(table.concat(require(p.TestsFusao).run(),"\n"))
 ```

@@ -75,3 +75,13 @@ A renderização local nunca decide dano, saldo ou resultado. O cliente calcula 
 - Mundo: sincronize lista/ID em `Mundos`, catálogo de cartas, arte/composição, escolhas, limites do RPC e testes. O código atual pressupõe oito mundos em vários pontos.
 - Combate: altere `Regras` primeiro, depois feedback/UI/bot; não adicione dano no cliente.
 - Visual: mantenha `CanQuery`/colisões e zonas reservadas, não altere IDs lógicos.
+
+
+## Apresentação cinematográfica (v0.11)
+
+A lógica de partida continua em Regras e no servidor. Cinematica define os pesos por etapa; NarutoRig resolve pose/IK; TropasAnime mapeia a carta para modelo e ataque; AtaquesAnime despacha efeitos; Rasengan apresenta energia; CameraAtaque calcula a câmera; Avatares constrói réplicas sentadas. Duelo/Mesa3D serializam a apresentação e restauram a câmera. HistoricoVisual armazena até 24 snapshots filtrados por participante, para reproduzir revisões contíguas. Consulte [CINEMATICA_V11.md](CINEMATICA_V11.md).
+
+
+## v0.11.1
+
+`OrientacaoPersonagem` resolve a frente importada antes de `NarutoRig` capturar as juntas. `Retrato3D` reutiliza a frente do rig com câmera dedicada. `Avatares` normaliza o corpo a 11,7 studs sem incluir acessórios na escala e `Mesa3D` recompõe a perspectiva. O servidor e o RPC da v0.11 permanecem os mesmos. Veja [calibração](CORRECOES_V111.md).

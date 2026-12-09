@@ -2,7 +2,7 @@
 <roblox version="4">
   <Item class="Folder" referent="RBXAnimeCarssArenaV09">
     <Properties>
-      <string name="Name">AnimeCarssArenaV09</string>
+      <string name="Name">AnimeCarssArenaV111</string>
     </Properties>
     <Item class="ModuleScript" referent="RBXAnimeUI">
       <Properties>
@@ -219,6 +219,9 @@ for world=1,8 do
   end
  end
 end
+-- Identidade visual específica; mantém família, ID e todos os atributos originais.
+cards["Akari@2:2"].name="Naruto — Modo Sábio"
+cards["Akari@2:2"].visual="NarutoSage"
 local maxTier=Progress.maxTier
 local function deal(p:T.Side,round:number,offset:number)
  if round==1 then
@@ -284,7 +287,7 @@ return {make=make,defaultProfile="Arena"}
       <Properties>
         <string name="Name">Duelo</string>
         <ProtectedString name="Source">--!strict
--- Controlador da v0.9. Regras valida a ação antes de a mesa apresentar o resultado.
+-- Controlador da v0.11.1; protocolo v0.11 preservado. Regras valida a ação antes de a mesa apresentar o resultado.
 local T=require(script.Parent.Types)
 local Worlds=require(script.Parent.Mundos)
 local R=require(script.Parent.Regras)
@@ -293,7 +296,7 @@ local Cards=require(script.Parent.CardCatalog).cards
 local Powers=require(script.Parent.PoderBase)
 local Fusion=require(script.Parent.Fusao)
 local Players=game:GetService("Players")
-local remote=game:GetService("ReplicatedStorage"):WaitForChild("AnimeCarssV09RPC",10) :: RemoteFunction?
+local remote=game:GetService("ReplicatedStorage"):WaitForChild("AnimeCarssV11RPC",10) :: RemoteFunction?
 local Pick=require(script.Parent.Selection)
 local UI=require(script.Parent.AnimeUI)
 local FX=require(script.Parent.AudioVFX)
@@ -367,7 +370,7 @@ local render:()-&gt;()
 local choose:(number,number)-&gt;()
 local botTurn:()-&gt;()
 local submit:(T.Action)-&gt;()
-local update:(number?)-&gt;()
+local update:(number?,boolean?)-&gt;()
 local function name(i:number):string
  if online then return if i==seat then "Você" else "Rival online" end
  if solo then return if i==1 then "Você" else "Bot" end
@@ -410,7 +413,7 @@ local function setNotice(msg:string)
  notice=msg
  local h=hint;if h then h.Text=msg end
 end
-update=function(newAt:number?)
+update=function(newAt:number?,freezeHP:boolean?)
  local stageNow=stage;local r=rack
  if not stageNow or not r then return end
  local me=g.players[seat]
@@ -422,11 +425,13 @@ update=function(newAt:number?)
    local foe=g.players[3-id].field[lane]
    if foe and not R.defender(g,id,lane) and R.ready(g,foe) then threatened=true;break end
   end
-  c.Text=name(id).."   "..p.hpAtual.."/"..p.hpMaximo.." HP"..(if threatened then "  ⚠" else "")
-  b.BackgroundColor3=Color3.fromRGB(128,242,142)
-  Tween:Create(b,TweenInfo.new(.28),{Size=UDim2.fromScale(p.hpAtual/p.hpMaximo,1)}):Play()
-  if prevHP[id] and p.hpAtual&lt;prevHP[id] then FX.pulse(c,"impact") end
-  prevHP[id]=p.hpAtual
+  if not freezeHP then
+   c.Text=name(id).."   "..p.hpAtual.."/"..p.hpMaximo.." HP"..(if threatened then "  ⚠" else "")
+   b.BackgroundColor3=Color3.fromRGB(128,242,142)
+   Tween:Create(b,TweenInfo.new(.28),{Size=UDim2.fromScale(p.hpAtual/p.hpMaximo,1)}):Play()
+   if prevHP[id] and p.hpAtual&lt;prevHP[id] then FX.pulse(c,"impact") end
+   prevHP[id]=p.hpAtual
+  end
  end
  local ref=g.cfg.profile=="Referência"
  local resource=if ref then 3-me.entries else me.mana
@@ -446,6 +451,14 @@ update=function(newAt:number?)
  end
  stageNow.highlight(slot,if supportMode then 0 else att,targetPick.target)
  r.set(me.hand,resource,slot,ref,allowed(),newAt)
+end
+-- Serializa a apresentação: busy bloqueia ações/polling; falhas liberam a câmera e o HUD.
+local function present(st:Stage,actor:number,a:T.Action,e:T.Event?,point:Vector2?,heal:number?):number
+ local ok,duration=pcall(function()
+  return st.animate(actor,a,e,point,heal,function() if stage==st then update(nil) end end)
+ end)
+ if ok then return duration end
+ warn("[ANIME] Falha na apresentação: "..tostring(duration));st.cancelAnimation();return .05
 end
 local function cancelSelection()
  if busy or page~="duel" then return end
@@ -585,7 +598,8 @@ submit=function(a:T.Action)
  if data and data.last then a=data.last.action end
  local e:T.Event?=if data and data.last then data.last.event else nil
  local st=stage
- if st then st.animate(actor,a,e,from,if a.kind=="support" then tonumber(string.match(msg,"%+(%d+)")) else nil) end
+ local delayTime=if a.kind=="attack" then .86 elseif a.kind=="endTurn" then .56 else .44
+ if st then delayTime=present(st,actor,a,e,from,if a.kind=="support" then tonumber(string.match(msg,"%+(%d+)")) else nil) end
  FX.play(if a.kind=="attack" and e and string.sub(e.target,1,7)=="Jogador" then "direct" else a.kind)
  reset()
  notice=msg
@@ -599,9 +613,9 @@ submit=function(a:T.Action)
   added=oldCount+1
   notice=if profile=="Progressão" and g.round==3 then "Dois novos mundos · "..g.lanes.." colunas" else "Rodada "..g.round.." · recursos atualizados."
  end
- update(added)
+ update(added,a.kind=="attack" and e~=nil and st~=nil)
  local ticket=guard
- task.delay(if a.kind=="attack" then .86 elseif a.kind=="endTurn" then .56 else .44,function()
+ task.delay(delayTime,function()
   if ticket~=guard then return end
   busy=false
   if g.winner~=0 then
@@ -611,7 +625,7 @@ submit=function(a:T.Action)
    return
   end
   if not solo and not online and a.kind=="endTurn" then page="pass";render();return end
-  if st then st.sync(seat) end
+  if st then st.sync(seat);st.cancelAnimation() end
   update(nil)
   if solo and g.turn==2 then botTurn() end
  end)
@@ -709,21 +723,26 @@ task.spawn(function()
  while gui.Parent do
   task.wait(.55)
   if online and root.Visible and not busy and (page=="queue" or page=="worlds" or page=="duel") then
-   local ok,_,data,assigned=rpc("state",{})
+   local ok,_,data,assigned=rpc("state",if page=="duel" then {since=g.rev} else {})
    if ok and data and not busy and (page=="queue" or data.rev&gt;g.rev) then
     local previous=g.rev;local oldPage=page;local oldRound=g.round;local oldCount=#g.players[seat].hand
     seat=assigned or seat;hydrate(data);reset();worldPicks={}
-    if g.winner~=0 then page="result";release();render()
+    if g.winner~=0 then
+     local st=stage
+     if oldPage=="duel" and st and data.last and data.last.rev&gt;previous and data.last.actor~=seat and data.last.action.kind=="attack" then
+      busy=true;local ticket=guard;local duration=present(st,data.last.actor,data.last.action,data.last.event,nil,nil)
+      task.delay(duration,function() if guard==ticket and stage==st then busy=false;page="result";release();render() end end)
+     else page="result";release();render() end
     elseif g.choosing~=0 then page="worlds";render()
     elseif oldPage~="duel" then page="duel";render()
     else
      local st=stage
      if st and data.last and data.last.rev&gt;previous and data.last.actor~=seat and oldRound==g.round then
-      st.animate(data.last.actor,data.last.action,data.last.event,nil,if data.last.action.kind=="support" then tonumber(string.match(data.last.message or "","%+(%d+)")) else nil)
-      local currentRev=g.rev;busy=true
-      task.delay(.86,function() busy=false;if stage==st and g.rev==currentRev then st.sync(seat);update(nil) end end)
+      local duration=present(st,data.last.actor,data.last.action,data.last.event,nil,if data.last.action.kind=="support" then tonumber(string.match(data.last.message or "","%+(%d+)")) else nil)
+      local currentRev=g.rev;local ticket=guard;busy=true
+      task.delay(duration,function() if guard==ticket and stage==st and g.rev==currentRev then busy=false;st.sync(seat);st.cancelAnimation();update(nil) end end)
      elseif st then st.sync(seat) end
-     notice=if data.last then data.last.message else "Partida atualizada.";update(if g.round&gt;oldRound then oldCount+1 else nil)
+     notice=if data.last then data.last.message else "Partida atualizada.";update(if g.round&gt;oldRound then oldCount+1 else nil,busy and data.last and data.last.action.kind=="attack")
     end
    end
   end
@@ -746,6 +765,7 @@ gui.Destroying:Connect(cleanup)
         <string name="Name">Figuras</string>
         <ProtectedString name="Source">--!strict
 -- A mesma escultura articulada serve para a mão e para o campo. Nenhum asset externo obrigatório.
+local Anime=require(script.Parent.TropasAnime)
 local F={}
 local V=Vector3.new
 local cf=CFrame.new
@@ -769,8 +789,13 @@ local function group(parent:Instance,name:string):Model
  m.WorldPivot=cf()
  return m
 end
-export type Rig={model:Model,body:Model,head:Model,left:Model,right:Model,scale:number,phase:number,family:string,base:CFrame}
+export type Rig={model:Model,body:Model,head:Model,left:Model,right:Model,scale:number,phase:number,family:string,base:CFrame,anime:Anime.Rig?}
 function F.make(parent:Instance,id:string,scale:number,hand:boolean):Rig
+ local custom=Anime.make(parent,id,scale)
+ if custom then
+  local m=custom.model
+  return {model=m,body=m,head=m,left=m,right=m,scale=scale,phase=0,family="NarutoSage",base=cf(),anime=custom}
+ end
  local family=string.match(id,"^%a+") or "Akari"
  if family=="AkariAsc" then family="Akari" end
  local coat=palettes[family] or palettes.Rival
@@ -844,7 +869,8 @@ function F.make(parent:Instance,id:string,scale:number,hand:boolean):Rig
  m:ScaleTo(scale)
  return {model=m,body=body,head=head,left=left,right=right,scale=scale,phase=#id*.79,family=family,base=cf()}
 end
-function F.pose(r:Rig,base:CFrame,t:number,gesture:number,recoil:number,lift:number)
+function F.pose(r:Rig,base:CFrame,t:number,gesture:number,recoil:number,lift:number,attackAge:number?)
+ if r.anime then Anime.pose(r.anime,base,t,attackAge,recoil);r.base=base;return end
  local s=r.scale
  local breathe=math.sin(t*(if r.family=="Goro" then 1.65 else 2.15)+r.phase)
  local sway=math.sin(t*1.3+r.phase)
@@ -908,6 +934,8 @@ return M
         <string name="Name">Mao3D</string>
         <ProtectedString name="Source">--!strict
 local F=require(script.Parent.Figuras)
+local Anime=require(script.Parent.TropasAnime)
+local Retrato=require(script.Parent.Retrato3D)
 local UI=require(script.Parent.AnimeUI)
 local C=require(script.Parent.CardCatalog).cards
 local T=require(script.Parent.Types)
@@ -926,7 +954,7 @@ end
 local function mount(parent:Frame,onSelect:(number,Vector2)-&gt;(),onFuse:((number,number)-&gt;())?,preview:((number,number)-&gt;(string?,string?))?)
  local sc=Instance.new("ScrollingFrame");sc.Name="Mão";sc.BackgroundTransparency=1;sc.BorderSizePixel=0
  sc.Size=UDim2.fromScale(1,1);sc.ScrollingDirection=Enum.ScrollingDirection.X;sc.ScrollBarThickness=5;sc.Parent=parent
- local slots:{[number]:{id:string,btn:TextButton,rig:F.Rig,scale:UIScale,stroke:UIStroke,hover:boolean}}={}
+ local slots:{[number]:{id:string,btn:TextButton,rig:F.Rig,scale:UIScale,stroke:UIStroke,hover:boolean,viewport:ViewportFrame,camera:Camera,viewSize:Vector2}}={}
  local cards:{string}={};local balance=0;local selected=0;local reference=false;local enabled=false
  local t=0;local last=0;local incoming=0
  local dragIndex=0;local start=Vector2.zero;local pointer:InputObject?=nil
@@ -1029,6 +1057,15 @@ local function mount(parent:Frame,onSelect:(number,Vector2)-&gt;(),onFuse:((numb
     local camera=Instance.new("Camera");camera.FieldOfView=31
     camera.CFrame=CFrame.lookAt(Vector3.new(.9,1.68,4.8),Vector3.new(0,1.25,0))
     camera.Parent=vp;vp.CurrentCamera=camera
+    if rig.anime then
+     Retrato.fit(rig,camera,Vector2.new(160,100))
+     local art=Anime.art(id)
+     if art and not rig.anime.available then
+      local im=Instance.new("ImageLabel");im.Size=UDim2.fromScale(.94,.43);im.Position=UDim2.fromScale(.03,.28);im.BackgroundTransparency=1;im.ScaleType=Enum.ScaleType.Fit;im.Image=art;im.Parent=b;vp.Visible=false
+     elseif not rig.anime.available then
+      local missing=label(b,.03,.30,.94,.37,"Modelo Naruto ausente");missing.TextWrapped=true;vp.Visible=false
+     end
+    end
     local badge=label(b,.025,.015,.28,.13,"T"..c.cost);badge.BackgroundColor3=Color3.fromRGB(31,34,68);badge.BackgroundTransparency=0
     label(b,.64,.015,.33,.13,"◆ "..c.cost)
     label(b,.025,.15,.95,.13,c.name)
@@ -1037,7 +1074,7 @@ local function mount(parent:Frame,onSelect:(number,Vector2)-&gt;(),onFuse:((numb
     local hp=label(b,.515,.83,.46,.16,"♥ "..c.pv);hp.BackgroundColor3=Color3.fromRGB(36,111,69);hp.BackgroundTransparency=0
     local scale=Instance.new("UIScale");scale.Parent=b
     if incoming&gt;0 and i&gt;=incoming then scale.Scale=.75 end
-    v={id=id,btn=b,rig=rig,scale=scale,stroke=stroke,hover=false};slots[i]=v
+    v={id=id,btn=b,rig=rig,scale=scale,stroke=stroke,hover=false,viewport=vp,camera=camera,viewSize=Vector2.zero};slots[i]=v
     local offset=if incoming&gt;0 and i&gt;incoming-1 then .42 else 0
     b.Position=UDim2.new(0,pad+(i-1)*step,.10+offset,0)
     b.MouseEnter:Connect(function() local q=slots[i];if q then q.hover=true end end)
@@ -1054,7 +1091,13 @@ local function mount(parent:Frame,onSelect:(number,Vector2)-&gt;(),onFuse:((numb
    local ypos=if selected==i then .035 elseif v.hover then .06 else .12
    v.btn.Position=v.btn.Position:Lerp(UDim2.new(0,pad+(i-1)*step,ypos,0),.38)
    v.scale.Scale+=( (if selected==i then 1.06 elseif v.hover then 1.025 else 1)-v.scale.Scale)*.36
-   F.pose(v.rig,CFrame.Angles(0,math.sin(t*.7+i)*.12,0),t+i*.35,if selected==i then .5 else 0,0,0)
+   F.pose(v.rig,if v.rig.anime then CFrame.identity else CFrame.Angles(0,math.sin(t*.7+i)*.12,0),t+i*.35,if selected==i then .5 else 0,0,0)
+   if v.rig.anime and v.rig.anime.available and v.viewport.Visible then
+    local size=v.viewport.AbsoluteSize
+    if size.X&gt;1 and size.Y&gt;1 and size~=v.viewSize then
+     v.viewSize=size;Retrato.fit(v.rig,v.camera,size)
+    end
+   end
   end
   incoming=0
  end
@@ -1124,6 +1167,11 @@ return {new=new}
         <string name="Name">Mesa3D</string>
         <ProtectedString name="Source">--!strict
 local F=require(script.Parent.Figuras)
+local Anime=require(script.Parent.TropasAnime)
+local Orientation=require(script.Parent.OrientacaoPersonagem)
+local Attacks=require(script.Parent.AtaquesAnime)
+local Cine=require(script.Parent.Cinematica)
+local AttackCamera=require(script.Parent.CameraAtaque)
 local T=require(script.Parent.Types)
 local C=require(script.Parent.CardCatalog).cards
 local R=require(script.Parent.Regras)
@@ -1186,21 +1234,20 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
   return F.part(scene,name,size,cf(origin+pos),color)
  end
  -- Pavilhão de fantasia isolado, sem alterar Lighting nem o mapa original.
- block("Piso do pavilhão",V(210,1,135),V(0,-4.4,-6),rgb(116,139,89))
- local rug=block("Tapete de folhas",V(78,.22,42),V(0,-3.78,4),rgb(172,192,116))
+ block("Piso do pavilhão",V(210,1,135),V(0,-6.8,-6),rgb(116,139,89))
+ local rug=block("Tapete de folhas",V(78,.22,42),V(0,-6.18,4),rgb(172,192,116))
  local function rugLine(a:Vector3,b:Vector3,width:number,col:Color3)
   F.part(scene,"Traço de tapete",V(width,.03,(b-a).Magnitude),cf(origin+(a+b)*.5,origin+b),col)
  end
  for _,sign in ipairs({-1,1}) do
-  rugLine(V(sign*24,-3.65,-16),V(sign*36,-3.65,23),.25,rgb(91,129,75))
+  rugLine(V(sign*24,-6.05,-16),V(sign*36,-6.05,23),.25,rgb(91,129,75))
   for i=1,5 do
    local z=-15+i*6.2;local x=sign*(24+i*2.1)
-   rugLine(V(x,-3.65,z),V(x-sign*8,-3.65,z-4),.18,rgb(104,147,80))
-   rugLine(V(x,-3.65,z),V(x+sign*5,-3.65,z-3),.18,rgb(104,147,80))
+   rugLine(V(x,-6.05,z),V(x-sign*8,-6.05,z-4),.18,rgb(104,147,80))
+   rugLine(V(x,-6.05,z),V(x+sign*5,-6.05,z-3),.18,rgb(104,147,80))
   end
  end
- block("Estrado do duelista",V(76,3.35,7),V(0,-2.23,if formation then -13.4 else -10),rgb(108,77,53))
- block("Estrado do jogador",V(76,3.35,7),V(0,-2.23,if formation then 24 else 21),rgb(108,77,53))
+ -- As cadeiras substituem os estrados que deixavam os avatares em pé e afastados.
  local ids=userIds or {}
  local rival=A.make(scene,ids[3-seat],"Rival")
  local own=A.make(scene,ids[seat] or game:GetService("Players").LocalPlayer.UserId,"Jogador")
@@ -1213,6 +1260,12 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
  local pulseStart=0
  local movingKey=0
  local hitKey=0
+ local special:Anime.Visual?=nil
+ local chakra:Attacks.Effect?=nil
+ local specialTarget:Vector3?=nil
+ local animToken=0
+ local attackShot:AttackCamera.Shot?=nil
+ local activeCinematic=false
  local rivalAction=""
  local rivalSalt=0
  local currentView=seat
@@ -1340,8 +1393,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
  local function sync(view:number)
   if currentView~=view then
    currentView=view
-   if rival.model then rival.model:Destroy() else rival.fallback.model:Destroy() end
-   if own.model then own.model:Destroy() else own.fallback.model:Destroy() end
+   A.destroy(rival);A.destroy(own)
    rival=A.make(scene,ids[3-view],"Rival");own=A.make(scene,ids[view] or game:GetService("Players").LocalPlayer.UserId,"Jogador")
   end
   seat=view
@@ -1382,7 +1434,9 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
     local k=key(owner,i)
     local u=g.players[owner].field[i]
     local f=figures[k]
-    if f and f.unit~=u then f.rig.model:Destroy();if f.sword then f.sword:Destroy() end;figures[k]=nil end
+    if f and f.unit~=u then
+     if movingKey==k then Attacks.destroy(chakra);chakra=nil;special=nil;specialTarget=nil;animToken+=1 end
+     f.rig.model:Destroy();if f.sword then f.sword:Destroy() end;figures[k]=nil end
     if u then
      if not figures[k] then
       local rig=F.make(scene,u.id,1+.065*(C[u.id].cost-1),false)
@@ -1390,7 +1444,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
      end
      for _,part in ipairs(figures[k].rig.model:GetDescendants()) do
       if part:IsA("BasePart") then
-       part.CanQuery=true;part:SetAttribute("Lado",if owner==seat then 1 else 2);part:SetAttribute("Coluna",i)
+       part.CanQuery=not figures[k].rig.anime or (part.Transparency&lt;.95 and part:GetAttribute("Auxiliar")~=true);part:SetAttribute("Lado",if owner==seat then 1 else 2);part:SetAttribute("Coluna",i)
       end
      end
      local fNow=figures[k]
@@ -1505,7 +1559,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
  sync(seat)
  local elapsed=0
  local strategicPose:CFrame?=nil;local strategicCenter=Vector3.zero
- local strategicSize=Vector2.zero;local strategicLanes=-1;local strategicFocus=-1
+ local strategicSize=Vector2.zero;local strategicLanes=-1;local strategicFocus=-1;local strategicRivalHeight=-1;local strategicRivalWidth=-1
  local conn=Run.RenderStepped:Connect(function(dt)
   if destroyed then return end
   local t=os.clock()-startTime
@@ -1523,23 +1577,25 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
   end
   local d=math.max(27,(n*3.775+6)/(2*math.tan(math.rad(21))*aspect)+4)
   if formation then d=math.max(25,(n*3.775+5)/(2*math.tan(math.rad(21))*aspect)+3) end
-  local age=os.clock()-pulseStart
-  local beat=math.sin(math.pi*math.clamp(age/.52,0,1))
+  local age=(os.clock()-pulseStart)*(if special then Cine.rate() else 1)
+  local beat=math.sin(math.pi*math.clamp(age/(if special then special.duration else .52),0,1))
   local zoom=desiredZoom*beat
   local cinematic=if ownShot then beat else 0
   local target=origin+V(aimX,1.35,1.0+cinematic*5)
   local cpos=origin+V(aimX,1.35+d*(if formation then .81 else .45)+cinematic*3,d*(if formation then .78 else .91)-zoom+cinematic*6)
   if formation then
-   if not strategicPose or strategicSize~=cam.ViewportSize or strategicLanes~=g.lanes or strategicFocus~=focus then
+   if not strategicPose or strategicSize~=cam.ViewportSize or strategicLanes~=g.lanes or strategicFocus~=focus or strategicRivalHeight~=rival.height or strategicRivalWidth~=rival.width then
     local half=if focus==0 then (g.lanes/6)*P.spacing*.5 else P.spacing*.5
     local points:{Vector3}={}
     -- Reserva o HUD superior e a mão inferior em todos os tamanhos de tela.
     for _,x in ipairs({-half,half}) do for _,z in ipairs({-P.halfDepth,P.halfDepth}) do
      table.insert(points,origin+V(aimX+x,.25,z));table.insert(points,origin+V(aimX+x,3.1,z))
     end end
-    table.insert(points,origin+V(aimX,5.2,-13.4))
-    strategicPose,strategicCenter=Framing.fit(points,V(0,1.12,1),cam.ViewportSize,42,{left=.075,right=.925,top=.14,bottom=.69},.96)
-    strategicSize=cam.ViewportSize;strategicLanes=g.lanes;strategicFocus=focus
+    local top=math.max(6.3,rival.height+.35)
+    local halfAvatar=math.max(2.8,rival.width*.5)
+    for _,x in ipairs({-halfAvatar,halfAvatar}) do table.insert(points,origin+V(aimX+x,top,-P.halfDepth-rival.gap)) end
+    strategicPose,strategicCenter=Framing.fit(points,V(0,.64,1),cam.ViewportSize,42,{left=.06,right=.94,top=.075,bottom=.745},.97)
+    strategicSize=cam.ViewportSize;strategicLanes=g.lanes;strategicFocus=focus;strategicRivalHeight=rival.height;strategicRivalWidth=rival.width
    end
    local normal=assert(strategicPose)
    cpos=normal.Position;target=strategicCenter
@@ -1553,31 +1609,48 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
     local dir=if inspectedOwner==seat then -1 else 1
     if not inspectedPose or inspectedSize~=cam.ViewportSize or (pad.Position-inspectedBase).Magnitude&gt;.30 then
      -- Garante uma pose mundial válida mesmo no primeiro frame de inspeção.
-     local base=cf(pad.Position+V(0,.13,0))*CFrame.Angles(0,if dir==-1 then math.pi else 0,0)
+     local base=Orientation.facing(pad.Position+V(0,.13,0),V(0,0,dir))
      F.pose(f.rig,base,t,0,0,0)
      restoreDecor()
      local blockers:{BasePart}
-     inspectedPose,inspectedCenter,blockers=Framing.choose(f.rig.model,V(0,0,dir),cam.ViewportSize,42,scene)
+     inspectedPose,inspectedCenter,blockers=Framing.choose(f.rig.model,if f.rig.anime then Anime.front(f.rig.anime) else V(0,0,dir),cam.ViewportSize,42,scene,nil,nil,f.rig.anime~=nil)
      for _,part in ipairs(blockers) do faded[part]=part.LocalTransparencyModifier;part.LocalTransparencyModifier=1 end
      inspectedSize=cam.ViewportSize;inspectedBase=pad.Position
     end
     inspectionPose=inspectedPose;target=inspectedCenter
    else inspectedLane=0;inspectedPose=nil;restoreDecor() end
-  elseif combatFrom and combatTo and age&lt;.74 then
+  elseif special and Cine.camera and combatFrom and combatTo and age&lt;Cine.duration then
+   local f=figures[movingKey]
+   if f and f.rig.anime and f.rig.anime.available then
+    activeCinematic=true
+    local source=combatFrom;local dest=combatTo
+    if not attackShot or attackShot.viewport~=cam.ViewportSize then
+     restoreDecor()
+     local blockers:{BasePart};local targetFigure=figures[hitKey]
+     attackShot,blockers=AttackCamera.begin(f.rig.model,source,dest,cam.ViewportSize,scene,f.rig.anime.height,if targetFigure then targetFigure.rig.model else nil)
+     for _,part in ipairs(blockers) do faded[part]=part.LocalTransparencyModifier;part.LocalTransparencyModifier=1 end
+    end
+    local normal=if formation then assert(strategicPose) else cf(cpos,target)
+    inspectionPose,target=AttackCamera.frame(assert(attackShot),age,normal)
+   end
+  elseif not special and combatFrom and combatTo and age&lt;.74 then
    local middle=(combatFrom+combatTo)*.5
    local distance=(combatFrom-combatTo).Magnitude
    target=target:Lerp(middle,beat*.75)
    cpos=cpos:Lerp(middle+V(5+distance*.35,5+distance*.35,7+distance*.25),beat*.72)
   end
-  local pose=inspectionPose or (if formation and not (combatFrom and combatTo and age&lt;.74) then assert(strategicPose) else cf(cpos,target))
+  if activeCinematic and (not special or age&gt;=Cine.duration) then activeCinematic=false;restoreDecor() end
+  local pose=inspectionPose or (if formation and not (not special and combatFrom and combatTo and age&lt;.74) then assert(strategicPose) else cf(cpos,target))
   cam.CFrame=if framed then cam.CFrame:Lerp(pose,alpha) else pose
   framed=true;cam.Focus=cf(target);cam.FieldOfView=42
   opponentX+=(aimX-opponentX)*alpha
-  local rivalBase=cf(origin+V(opponentX,-.35,if formation then -13.4 else -10.7))
+  local rivalBase=cf(origin+V(opponentX,.05,if formation then -P.halfDepth-rival.gap else -10.7-rival.gap))
   local lose=if result==seat then .8 else 0
   local win=if result==3-seat then .85 else 0
   A.pose(rival,rivalBase,t+rivalSalt,win+(if rivalAction=="cast" or rivalAction=="end" or rivalAction=="strike" then beat else 0),lose+(if rivalAction=="hurt" then beat else 0))
-  A.pose(own,cf(origin+V(opponentX,-.35,if formation then 24 else 21))*CFrame.Angles(0,math.pi,0),t,if rivalAction=="cast" then 0 else beat*.35,0)
+  A.pose(own,cf(origin+V(opponentX,.05,if formation then P.halfDepth+own.gap else 21+own.gap))*CFrame.Angles(0,math.pi,0),t,if rivalAction=="cast" then 0 else beat*.35,0)
+  -- Mostra o próprio duelista apenas se o enquadramento não estiver por trás dele.
+  A.visible(own,(activeCinematic or inspectedLane&gt;0) and cam.CFrame.Position.Z&lt;origin.Z+P.halfDepth+.7)
   elapsed+=dt
   if elapsed&lt;1/30 then return end
   elapsed=0
@@ -1585,14 +1658,38 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
    local u=f.unit;local pad=padFor(u.owner,u.lane)
    local dir=if u.owner==seat then -1 else 1
    local lunge=if movingKey==k then beat*math.min(5.0,if combatFrom and combatTo then (combatTo-combatFrom).Magnitude*.6 else 2.3) else 0
-   local hurt=if hitKey==k then beat else 0
-   local drop=if dies[k] then math.clamp((age-.26)/.32,0,1) else 0
+   local when=if special then special.impact else .22
+   local hurt=if hitKey==k then (if special then math.sin(math.pi*math.clamp((age-when)/.32,0,1)) else beat) else 0
+   local drop=if dies[k] then math.clamp((age-(if special then when else .26))/.32,0,1) else 0
    local pos=pad.Position+V(0,.13-drop*.95,dir*(lunge-hurt*.3))
-   local base=cf(pos)*CFrame.Angles(drop*1.3,if dir==-1 then math.pi else 0,0)
-   F.pose(f.rig,base,t,if movingKey==k then beat else 0,hurt,0)
+   local ageAnime:number?=nil
+   local angle=if dir==-1 then math.pi else 0
+   if special and movingKey==k and f.rig.anime and age&lt;special.duration then
+    ageAnime=age
+    local goal=specialTarget
+    local start=pad.Position+V(0,.13,0)
+    if goal then
+     local diff=V(goal.X-start.X,0,goal.Z-start.Z)
+     if diff.Magnitude&gt;.01 then
+      local goalAngle=math.atan2(diff.X,diff.Z)
+      local turn=Cine.ramp(age,Cine.prepare,Cine.open)*(1-Cine.ramp(age,Cine.impactEnd,Cine.recover))
+      angle+=math.atan2(math.sin(goalAngle-angle),math.cos(goalAngle-angle))*turn
+      pos=AttackCamera.travel(start,goal,age)
+     end
+    end
+   end
+   local base=if f.rig.anime then Orientation.facing(pos,V(math.sin(angle),0,math.cos(angle)))*CFrame.Angles(drop*1.3,0,0) else cf(pos)*CFrame.Angles(drop*1.3,angle,0)
+   F.pose(f.rig,base,t,if movingKey==k then beat else 0,hurt,0,ageAnime)
+   if movingKey==k and special and chakra and f.rig.anime then
+    if age&lt;special.duration then
+     local hand=Anime.hand(f.rig.anime);local goal=specialTarget
+     local p=if goal and age&gt;=Cine.impact and age&lt;Cine.impactEnd then goal else hand
+     Attacks.update(chakra,p,age)
+    else Attacks.destroy(chakra);chakra=nil end
+   end
    local sword=f.sword
    if sword then
-    local ready=u.owner==seat and g.turn==seat and R.ready(g,u) and g.winner==0 and inspectedLane==0
+    local ready=u.owner==seat and g.turn==seat and R.ready(g,u) and g.winner==0 and inspectedLane==0 and not activeCinematic
     sword:PivotTo(if ready then cf(pos+V(.93,1.15,0))*CFrame.Angles(0,if dir==-1 then math.pi else 0,-.38) else cf(origin+V(0,-100,0)))
    end
   end
@@ -1604,32 +1701,42 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
   end
   for i,label in pairs(labels) do label.Visible=(focus==0 or focus==math.ceil(i/2)) and (g.lanes&lt;=8 or focus~=0) end
  end)
- local function animate(actor:number,a:T.Action,e:T.Event?,screenPoint:Vector2?,healed:number?)
-  restoreDecor();table.clear(dies);movingKey=0;hitKey=0;rivalAction="";combatFrom=nil;combatTo=nil;inspectedLane=0;pulseStart=os.clock();desiredZoom=.6;ownShot=actor==seat and a.kind~="endTurn"
+ local function cancelAnimation()
+  animToken+=1;Attacks.destroy(chakra);chakra=nil;special=nil;specialTarget=nil
+  restoreDecor();attackShot=nil;activeCinematic=false;table.clear(dies);movingKey=0;hitKey=0;rivalAction="";combatFrom=nil;combatTo=nil;inspectedLane=0;pulseStart=0;desiredZoom=0;ownShot=false
+ end
+ local function animate(actor:number,a:T.Action,e:T.Event?,screenPoint:Vector2?,healed:number?,onImpact:(()-&gt;())?)
+  cancelAnimation();local token=animToken;pulseStart=os.clock();desiredZoom=.6;ownShot=actor==seat and a.kind~="endTurn"
   local i=a.lane or 1
+  if a.kind=="fusion" then return .44 end
   local source=padFor(actor,i).Position+V(0,1.4,0)
   local dest=padFor(3-actor,a.target or i).Position+V(0,1.4,0)
-  if a.kind=="fusion" then return end
   if a.kind=="attack" and e then
    movingKey=key(actor,i)
+   special=Anime.definition(e.card)
+   if special and not Attacks.supports(special.attack) then special=nil end
    local direct=e.target=="Jogador "..(3-actor)
    if direct then
-    dest=if actor==seat then origin+V(opponentX,5,if formation then -13.4 else -8) else origin+V(opponentX,3,if formation then 24 else 21)
+    dest=if actor==seat then origin+V(opponentX,1.8,if formation then -P.halfDepth-1.05 else -8) else origin+V(opponentX,1.8,if formation then P.halfDepth+own.gap else 21+own.gap)
     rivalAction=if actor==seat then "hurt" else "strike"
-    projectile(scene,source,dest,rgb(255,197,92),false)
+    if not special then projectile(scene,source,dest,rgb(255,197,92),false) end
    else
     hitKey=key(3-actor,a.target or i);dies[hitKey]=e.after==0
     if actor~=seat then rivalAction="strike" end
    end
    combatFrom=source;combatTo=dest
+   local visual=special
+   if visual then specialTarget=dest;local f=figures[movingKey];if f and f.rig.anime and f.rig.anime.available then chakra=Attacks.create(visual.attack,scene,Anime.hand(f.rig.anime),f.rig.anime.height) end end
    local function impact()
-    if destroyed then return end
-    flash(scene,dest,rgb(255,183,88))
+    if destroyed or token~=animToken then return end
+    if visual then Attacks.impact(visual.attack,scene,dest) else flash(scene,dest,rgb(255,183,88)) end
+    if onImpact then onImpact() end
     local pin=F.part(scene,"Dano",V(.1,.1,.1),cf(dest),rgb(255,255,255));pin.Transparency=1
     local damage=placard(pin,"−"..e.final,88,44,.6);damage.TextColor3=rgb(255,213,112);damage.BackgroundTransparency=1;damage.TextStrokeTransparency=0
     Tween:Create(pin,TweenInfo.new(.52),{Position=dest+V(0,2.3,0)}):Play();Tween:Create(damage,TweenInfo.new(.52),{TextTransparency=1,TextStrokeTransparency=1}):Play();Debris:AddItem(pin,.55)
    end
-   task.delay(.22,impact)
+   task.delay(if visual then visual.impact/Cine.rate() else .22,impact)
+   return if visual then visual.duration/Cine.rate()+.10 else .86
   elseif a.kind=="support" then
    local ally=padFor(actor,a.target or i).Position+V(0,1.3,0)
    flash(scene,ally,rgb(140,210,149))
@@ -1651,16 +1758,18 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
     local colors={rgb(126,224,208),rgb(253,185,97),rgb(163,162,255),rgb(255,126,213)}
     flash(scene,source,colors[tier] or colors[1]) end end)
   elseif actor~=seat then rivalAction="end" end
+  return if a.kind=="endTurn" then .56 else .44
  end
  local function close()
   if destroyed then return end
-  restoreDecor();destroyed=true;conn:Disconnect();mouse:Disconnect();touch:Disconnect();hoverConn:Disconnect();scene:Destroy()
+  animToken+=1;Attacks.destroy(chakra);chakra=nil
+  restoreDecor();destroyed=true;A.destroy(rival);A.destroy(own);conn:Disconnect();mouse:Disconnect();touch:Disconnect();hoverConn:Disconnect();scene:Destroy()
   CAS:UnbindAction("AnimeCarssMovement");Input.MouseBehavior=oldMouse
   cam.FieldOfViewMode=oldFovMode;cam.FieldOfView=oldFov;cam.CFrame=oldPose;cam.Focus=oldFocus
   if oldSubject and oldSubject.Parent then cam.CameraSubject=oldSubject end
   cam.CameraType=oldType
  end
- return {sync=sync,highlight=highlight,inspect=inspect,animate=animate,close=close,frame=frame,
+ return {sync=sync,highlight=highlight,inspect=inspect,animate=animate,cancelAnimation=cancelAnimation,close=close,frame=frame,
  hitAt=hitAt,region=function() return focus end,ending=function(w:number) result=w end}
 end
 return Scene
@@ -1910,7 +2019,8 @@ function R.apply(g:T.Match,actor:number,rev:number,a:T.Action):(boolean,string)
   Skills.emit(g,"onAfterDamage",e)
   if not defender then Skills.emit(g,"onDirectHit",e) end
   if g.winner~=0 then Skills.emit(g,"victory",e) end
-  return true,string.format("%s → %s | %d de dano · %d → %d %s",u.id,e.target,e.final,e.before,e.after,if defender then "PV" else "HP")
+  local sourceCard=Catalog.cards[u.id];local targetCard=Catalog.cards[e.target]
+  return true,string.format("%s → %s | %d de dano · %d → %d %s",if sourceCard.visual then sourceCard.name else u.id,if targetCard and targetCard.visual then targetCard.name else e.target,e.final,e.before,e.after,if defender then "PV" else "HP")
  end
  local id=table.remove(p.hand,a.card or 0) :: string
  local card=Catalog.cards[id]
@@ -2215,15 +2325,15 @@ local function run():{string}
   rack.set(g.players[1].hand,3,0,false,true,1)
   task.wait(.2)
   local mesa=assert(workspace:FindFirstChild("AnimeCarss_MesaLocal"))
-  local rival=assert(mesa:FindFirstChild("Rival"))
+  local rival=assert(mesa:FindFirstChild("Rival_Avatar") or mesa:FindFirstChild("Rival"))
   local count=0
   for _,obj in ipairs(rival:GetDescendants()) do
    if obj:IsA("BasePart") and string.match(obj.Name,"^Carta física") then count+=1 end
   end
   assert(count==3 and camera.CameraType==Enum.CameraType.Scriptable)
-  local head=rival:FindFirstChild("Cabeça",true)
+  local head=rival:FindFirstChild("Head",true) or rival:FindFirstChild("Cabeça",true)
   assert(head and head:IsA("BasePart"))
-  local first=head.CFrame;task.wait(.15);assert(first~=head.CFrame)
+  local first=head.CFrame;task.wait(.15);if head.Parent then assert(first~=head.CFrame) end
   local viewport=container:FindFirstChildWhichIsA("ViewportFrame",true)
   assert(viewport and viewport.CurrentCamera and viewport:FindFirstChildOfClass("WorldModel"))
   assert(R.apply(g,1,g.rev,{kind="summon",card=1,lane=3}))
@@ -2276,7 +2386,7 @@ return {run=run}
 -- Contratos do núcleo; os índices de jogador são 1 e 2.
 export type Unit = {id:string, owner:number, lane:number, pv:number, born:number, acted:number, farmed:number}
 export type Side = {worlds:{number},offered:{number},unseen:{number},picks:{number},hpAtual:number,hpMaximo:number,mana:number,granted:number,entries:number,spent:number,power:string,powerRound:number,hand:{string},deck:{string},field:{[number]:Unit}}
-export type Card = {world:number?,name:string,role:string,atk:number,pv:number,cost:number,minRound:number,art:string?,from:string?,producer:number?,category:string?}
+export type Card = {world:number?,name:string,role:string,atk:number,pv:number,cost:number,minRound:number,art:string?,visual:string?,from:string?,producer:number?,category:string?}
 export type Config = {drawOffset:number,profile:string,hp:number,hpMax:number,luck:string,seed:number,dodge:number,critical:number,multiplier:number,variation:number,cap:number,carry:boolean,grants:{number},draw:number,keepHand:boolean,postLimit:number?,farmEvent:string,farmUsesAction:boolean,evolutionPV:string,deck:{string}}
 export type Action = {kind:string,lane:number?,target:number?,card:number?,second:number?,power:string?}
 export type Event = {name:string,round:number,actor:number,lane:number,card:string,old:string,target:string,base:number,factor:number,bonus:number,crit:boolean,dodged:boolean,final:number,before:number,after:number,revision:number}
@@ -2467,50 +2577,171 @@ return B
       <Properties>
         <string name="Name">Avatares</string>
         <ProtectedString name="Source">--!strict
--- Réplicas locais dos avatares: nunca move ou modifica o personagem original do mapa.
+-- Réplicas locais sentadas. Não toca no Character real nem no mapa.
 local Players=game:GetService("Players")
 local F=require(script.Parent.Figuras)
 local A={}
-export type Avatar={model:Model?,fallback:F.Rig,arms:{Motor6D},height:number}
+local V=Vector3.new
+local cf=CFrame.new
+local rot=CFrame.Angles
+local rgb=Color3.fromRGB
+local TARGET_HEIGHT=11.7 -- 4,5 vezes a tropa de 2,6 studs
+local FLOOR_DEPTH=6.30
+export type Joint={motor:Motor6D,rest:CFrame,key:string}
+export type Card={model:Model,angle:number,index:number}
+export type Avatar={model:Model?,fallback:F.Rig,joints:{Joint},chair:Model,cards:{Card},hand:BasePart?,height:number,width:number,gap:number,visualScale:number,rootOffset:number,seatOffset:number,base:CFrame,disposed:boolean,hidden:boolean,kind:string}
+local function normalize(s:string):string return (string.lower(s):gsub("[^%w]","")) end
+local function chair(parent:Instance):Model
+ local m=Instance.new("Model");m.Name="Cadeira de duelo";m.WorldPivot=cf();m.Parent=parent
+ local wood=rgb(116,73,49);local edge=rgb(166,110,66)
+ F.part(m,"Assento",V(2.65,.28,2.25),cf(0,0,0),edge)
+ F.part(m,"Almofada",V(2.46,.23,2.02),cf(0,.19,0),rgb(118,66,71))
+ for _,x in ipairs({-1.02,1.02}) do for _,z in ipairs({-.83,.83}) do F.part(m,"Pé",V(.30,1.42,.30),cf(x,-.84,z),wood) end end
+ for _,x in ipairs({-.98,.98}) do F.part(m,"Montante",V(.23,2.85,.25),cf(x,1.25,-1.04),wood) end
+ F.part(m,"Encosto",V(2.4,1.12,.32),cf(0,1.96,-1.04),edge)
+ F.part(m,"Friso",V(2.5,.16,.36),cf(0,2.55,-1.04),rgb(216,163,94))
+ return m
+end
+local function makeCards(parent:Instance):{Card}
+ local result:{Card}={}
+ for i=-1,1 do
+  local m=Instance.new("Model");m.Name="Leque "..(i+2);m.WorldPivot=cf();m.Parent=parent
+  F.part(m,"Carta física "..(i+2),V(.50,.76,.055),cf(),rgb(228,190,114))
+  F.part(m,"Verso",V(.44,.68,.016),cf(0,0,.036),rgb(80,42,65))
+  F.part(m,"Moldura interna",V(.33,.52,.018),cf(0,0,.048),rgb(52,63,90))
+  F.part(m,"Emblema",V(.17,.17,.021),cf(0,0,.064)*rot(0,0,math.pi/4),rgb(240,196,102))
+  table.insert(result,{model=m,angle=-i*math.rad(19),index=i})
+ end
+ return result
+end
+local function setHidden(m:Model,value:boolean)
+ for _,o in ipairs(m:GetDescendants()) do if o:IsA("BasePart") then o.LocalTransparencyModifier=if value then 1 else 0 end end
+end
+function A.visible(a:Avatar,visible:boolean)
+ local hidden=not visible;if hidden==a.hidden then return end;a.hidden=hidden
+ setHidden(a.model or a.fallback.model,hidden);setHidden(a.chair,hidden)
+end
+function A.destroy(a:Avatar)
+ a.disposed=true;if a.model then a.model:Destroy() end;a.fallback.model:Destroy();a.chair:Destroy()
+end
+local function seatedJoints(a:Avatar,t:number,gesture:number,recoil:number)
+ local b=math.sin(t*2*math.pi/4)
+ for _,j in ipairs(a.joints) do
+  local k=j.key;local angles=CFrame.identity
+  -- Eixos no espaço do membro pai, convertidos para o frame original da junta.
+  if k=="lefthip" or k=="righthip" then angles=rot(math.rad(if a.kind=="R6" then 76 else 88),0,0)
+  elseif k=="leftknee" or k=="rightknee" then angles=rot(-math.rad(90),0,0)
+  elseif k=="rightshoulder" then angles=rot(math.rad(if a.kind=="R6" then 67 else 32)+gesture*.05,0,math.rad(-17)+b*.008)
+  elseif k=="rightelbow" then angles=rot(math.rad(108)+b*.025,0,0)
+  elseif k=="leftshoulder" then angles=rot(math.rad(42),0,math.rad(12))
+  elseif k=="leftelbow" then angles=rot(math.rad(48),0,0)
+  elseif k=="waist" then angles=rot(-.05+recoil*.08,0,b*.012)
+  elseif k=="neck" then angles=rot(b*.012,-.035*math.sin(t*.7),0) end
+  j.motor.C0=cf(j.rest.Position)*angles*j.rest.Rotation
+ end
+end
 function A.make(parent:Instance,id:number?,name:string):Avatar
- local fallback=F.make(parent,name,2.35,true)
- local result:Avatar={model=nil,fallback=fallback,arms={},height=3}
- if not id or id&lt;=0 then return result end
+ local fallback=F.make(parent,name,4.5,true)
+ local result:Avatar={model=nil,fallback=fallback,joints={},chair=chair(parent),cards={},hand=nil,height=6.6,width=6.8,gap=1.8,visualScale=TARGET_HEIGHT/4.8,rootOffset=.8,seatOffset=-1.8,base=cf(),disposed=false,hidden=false,kind="R6"}
+ result.chair:ScaleTo(result.visualScale)
  task.spawn(function()
-  local ok,m=pcall(function() return Players:CreateHumanoidModelFromUserIdAsync(id) end)
+  local ok,m=pcall(function()
+   if id and id&gt;0 then return Players:CreateHumanoidModelFromUserIdAsync(id) end
+   -- Bot próprio: rig R15 neutro, cores distintas, sem usar o UserId humano.
+   local desc=Instance.new("HumanoidDescription");desc.HeadColor=rgb(117,172,202);desc.LeftArmColor=rgb(117,172,202);desc.RightArmColor=rgb(117,172,202);desc.TorsoColor=rgb(55,74,119);desc.LeftLegColor=rgb(45,53,81);desc.RightLegColor=rgb(45,53,81)
+   local bot=Players:CreateHumanoidModelFromDescriptionAsync(desc,Enum.HumanoidRigType.R15);desc:Destroy();return bot
+  end)
   if not ok or not m then return end
-  if not parent.Parent or not fallback.model.Parent then m:Destroy();return end
-  local root=m:FindFirstChild("HumanoidRootPart")
-  if not root or not root:IsA("BasePart") then m:Destroy();return end
-  for _,obj in ipairs(m:GetDescendants()) do
-   if obj:IsA("BaseScript") then obj:Destroy()
-   elseif obj:IsA("BasePart") then obj.Anchored=obj==root;obj.CanCollide=false;obj.CanTouch=false;obj.CanQuery=false;obj.Massless=true
-   elseif obj:IsA("Motor6D") and (string.find(obj.Name,"Shoulder") or string.find(obj.Name,"Elbow")) then table.insert(result.arms,obj) end
-  end
+  if result.disposed or not parent.Parent then m:Destroy();return end
+  local root=m:FindFirstChild("HumanoidRootPart");if not root or not root:IsA("BasePart") then m:Destroy();return end
   local h=m:FindFirstChildOfClass("Humanoid")
-  if h then h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None;h.AutoRotate=false end
-  m.Name=name.."_Avatar";m.PrimaryPart=root;m:ScaleTo(1.65)
-  local hand=m:FindFirstChild("RightHand") or m:FindFirstChild("Right Arm")
-  if hand and hand:IsA("BasePart") then
-   for i=-1,1 do
-    local card=F.part(m,"Carta física "..(i+2),Vector3.new(.48,.7,.055),hand.CFrame*CFrame.new(i*.18,-.18,-.30)*CFrame.Angles(0,0,i*.25),Color3.fromRGB(249,211,116))
-    card.Anchored=false;card.Massless=true
-    local weld=Instance.new("WeldConstraint");weld.Part0=hand;weld.Part1=card;weld.Parent=card
+  if h then h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None;h.AutoRotate=false;result.kind=if h.RigType==Enum.HumanoidRigType.R6 then "R6" else "R15";h:ChangeState(Enum.HumanoidStateType.Physics) end
+  for _,obj in ipairs(m:GetDescendants()) do
+   if obj:IsA("BaseScript") or obj:IsA("Animator") then obj:Destroy()
+   elseif obj:IsA("BasePart") then obj.Anchored=obj==root;obj.CanCollide=false;obj.CanTouch=false;obj.CanQuery=false;obj.Massless=true
+   elseif obj:IsA("Motor6D") then obj.Transform=CFrame.identity;table.insert(result.joints,{motor=obj,rest=obj.C0,key=normalize(obj.Name)})
+   elseif obj:IsA("AnimationConstraint") then
+    -- Avatares R15 atualizados podem usar AnimationConstraint. Converte apenas a réplica.
+    local p0,p1=obj.Part0,obj.Part1
+    if p0 and p1 then
+     local joint=Instance.new("Motor6D");joint.Name=obj.Name;joint.Part0=p0;joint.Part1=p1;joint.C0=obj.C0;joint.C1=obj.C1;joint.Parent=p0
+     table.insert(result.joints,{motor=joint,rest=joint.C0,key=normalize(joint.Name)})
+    end
+    obj:Destroy()
+   elseif obj:IsA("BallSocketConstraint") then obj:Destroy() end
+  end
+  if #result.joints==0 then m:Destroy();warn("[ANIME] Avatar sem juntas utilizáveis; mantendo réplica procedural.");return end
+  m.Name=name.."_Avatar";m.PrimaryPart=root
+  -- Mede apenas o corpo (não reduz a escala por cabelo/acessório gigante).
+  local lo,hi=math.huge,-math.huge
+  for _,part in ipairs(m:GetChildren()) do
+   if part:IsA("BasePart") and part~=root then
+    local q=root.CFrame:PointToObjectSpace(part.Position);local half=part.Size*.5
+    lo=math.min(lo,q.Y-half.Y);hi=math.max(hi,q.Y+half.Y)
    end
   end
-  local box,size=m:GetBoundingBox();result.height=root.Position.Y-(box.Position.Y-size.Y/2)
-  m:PivotTo(fallback.model:GetPivot()*CFrame.new(0,result.height,0)*CFrame.Angles(0,math.pi,0));m.Parent=parent
-  result.model=m;fallback.model:Destroy()
+  local _,size=m:GetBoundingBox()
+  local bodyHeight=if hi&gt;lo then hi-lo else size.Y
+  m:ScaleTo(m:GetScale()*TARGET_HEIGHT/math.max(1,bodyHeight))
+  -- ScaleTo ajusta as juntas; capture os C0 novamente na escala final.
+  for _,j in ipairs(result.joints) do j.rest=j.motor.C0 end
+  local torso=m:FindFirstChild("LowerTorso") or m:FindFirstChild("Torso")
+  local head=m:FindFirstChild("Head")
+  result.height=if head and head:IsA("BasePart") then head.Position.Y+head.Size.Y*.5-root.Position.Y else 4.8
+  result.width=if torso and torso:IsA("BasePart") then torso.Size.X*2.2 else 7
+  result.gap=if torso and torso:IsA("BasePart") then torso.Size.Z*.5+.55 else 1.8
+  local hand=m:FindFirstChild("RightHand") or m:FindFirstChild("Right Arm")
+  result.hand=if hand and hand:IsA("BasePart") then hand else nil
+  result.cards=makeCards(m)
+  result.visualScale=TARGET_HEIGHT/4.8
+  for _,card in ipairs(result.cards) do card.model:ScaleTo(result.visualScale) end
+  local waistOffset=if torso and torso:IsA("BasePart") then root.Position.Y-(torso.Position.Y-torso.Size.Y*.5) else .4
+  result.rootOffset=waistOffset-.08
+  result.height+=result.rootOffset
+  local leg=m:FindFirstChild("LeftUpperLeg") or m:FindFirstChild("Left Leg")
+  if leg and leg:IsA("BasePart") then
+   for _,j in ipairs(result.joints) do if j.key=="lefthip" and j.motor.Part0 then
+    local hip=(j.motor.Part0.CFrame*j.rest).Position
+    result.seatOffset=math.clamp(hip.Y-root.Position.Y+result.rootOffset-leg.Size.Z*.5-.305*result.visualScale,-3.4,-.65)
+   end end
+  end
+  m:PivotTo(result.base*cf(0,result.rootOffset,0)*rot(0,math.pi,0));m.Parent=parent
+  result.model=m;seatedJoints(result,0,0,0);setHidden(m,result.hidden);fallback.model:Destroy()
  end)
  return result
 end
 function A.pose(a:Avatar,base:CFrame,t:number,gesture:number,recoil:number)
+ if a.disposed then return end;a.base=base
+ -- A base é a borda da mesa na altura da cintura, não o piso da arena.
+ a.chair:PivotTo(base*cf(0,a.seatOffset,-.12*a.visualScale))
+ -- Pernas da cadeira descem até o piso do pavilhão.
+ for _,part in ipairs(a.chair:GetChildren()) do if part:IsA("BasePart") and part.Name=="Pé" then
+  local length=math.max(.8,FLOOR_DEPTH+a.seatOffset-.14*a.visualScale);local q=a.chair:GetPivot():PointToObjectSpace(part.Position)
+  part.Size=V(.30*a.visualScale,length,.30*a.visualScale);part.CFrame=a.chair:GetPivot()*cf(q.X,-.14*a.visualScale-length*.5,q.Z)
+ end end
  local m=a.model
- if not m then F.pose(a.fallback,base,t,gesture,recoil,0);return end
- m:PivotTo(base*CFrame.new(0,a.height+math.sin(t*1.8)*.035,0)*CFrame.Angles(-recoil*.09,math.pi,math.sin(t)*.012))
- for _,joint in ipairs(a.arms) do
-  local elbow=string.find(joint.Name,"Elbow")~=nil
-  joint.Transform=CFrame.Angles(if elbow then -.65 else -.48-gesture*.22+math.sin(t*1.8)*.025,0,0)
+ if not m then
+  local f=a.fallback;F.pose(f,base*cf(0,-3.7,0),t,.35+gesture*.25,recoil,0)
+  -- Reserva procedural do bot enquanto o serviço de avatar carrega.
+  local n=0
+  for _,part in ipairs(f.model:GetChildren()) do
+   if part:IsA("BasePart") and part.Name=="Bota" then n+=1;part.CFrame=base*cf((if n==1 then -.99 else .99),-2.63,.90)*rot(math.rad(78),0,0) end
+  end
+  return
+ end
+ local b=math.sin(t*2*math.pi/4);local root=m.PrimaryPart
+ if not root then return end
+ m:PivotTo(base*cf(0,a.rootOffset+b*.025,0)*rot(-recoil*.05,math.pi,b*.009))
+ seatedJoints(a,t,gesture,recoil)
+ local hand=a.hand
+ if hand then
+  -- Posição acompanha a mão a cada frame; verso voltado para o campo, sem revelar cartas reais.
+  local grip=if a.kind=="R6" then hand.CFrame:PointToWorldSpace(V(0,-hand.Size.Y*.44,0)) else hand.Position
+  local anchor=grip+base.UpVector*(hand.Size.Y*.10)+base.LookVector*(-.14*a.visualScale)
+  local fan=cf(anchor)*base.Rotation
+  for _,card in ipairs(a.cards) do
+   card.model:PivotTo(fan*cf(card.index*.22*a.visualScale,.33*a.visualScale,card.index*.018*a.visualScale)*rot(0,0,card.angle))
+  end
  end
 end
 return A
@@ -2563,7 +2794,7 @@ function I.open(root:Frame,g:T.Match,owner:number,lane:number,seat:number,onClos
  UI.tile(panel,(c.category or c.role).." · "..(if c.world then W.names[c.world] else "Livre"),.04,.28,.92,.09,UI.panel,nil)
  UI.tile(panel,"⚔ "..c.atk.." ATQ",.04,.39,.45,.13,UI.enemy,nil)
  UI.tile(panel,"♥ "..u.pv.."/"..c.pv.." PV",.51,.39,.45,.13,UI.ally,nil)
- local skill=if c.category=="Suporte" and g.cfg.profile=="Arena" then "Suporte: cura 2 PV de um aliado ferido." elseif c.producer then "Produção: +"..c.producer.." mana (conforme modo)." else "Sem habilidade ativa adicional."
+ local skill=if c.visual=="NarutoSage" then "Rasengan: apresentação visual do ataque normal (sem dano adicional)." elseif c.category=="Suporte" and g.cfg.profile=="Arena" then "Suporte: cura 2 PV de um aliado ferido." elseif c.producer then "Produção: +"..c.producer.." mana (conforme modo)." else "Sem habilidade ativa adicional."
  UI.tile(panel,skill.."\nEfeitos/bônus persistentes: não registrados neste sistema.",.04,.55,.92,.20,UI.panel,nil)
  local ready=R.ready(g,u) and g.turn==owner and g.winner==0 and g.choosing==0
  UI.tile(panel,if ready then "Pronto para atacar" else "Ataque indisponível",.04,.77,.92,.09,UI.panel,nil)
@@ -4037,16 +4268,25 @@ local function intersects(part:BasePart,a:Vector3,b:Vector3):boolean
  end
  return true
 end
-function E.choose(model:Model,front:Vector3,viewport:Vector2,fov:number,scene:Model):(CFrame,Vector3,{BasePart})
+function E.decorBetween(scene:Model,a:Vector3,b:Vector3):{BasePart}
+ local result:{BasePart}={}
+ for _,p in ipairs(scene:GetDescendants()) do if p:IsA("BasePart") and p:GetAttribute("Decoracao")==true and intersects(p,a,b) then table.insert(result,p) end end
+ return result
+end
+function E.choose(model:Model,front:Vector3,viewport:Vector2,fov:number,scene:Model,area:Area?,extra:{Vector3}?,frontOnly:boolean?):(CFrame,Vector3,{BasePart})
  local points=E.corners(model)
  if #points==0 then local cf=model:GetPivot();points={cf.Position-V(.5,.5,.5),cf.Position+V(.5,.5,.5)} end
+ if extra then for _,p in ipairs(extra) do table.insert(points,p) end end
  local fallback:CFrame?=nil;local fallbackCenter=Vector3.zero;local fallbackDeco:{BasePart}={};local best=math.huge
  local rp=RaycastParams.new();rp.FilterType=Enum.RaycastFilterType.Exclude;rp.FilterDescendantsInstances={model}
  local decor:{BasePart}={}
  for _,p in ipairs(scene:GetDescendants()) do if p:IsA("BasePart") and p:GetAttribute("Decoracao")==true then table.insert(decor,p) end end
- for _,angle in ipairs({0,18,-18,34,-34,50,-50,70,-70}) do
+ for _,angle in ipairs(if frontOnly then {0,12,-12,24,-24} else {0,18,-18,34,-34,50,-50,70,-70}) do
   local dir=CFrame.Angles(0,math.rad(angle),0):VectorToWorldSpace(front)+V(0,.12+math.abs(angle)*.0015,0)
-  local pose,center=E.fit(points,dir,viewport,fov,E.area())
+  local pose,center=E.fit(points,dir,viewport,fov,area or E.area())
+  local toward=pose.Position-center
+  local horizontal=V(toward.X,0,toward.Z);local frontal=V(front.X,0,front.Z)
+  if frontOnly and horizontal.Magnitude&gt;.001 and frontal.Magnitude&gt;.001 and horizontal.Unit:Dot(frontal.Unit)&lt;math.cos(math.rad(45)) then continue end
   local hit=workspace:Raycast(center,pose.Position-center,rp)
   local blocking:{BasePart}={}
   for _,p in ipairs(decor) do if intersects(p,center,pose.Position) then table.insert(blocking,p) end end
@@ -4055,7 +4295,10 @@ function E.choose(model:Model,front:Vector3,viewport:Vector2,fov:number,scene:Mo
   if not hit and #blocking==0 then return pose,center,blocking end
  end
  -- Não sacrifica enquadramento. Caso necessário, a decoração pode ser ocultada localmente.
- return assert(fallback),fallbackCenter,fallbackDeco
+ if fallback then return fallback,fallbackCenter,fallbackDeco end
+ -- Caso extremo de área assimétrica: preserve frente e aumente margem; nunca retaguarda.
+ local pose,center=E.fit(points,front+V(0,.12,0),viewport,fov,{left=.20,right=.64,top=.22,bottom=.75},.68)
+ return pose,center,E.decorBetween(scene,center,pose.Position)
 end
 return E
 </ProtectedString>
@@ -4602,6 +4845,752 @@ local function run():{string}
  return {"Cenários de ocupação, oito biomas, dois lados e clique real: "..count}
 end
 return {run=run}
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXNarutoRig">
+      <Properties>
+        <string name="Name">NarutoRig</string>
+        <ProtectedString name="Source">--!strict
+-- Articulação visual cinemática: malhas rígidas ancoradas, juntas hierárquicas e
+-- transformações CFrame determinísticas também em WorldModel. Nenhuma física/asset de animação.
+local N={}
+local Cine=require(script.Parent.Cinematica)
+local Orientation=require(script.Parent.OrientacaoPersonagem)
+local V=Vector3.new
+local cf=CFrame.new
+local rot=CFrame.Angles
+type Piece={part:BasePart,rest:CFrame}
+type Joint={name:string,pivot:Vector3,pieces:{Piece},parent:string?,direction:Vector3,length:number,world:CFrame}
+export type Rig={model:Model,root:BasePart,joints:{[string]:Joint},scale:number,height:number,chestFront:number,status:string,available:boolean,base:CFrame,handPoint:Vector3,handAttachment:Attachment?,frontSource:string,articulated:boolean}
+local jointNames={"Torso","Head","LeftUpperArm","LeftLowerArm","RightUpperArm","RightLowerArm","LeftLeg","RightLeg","Cape","Root"}
+local recognized:{[string]:boolean}={}
+for _,name in ipairs(jointNames) do recognized[name]=true end
+local function bounds(parts:{BasePart}):(Vector3,Vector3)
+ local lo=V(math.huge,math.huge,math.huge);local hi=-lo
+ for _,p in ipairs(parts) do
+  local h=p.Size*.5
+  for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
+   local q=p.CFrame:PointToWorldSpace(V(h.X*x,h.Y*y,h.Z*z))
+   lo=V(math.min(lo.X,q.X),math.min(lo.Y,q.Y),math.min(lo.Z,q.Z))
+   hi=V(math.max(hi.X,q.X),math.max(hi.Y,q.Y),math.max(hi.Z,q.Z))
+  end end end
+ end
+ return lo,hi
+end
+local function cleanName(s:string):string return (string.lower(s):gsub("[^%w]","")) end
+local function tagged(part:BasePart,model:Model):string?
+ local current:Instance?=part
+ while current and current~=model do
+  local tag=current:GetAttribute("AnimeJoint")
+  if typeof(tag)=="string" then
+   if recognized[tag] then return tag end
+   if tag=="LeftHand" or tag=="RightHand" then return string.gsub(tag,"Hand","LowerArm") end
+  end
+  current=current.Parent
+ end
+ current=part
+ while current and current~=model do
+  local n=cleanName(current.Name)
+  local left=string.find(n,"left") or string.find(n,"esquerd") or string.match(n,"^larm") or string.match(n,"^lupperarm") or string.match(n,"^llowerarm") or string.match(n,"upperarml$") or string.match(n,"lowerarml$") or string.match(n,"arml$") or string.match(n,"^lforearm") or string.match(n,"^lhand") or string.match(n,"^lleg")
+  local right=string.find(n,"right") or string.find(n,"direit") or string.match(n,"^rarm") or string.match(n,"^rupperarm") or string.match(n,"^rlowerarm") or string.match(n,"upperarmr$") or string.match(n,"lowerarmr$") or string.match(n,"armr$") or string.match(n,"^rforearm") or string.match(n,"^rhand") or string.match(n,"^rleg")
+  local side=if left then "Left" elseif right then "Right" else nil
+  if string.find(n,"cape") or string.find(n,"capa") or string.find(n,"cloak") or string.find(n,"mantle") then return "Cape" end
+  if string.find(n,"hair") or string.find(n,"cabelo") or string.find(n,"headband") or string.find(n,"bandana") or string.find(n,"head") or string.find(n,"cabeca") then return "Head" end
+  if string.find(n,"scroll") or string.find(n,"pergaminho") then return "Torso" end
+  if side then
+   if string.find(n,"forearm") or string.find(n,"lowerarm") or string.find(n,"hand") or string.find(n,"antebraco") or string.find(n,"mao") then return side.."LowerArm" end
+   if string.find(n,"arm") or string.find(n,"braco") or string.find(n,"sleeve") or string.find(n,"manga") or string.find(n,"shoulder") then return side.."UpperArm" end
+   if string.find(n,"leg") or string.find(n,"foot") or string.find(n,"boot") or string.find(n,"perna") or string.find(n,"bota") then return side.."Leg" end
+  end
+  if string.find(n,"torso") or string.find(n,"chest") or n=="body" then return "Torso" end
+  current=current.Parent
+ end
+ return nil
+end
+local function classify(part:BasePart,model:Model,h:number,w:number):string
+ local explicit=tagged(part,model);if explicit then return explicit end
+ local lo,hi=bounds({part});local mid=(lo+hi)*.5;local size=hi-lo
+ -- Inferência conservadora: não finge que uma malha fundida pode dobrar.
+ if size.Y&gt;h*.78 or (size.Y&gt;h*.50 and size.X&gt;w*.63) then return "Root" end
+ if lo.Y&gt;h*.71 then return "Head" end
+ if hi.Y&lt;h*.46 then return if mid.X&gt;0 then "LeftLeg" else "RightLeg" end
+ if math.abs(mid.X)&gt;w*.30 and size.X&lt;w*.40 and mid.Y&gt;h*.39 and hi.Y&lt;h*.83 and math.abs(mid.Z)&lt;h*.26 then
+  return if mid.X&gt;0 then "LeftUpperArm" else "RightUpperArm"
+ end
+ return "Torso"
+end
+local function rootPart(m:Model):BasePart
+ local p=Instance.new("Part");p.Name="AnimeRoot";p.Size=V(.15,.15,.15);p.Transparency=1;p.Anchored=true
+ p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p:SetAttribute("Auxiliar",true);p.Parent=m;m.PrimaryPart=p;return p
+end
+local warned:{[string]:boolean}={}
+local function warnOnce(key:string,message:string)
+ if not warned[key] then warned[key]=true;warn("[ANIME] "..message) end
+end
+function N.make(parent:Instance,source:Model?,name:string,scale:number):Rig
+ local m=if source then source:Clone() else Instance.new("Model")
+ if not m then m=Instance.new("Model") end
+ m.Name=name
+ local parts:{BasePart}={}
+ for _,obj in ipairs(m:GetDescendants()) do
+  if obj:IsA("BaseScript") or obj:IsA("ModuleScript") or obj:IsA("JointInstance") or obj:IsA("Constraint") or obj:IsA("Humanoid") or obj:IsA("AnimationController") then obj:Destroy()
+  elseif obj:IsA("BasePart") then
+   obj.Anchored=true;obj.CanCollide=false;obj.CanTouch=false;obj.CanQuery=false;obj.Massless=true
+   if obj.Transparency&lt;.95 and obj:GetAttribute("Auxiliar")~=true then table.insert(parts,obj) else obj:SetAttribute("Auxiliar",true) end
+  end
+ end
+ local available=#parts&gt;0;local h=2.6*scale;local w=1.9*scale
+ local frontSource="modelo ausente"
+ if available then
+  local correction,method=Orientation.resolve(m);frontSource=method
+  m:PivotTo(correction)
+  m:SetAttribute("AnimeFrontSource",method)
+  if string.find(method,"provisórios") then warnOnce(method,"Frente do Naruto provisória; calibre AnimeFront no Studio.") end
+  local lo,hi=bounds(parts);local size=hi-lo
+  local factor=math.min(h/math.max(.01,size.Y),2.48/math.max(.01,size.X),2.30/math.max(.01,size.Z))
+  m:ScaleTo(m:GetScale()*factor)
+  lo,hi=bounds(parts);local center=V((lo.X+hi.X)/2,lo.Y,(lo.Z+hi.Z)/2)
+  m:PivotTo(m:GetPivot()-center);lo,hi=bounds(parts);h=hi.Y-lo.Y;w=hi.X-lo.X
+ end
+ local root=rootPart(m);root.CFrame=cf()
+ local joints:{[string]:Joint}={};local grouped:{[string]:{BasePart}}={}
+ for _,name2 in ipairs(jointNames) do grouped[name2]={} end
+ for _,p in ipairs(parts) do table.insert(grouped[classify(p,m,h,w)],p) end
+ -- Acessórios sem geometria visível ficam fora da pose e do enquadramento.
+ local function joint(name2:string,pivot:Vector3,parentName:string?,direction:Vector3,length:number)
+  local pieces:{Piece}={}
+  for _,p in ipairs(grouped[name2]) do table.insert(pieces,{part=p,rest=cf(pivot):ToObjectSpace(p.CFrame)}) end
+  joints[name2]={name=name2,pivot=pivot,parent=parentName,pieces=pieces,direction=direction,length=length,world=cf(pivot)}
+ end
+ joint("Root",V(0,0,0),nil,V(0,1,0),0)
+ joint("Torso",V(0,h*.54,0),"Root",V(0,1,0),0)
+ joint("Head",V(0,h*.76,0),"Torso",V(0,1,0),0)
+ joint("Cape",V(0,h*.70,-h*.09),"Torso",V(0,-1,0),0)
+ for _,side in ipairs({"Left","Right"}) do
+  local sign=if side=="Left" then 1 else -1
+  joint(side.."Leg",V(sign*w*.15,h*.40,0),"Root",V(0,-1,0),0)
+  local upper=grouped[side.."UpperArm"];local lower=grouped[side.."LowerArm"]
+  local shoulder=V(sign*w*.30,h*.71,0);local upperDirection=V(0,-1,0);local upperLength=h*.17
+  local elbow=shoulder+upperDirection*upperLength
+  if #upper&gt;0 then
+   local lo,hi=bounds(upper);local mid=(lo+hi)*.5;local size=hi-lo
+   if size.X&gt;size.Y*1.15 then shoulder=V(if sign&gt;0 then lo.X else hi.X,mid.Y,mid.Z)
+   else shoulder=V(mid.X,hi.Y,mid.Z) end
+   if #lower&gt;0 then
+    local a,b=bounds(lower);local lm=(a+b)*.5;local delta=lm-mid
+    local d=if delta.Magnitude&gt;.001 then delta.Unit else V(0,-1,0)
+    local half=math.abs(d.X)*size.X*.5+math.abs(d.Y)*size.Y*.5+math.abs(d.Z)*size.Z*.5
+    shoulder=mid-d*half
+    elbow=mid+d*half
+   else elbow=mid+(mid-shoulder) end
+   -- Attachments opcionais definidos no modelo aprovado; acompanham a normalização.
+   local function marker(n:string):Vector3?
+    local a=m:FindFirstChild(n,true);return if a and a:IsA("Attachment") then a.WorldPosition else nil
+   end
+   shoulder=marker("Anime"..side.."Shoulder") or shoulder
+   elbow=marker("Anime"..side.."Elbow") or elbow
+   local d=elbow-shoulder;if d.Magnitude&gt;.001 then upperDirection=d.Unit;upperLength=d.Magnitude end
+  end
+  joint(side.."UpperArm",shoulder,"Torso",upperDirection,upperLength)
+  local lowerDirection=upperDirection;local lowerLength=h*.16
+  if #lower&gt;0 then
+   local a,b=bounds(lower);local mid=(a+b)*.5;local d=mid-elbow
+   local wrist=m:FindFirstChild("Anime"..side.."Wrist",true)
+   if wrist and wrist:IsA("Attachment") then d=wrist.WorldPosition-elbow end
+   if d.Magnitude&gt;.001 then lowerDirection=d.Unit;lowerLength=d.Magnitude*(if wrist and wrist:IsA("Attachment") then 1 else 1.8) end
+  end
+  joint(side.."LowerArm",elbow,side.."UpperArm",lowerDirection,lowerLength)
+ end
+ local chestFront=h*.12
+ -- Não inclua o pergaminho nas dimensões do peito. Marcador tem precedência.
+ local chestParts:{BasePart}={}
+ for _,part in ipairs(grouped.Torso) do
+  local n=cleanName(part.Name)
+  if not string.find(n,"scroll") and not string.find(n,"pergaminho") then table.insert(chestParts,part) end
+ end
+ if #chestParts&gt;0 then local _,upper=bounds(chestParts);chestFront=upper.Z end
+ local chestMarker=m:FindFirstChild("AnimeChest",true)
+ if chestMarker and chestMarker:IsA("Attachment") then chestFront=chestMarker.WorldPosition.Z end
+ local function hasForearm(side:string):boolean
+  for _,part in ipairs(grouped[side.."LowerArm"]) do
+   local obj:Instance?=part
+   while obj and obj~=m do
+    local name=cleanName(obj.Name);local tag=obj:GetAttribute("AnimeJoint")
+    if tag==side.."LowerArm" or string.find(name,"forearm") or string.find(name,"lowerarm") or string.find(name,"antebraco") then return true end
+    obj=obj.Parent
+   end
+  end
+  -- Elbow/wrist calibrated explicitly can establish the segment when generic mesh names are used.
+  local e=m:FindFirstChild("Anime"..side.."Elbow",true);local w=m:FindFirstChild("Anime"..side.."Wrist",true)
+  return #grouped[side.."LowerArm"]&gt;0 and e~=nil and e:IsA("Attachment") and w~=nil and w:IsA("Attachment")
+ end
+ local articulated=#grouped.LeftUpperArm&gt;0 and #grouped.RightUpperArm&gt;0 and hasForearm("Left") and hasForearm("Right")
+ local status=if not available then "MODELO AUSENTE" elseif #grouped.LeftUpperArm==0 or #grouped.RightUpperArm==0 then "MALHAS SEM BRAÇOS SEPARADOS" elseif not articulated then "ANTEBRAÇOS NÃO CONFIRMADOS: MAPEAR OU SEPARAR MALHAS" else "ARTICULADO: CONFERIR POSE"
+ for _,jointName in ipairs(jointNames) do m:SetAttribute("Joint_"..jointName,#grouped[jointName]) end
+ m:SetAttribute("AnimeRigStatus",status)
+ m:SetAttribute("AnimeArticulated",articulated)
+ if status~="ARTICULADO: CONFERIR POSE" then warnOnce(status,name..": "..status..". Consulte o guia de mapeamento de malhas.") end
+ local keep:Highlight?=nil
+ for _,obj in ipairs(m:GetDescendants()) do if obj:IsA("Highlight") then if not keep then keep=obj else obj:Destroy() end end end
+ if available then
+  local highlight=keep or Instance.new("Highlight");highlight.Name="AnimeCardsOutline";highlight.Adornee=m
+  highlight.FillTransparency=1;highlight.OutlineColor=Color3.new(0,0,0);highlight.OutlineTransparency=0;highlight.DepthMode=Enum.HighlightDepthMode.Occluded;highlight.Parent=m
+ else
+  local gui=Instance.new("BillboardGui");gui.Name="AssetAusente";gui.Size=UDim2.fromOffset(106,34);gui.StudsOffsetWorldSpace=V(0,.9,0);gui.AlwaysOnTop=true;gui.Adornee=root;gui.Parent=root
+  local label=Instance.new("TextLabel");label.Size=UDim2.fromScale(1,1);label.BackgroundColor3=Color3.fromRGB(48,41,48);label.TextColor3=Color3.fromRGB(255,212,160);label.TextScaled=true;label.Text="Naruto\nModelo ausente";label.Parent=gui
+ end
+ -- Preparado para futura animação publicada. Pose atual é cinemática sem IDs.
+ local ac=Instance.new("AnimationController");ac.Name="NarutoSageAnimationController";ac.Parent=m;Instance.new("Animator").Parent=ac
+ m.Parent=parent
+ local grip=m:FindFirstChild("AnimeRightHand",true)
+ local r:Rig={model=m,root=root,joints=joints,scale=scale,height=h,chestFront=chestFront,status=status,available=available,base=cf(),handPoint=V(-w*.25,h*.65,h*.15),handAttachment=if grip and grip:IsA("Attachment") then grip else nil,frontSource=frontSource,articulated=articulated}
+ N.pose(r,cf(),0,nil,0);return r
+end
+local function aim(a:Vector3,b:Vector3):CFrame
+ local x,y=a.Unit,b.Unit;local dot=math.clamp(x:Dot(y),-1,1);local cross=x:Cross(y)
+ if cross.Magnitude&lt;1e-5 then
+  if dot&gt;0 then return cf() end
+  local axis=x:Cross(if math.abs(x.Y)&lt;.9 then V(0,1,0) else V(1,0,0));return CFrame.fromAxisAngle(axis.Unit,math.pi)
+ end
+ return CFrame.fromAxisAngle(cross.Unit,math.acos(dot))
+end
+-- IK analítica de dois segmentos: cotovelo abaixo e à frente do peito,
+-- punho dirigido ao braço oposto, com sobreposição em altura e profundidade.
+local function crossed(r:Rig,side:string):(Vector3,Vector3)
+ local sign=if side=="Left" then 1 else -1
+ local u=r.joints[side.."UpperArm"];local l=r.joints[side.."LowerArm"]
+ if not r.articulated or #u.pieces==0 or #l.pieces==0 then return V(-sign*.12,-.96,.18),V(-sign,.2,.1) end
+ local other=r.joints[(if side=="Left" then "Right" else "Left").."UpperArm"].pivot
+ local s=u.pivot;local h=r.height
+ local target=V(other.X*.55,s.Y-h*(if side=="Left" then .105 else .150),r.chestFront+h*(if side=="Left" then .095 else .065))
+ local delta=target-s
+ if delta.Magnitude&lt;.001 then delta=V(-sign,-.3,.4) end
+ local axis=delta.Unit;local a=math.max(.015,u.length);local b=math.max(.015,l.length)
+ local distance=math.clamp(delta.Magnitude,math.abs(a-b)+.001,a+b-.001)
+ local along=(a*a-b*b+distance*distance)/(2*distance)
+ local bend=V(sign*.12,-1,.65);bend-=axis*bend:Dot(axis)
+ if bend.Magnitude&lt;.001 then bend=axis:Cross(V(0,0,1)) end
+ if bend.Magnitude&lt;.001 then bend=axis:Cross(V(0,1,0)) end
+ local elbow=axis*along+bend.Unit*math.sqrt(math.max(0,a*a-along*along))
+ local wrist=axis*distance
+ return elbow.Unit,(wrist-elbow).Unit
+end
+function N.pose(r:Rig,base:CFrame,t:number,age:number?,hurt:number)
+ if not r.model.Parent then return end
+ r.root.CFrame=base;r.base=base
+ if not r.available then return end
+ local h=r.height;local frame=Cine.sample(age or Cine.duration)
+ local breath=math.sin(t*2*math.pi/3.6)*(1-frame.arms*.9)
+ local attack=frame.arms;local thrust=frame.thrust
+ local j=r.joints
+ local function place(name:string,rotation:CFrame,offset:Vector3?)
+  local q=j[name];local p=if q.parent then j[q.parent] else nil
+  local frame=if p then p.world*cf(q.pivot-p.pivot+(offset or Vector3.zero))*rotation else base*cf(q.pivot+(offset or Vector3.zero))*rotation
+  q.world=frame
+  for _,piece in ipairs(q.pieces) do if piece.part.Parent then piece.part.CFrame=frame*piece.rest end end
+ end
+ place("Root",cf());place("Torso",rot(-attack*.08+hurt*.08,0,breath*.009),V(0,.032*r.scale*breath,0))
+ place("Head",rot(breath*.012,0,-breath*.009));place("Cape",rot(breath*.030+thrust*.10,0,0))
+ place("LeftLeg",cf());place("RightLeg",cf())
+ for _,side in ipairs({"Left","Right"}) do
+  local sign=if side=="Left" then 1 else -1;local upper=j[side.."UpperArm"];local lower=j[side.."LowerArm"]
+  local two=r.articulated and #lower.pieces&gt;0
+  -- Cotovelos à frente do peito, mãos dirigidas ao braço oposto.
+  -- Com braço rígido único mantém postura honesta: não simula uma dobra inexistente.
+  local crossUpper,crossLower=crossed(r,side)
+  local attackUpper=if side=="Right" then V(.28,-.37,.89):Lerp(V(.08,.02,1),thrust) else V(-.23,-.78,.54)
+  local attackLower=if side=="Right" then V(.12,.34,.94):Lerp(V(0,0,1),thrust) else V(-.36,.2,.84)
+  local uRot=aim(upper.direction,crossUpper:Lerp(attackUpper,attack))*rot(breath*.012,0,0)
+  place(side.."UpperArm",uRot)
+  -- Direção do antebraço em espaço do torso; pivô acompanha o cotovelo.
+  local desired=aim(lower.direction,crossLower:Lerp(attackLower,attack))
+  place(side.."LowerArm",if two then uRot:Inverse()*desired else cf())
+  if side=="Right" then
+   local q=if two then lower else upper
+   local hand=q.world:PointToWorldSpace(q.direction*q.length)
+   if not two and #lower.pieces&gt;0 then hand=lower.world:PointToWorldSpace(lower.direction*lower.length) end
+   if #upper.pieces==0 then hand=base:PointToWorldSpace(V(-h*.19,h*.62,h*.28)) end
+   r.handPoint=if r.handAttachment then r.handAttachment.WorldPosition else hand
+  end
+ end
+end
+function N.hand(r:Rig):Vector3 return r.handPoint end
+function N.front(r:Rig):Vector3 return Orientation.forward(r.base) end
+return N
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXTropasAnime">
+      <Properties>
+        <string name="Name">TropasAnime</string>
+        <ProtectedString name="Source">--!strict
+-- Registro visual extensível; não altera regras ou resultados da partida.
+local RS=game:GetService("ReplicatedStorage")
+local Cards=require(script.Parent.CardCatalog).cards
+local N=require(script.Parent.NarutoRig)
+local A={}
+local Cine=require(script.Parent.Cinematica)
+export type Rig=N.Rig
+export type Visual={key:string,asset:string,attack:string,duration:number,impact:number}
+local catalog:{[string]:Visual}={
+ NarutoSage={key="NarutoSage",asset="Naruto_Sage_R6",attack="Rasengan",duration=Cine.duration,impact=Cine.impact},
+}
+function A.definition(id:string):Visual?
+ local c=Cards[id];return if c and c.visual then catalog[c.visual] else nil
+end
+function A.template(id:string):Model?
+ local d=A.definition(id);if not d then return nil end
+ local assets=RS:FindFirstChild("Assets");local troops=assets and assets:FindFirstChild("Troops")
+ local folder=troops and troops:FindFirstChild(d.key);local models=folder and folder:FindFirstChild("Model")
+ local m=models and models:FindFirstChild(d.asset)
+ -- O servidor normalmente replica o template; alternativa para o teste local sem Streaming.
+ if not m then m=workspace:FindFirstChild(d.asset,true) end
+ return if m and m:IsA("Model") then m else nil
+end
+function A.art(id:string):string?
+ local m=A.template(id);local value=m and m:GetAttribute("AnimeCardArt")
+ if typeof(value)=="string" and string.match(value,"^rbxassetid://%d+$") then return value end
+ return nil
+end
+function A.make(parent:Instance,id:string,scale:number):Rig?
+ local d=A.definition(id);if not d then return nil end
+ return N.make(parent,A.template(id),d.asset,scale)
+end
+function A.pose(r:Rig,base:CFrame,t:number,age:number?,hurt:number)
+ N.pose(r,base,t,age,hurt)
+end
+function A.hand(r:Rig):Vector3 return N.hand(r) end
+function A.front(r:Rig):Vector3 return N.front(r) end
+return A
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXRasengan">
+      <Properties>
+        <string name="Name">Rasengan</string>
+        <ProtectedString name="Source">--!strict
+-- Chakra em camadas, filamentos tridimensionais e onda de impacto; nenhum dano local.
+local Tween=game:GetService("TweenService")
+local Debris=game:GetService("Debris")
+local Cine=require(script.Parent.Cinematica)
+local V=Vector3.new
+local cf=CFrame.new
+local rgb=Color3.fromRGB
+local R={}
+export type Effect={model:Model,core:Part,inner:Part,orbits:{Part},filaments:{Part},emitter:ParticleEmitter,radius:number}
+local function ball(parent:Instance,name:string,color:Color3,size:number):Part
+ local p=Instance.new("Part");p.Name=name;p.Shape=Enum.PartType.Ball;p.Size=V(size,size,size);p.Color=color;p.Material=Enum.Material.Neon
+ p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;p:SetAttribute("Auxiliar",true);p.Parent=parent;return p
+end
+local function segment(parent:Instance,name:string,color:Color3):Part
+ local p=ball(parent,name,color,.025);p.Shape=Enum.PartType.Block;return p
+end
+local function line(p:Part,a:Vector3,b:Vector3,width:number)
+ local d=(b-a).Magnitude
+ if d&lt;.001 then p.Transparency=1;return end
+ p.Size=V(width,width,d);p.CFrame=CFrame.lookAt((a+b)*.5,b)
+end
+function R.create(parent:Instance,pos:Vector3,height:number?):Effect
+ local m=Instance.new("Model");m.Name="Rasengan";m.Parent=parent
+ local core=ball(m,"Chakra",rgb(40,145,248),.025);core.Position=pos;core.Transparency=1
+ local inner=ball(m,"Núcleo",rgb(218,249,255),.025);inner.Position=pos;inner.Transparency=1
+ local orbits:{Part}={};for i=1,12 do local p=ball(m,"Fluxo",if i%2==0 then rgb(128,222,255) else rgb(239,250,255),.045);p.Position=pos;p.Transparency=1;table.insert(orbits,p) end
+ local filaments:{Part}={};for i=1,36 do local p=segment(m,"Filamento",if i%3==0 then rgb(110,205,255) else rgb(220,250,255));p.Transparency=1;table.insert(filaments,p) end
+ local a=Instance.new("Attachment");a.Parent=core
+ local e=Instance.new("ParticleEmitter");e.Color=ColorSequence.new(rgb(65,165,255),rgb(239,250,255));e.Rate=12*math.clamp(Cine.intensity,0,1);e.Lifetime=NumberRange.new(.16,.35);e.Speed=NumberRange.new(.2,.8);e.SpreadAngle=Vector2.new(180,180);e.LightEmission=.5;e.Size=NumberSequence.new(.06,0);e.Enabled=false;e.Parent=a
+ return {model=m,core=core,inner=inner,orbits=orbits,filaments=filaments,emitter=e,radius=(height or 2.6)*.15}
+end
+function R.update(f:Effect,pos:Vector3,age:number)
+ if not f.model.Parent then return end
+ local strength=Cine.sample(age).charge;local radius=math.max(.012,f.radius*strength)
+ f.core.Size=V(2,2,2)*radius;f.inner.Size=V(.9,.9,.9)*radius;f.core.Position=pos;f.inner.Position=pos
+ f.core.Transparency=1-.68*strength;f.inner.Transparency=1-.94*strength
+ f.emitter.Enabled=strength&gt;.08 and age&lt;Cine.impact
+ for i,p in ipairs(f.orbits) do
+  local angle=age*13+i*math.pi/6;local axis=CFrame.Angles(i%3*.8,0,i%2*.9)
+  -- Durante a formação, pontos externos convergem para o centro.
+  local dist=radius*1.24+(1-strength)*f.radius*.65
+  p.Position=pos+axis:VectorToWorldSpace(V(math.cos(angle)*dist,0,math.sin(angle)*dist));p.Transparency=1-strength*.9;p.Size=V(.05,.05,.05)*math.max(.2,strength)
+ end
+ for i,p in ipairs(f.filaments) do
+  local band=math.floor((i-1)/12);local step=(i-1)%12;local a=age*(if band==1 then -8 else 11)+step*.24
+  local axis=CFrame.Angles(band*.85,age*.85,band*.7)
+  local function point(theta:number):Vector3 return pos+axis:VectorToWorldSpace(V(math.cos(theta),.15*math.sin(theta*2),math.sin(theta))*radius*1.03) end
+  line(p,point(a),point(a+.23),math.max(.012,radius*.065));p.Transparency=1-strength*.85
+ end
+end
+function R.impact(parent:Instance,pos:Vector3)
+ local m=Instance.new("Model");m.Name="Onda de chakra";m.Parent=parent
+ local p=ball(m,"Impacto Rasengan",rgb(90,181,255),.45);p.Position=pos;p.Transparency=.40
+ local e=Instance.new("ParticleEmitter");e.Rate=0;e.Color=ColorSequence.new(rgb(70,155,255),rgb(245,252,255));e.Lifetime=NumberRange.new(.25,.60);e.Speed=NumberRange.new(3,7);e.SpreadAngle=Vector2.new(180,180);e.LightEmission=.65;e.Size=NumberSequence.new(.18,0);e.Parent=p;e:Emit(math.floor(30*math.clamp(Cine.intensity,0,1)))
+ Tween:Create(p,TweenInfo.new(.38,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(2.3,2.3,2.3),Transparency=1}):Play()
+ for i=1,20 do
+  local q=segment(m,"Onda",rgb(150,230,255));local a=i*math.pi*2/20;local direction=V(math.cos(a),.06,math.sin(a));local start=pos+direction*.4
+  q.CFrame=CFrame.lookAt(start,start+direction);q.Size=V(.035,.035,.22);q.Transparency=.1
+  Tween:Create(q,TweenInfo.new(.46,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=pos+direction*2.4,Transparency=1,Size=V(.02,.02,.65)}):Play()
+ end
+ Debris:AddItem(m,.70)
+end
+function R.destroy(f:Effect?) if f then f.model:Destroy() end end
+return R
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXTestsNarutoVisual">
+      <Properties>
+        <string name="Name">TestsNarutoVisual</string>
+        <ProtectedString name="Source">--!strict
+-- Execute apenas no cliente de um Play no Studio. Usa o asset real, não um mock.
+local F=require(script.Parent.Figuras)
+local A=require(script.Parent.TropasAnime)
+local V=Vector3.new
+local Framing=require(script.Parent.EnquadramentoCamera)
+local Chakra=require(script.Parent.Rasengan)
+local Retrato=require(script.Parent.Retrato3D)
+local M={}
+function M.run():{string}
+ local id="Akari@2:2";assert(A.template(id),"Naruto_Sage_R6 não foi encontrado")
+ local model=Instance.new("Model");model.Name="TesteNaruto";model.Parent=workspace
+ local ok,result=pcall(function()
+  local rig=F.make(model,id,1,false);local a=assert(rig.anime);assert(a.available)
+  local r2=F.make(model,id,1,false);assert(r2.anime and r2.model~=rig.model)
+  local base=CFrame.new(0,100,0);F.pose(rig,base,0,0,0,0)
+  local origin=a.root.Position
+  for _,age in ipairs({0,.45,1.10,2.10,2.65,3.20,3.65,4.25,4.50}) do F.pose(rig,base,age,0,0,0,age);assert((a.root.Position-origin).Magnitude&lt;.001) end
+  local fx=Chakra.create(model,A.hand(a));Chakra.update(fx,A.hand(a),2.1);Chakra.destroy(fx);assert(not fx.model.Parent)
+  assert(rig.model:FindFirstChild("AnimeCardsOutline"));assert(#Framing.corners(rig.model)&gt;0)
+  local status=a.status;rig.model:Destroy();assert(r2.model.Parent==model)
+  return {"Asset real clonado", "Duas instâncias independentes", "Raiz fixa nas nove amostras", "Efeito removido",status}
+ end)
+ model:Destroy();if not ok then error(result) end;return result
+end
+-- Composição sem texto/moldura para captura manual da arte usando o modelo aprovado.
+function M.preview():ScreenGui
+ local players=game:GetService("Players");local pg=players.LocalPlayer:WaitForChild("PlayerGui")
+ local old=pg:FindFirstChild("NarutoCardCapture");if old then old:Destroy() end
+ local gui=Instance.new("ScreenGui");gui.Name="NarutoCardCapture";gui.IgnoreGuiInset=true;gui.DisplayOrder=999;gui.Parent=pg
+ local vp=Instance.new("ViewportFrame");vp.AnchorPoint=Vector2.new(.5,.5);vp.Position=UDim2.fromScale(.5,.5);vp.Size=UDim2.fromOffset(300,400);vp.BackgroundColor3=Color3.fromRGB(33,57,74);vp.Ambient=Color3.fromRGB(182,195,213);vp.LightColor=Color3.fromRGB(255,225,180);vp.LightDirection=V(-1,-1,-1);vp.Parent=gui
+ local gradient=Instance.new("UIGradient");gradient.Rotation=35;gradient.Color=ColorSequence.new(Color3.fromRGB(75,111,145),Color3.fromRGB(24,38,58));gradient.Parent=vp
+ local world=Instance.new("WorldModel");world.Parent=vp;local r=F.make(world,"Akari@2:2",1,false)
+ local a=r.anime;if not a or not a.available then gui:Destroy();error("Importe o modelo aprovado antes de capturar") end
+ F.pose(r,CFrame.new(),0,0,0,0)
+ local camera=Instance.new("Camera");camera.FieldOfView=32;Retrato.fit(r,camera,Vector2.new(300,400));camera.Parent=vp;vp.CurrentCamera=camera
+ return gui
+end
+return M
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXTestsNaruto">
+      <Properties>
+        <string name="Name">TestsNaruto</string>
+        <ProtectedString name="Source">--!strict
+-- Teste determinístico da carta real e do combate autoritativo. Execute no Studio.
+local C=require(script.Parent.CardCatalog)
+local R=require(script.Parent.Regras)
+local Config=require(script.Parent.Config)
+local function run():{string}
+ local id="Akari@2:2";local c=C.cards[id]
+ assert(c.name=="Naruto — Modo Sábio" and c.visual=="NarutoSage")
+ assert(c.cost==2 and c.world==2 and c.atk==5 and c.pv==4 and c.category=="Ofensiva" and c.minRound==3)
+ assert(C.cards["Rei@2:2"].name=="Rei Solar")
+ assert(C.fusion("Akari@2:1","Rei@1:1")==id)
+ assert(C.fusion(id,"Rei@1:2")=="Akari@2:3")
+ assert(not C.fusion(id,"Goro@2:2"))
+ local g=R.new(Config.make("Arena","Desativada"))
+ for i=1,2 do assert(R.selectWorlds(g,i,g.rev,1,2,"Meteoro")) end
+ local p=g.players[1];p.hand={"Akari@2:1","Rei@1:1"}
+ assert(R.apply(g,1,g.rev,{kind="fusion",card=1,second=2}));assert(#p.hand==1 and p.hand[1]==id and p.mana==3)
+ assert(not R.apply(g,1,g.rev,{kind="summon",card=1,lane=1}))
+ assert(R.apply(g,1,g.rev,{kind="summon",card=1,lane=7}));assert(p.mana==1 and p.field[7].id==id and p.field[7].pv==4)
+ assert(not R.ready(g,p.field[7]))
+ assert(R.apply(g,1,g.rev,{kind="endTurn"}));assert(R.apply(g,2,g.rev,{kind="endTurn"}))
+ local foe=g.players[2];foe.field[7]={id="Goro@2:1",owner=2,lane=7,pv=6,born=1,acted=0,farmed=0}
+ local rev=g.rev;assert(R.apply(g,1,rev,{kind="attack",lane=7,target=7}));assert(foe.field[7].pv==1 and not R.ready(g,p.field[7]))
+ assert(not R.apply(g,1,rev,{kind="attack",lane=7,target=7}));assert(foe.field[7].pv==1)
+ return {"Identidade e atributos preservados", "Fusão antes/depois do T2", "Afinidade, custo, 5 de dano e rejeição de repetição"}
+end
+return {run=run}
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXCinematica">
+      <Properties>
+        <string name="Name">Cinematica</string>
+        <ProtectedString name="Source">--!strict
+-- Linha de tempo compartilhada: tempo de apresentação nunca altera as regras.
+local C={duration=4.50,prepare=.45,open=1.10,charge=2.10,hold=2.65,dash=3.20,impact=3.20,impactEnd=3.65,recover=4.25,camera=true,intensity=1,speed=1}
+function C.smooth(x:number):number
+ local v=math.clamp(x,0,1);return v*v*(3-2*v)
+end
+function C.ramp(t:number,a:number,b:number):number
+ return C.smooth((t-a)/(b-a))
+end
+function C.rate():number return math.clamp(C.speed,.5,3) end
+function C.sample(t:number)
+ return {
+  arms=C.ramp(t,C.prepare,C.open)*(1-C.ramp(t,C.impactEnd,C.recover)),
+  thrust=C.ramp(t,C.hold,C.dash)*(1-C.ramp(t,C.impactEnd,C.recover)),
+  travel=C.ramp(t,C.hold,C.dash)*(1-C.ramp(t,C.impactEnd,C.recover)),
+  charge=C.ramp(t,C.open,C.charge)*(1-C.ramp(t,C.impact,C.impactEnd)),
+  close=C.ramp(t,0,C.prepare)*(1-C.ramp(t,C.recover,C.duration)),
+  wide=C.ramp(t,C.charge,C.hold),
+ }
+end
+return C
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXCameraAtaque">
+      <Properties>
+        <string name="Name">CameraAtaque</string>
+        <ProtectedString name="Source">--!strict
+-- Câmera local de ataque: plano próximo, arco lateral e acompanhamento de dois sujeitos.
+local Framing=require(script.Parent.EnquadramentoCamera)
+local Cine=require(script.Parent.Cinematica)
+local V=Vector3.new
+local C={}
+export type Shot={close:CFrame,center:Vector3,lateral:Vector3,forward:Vector3,source:Vector3,dest:Vector3,viewport:Vector2,height:number}
+local function box(points:{Vector3},center:Vector3,half:Vector3)
+ for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do table.insert(points,center+V(half.X*x,half.Y*y,half.Z*z)) end end end
+end
+function C.travel(source:Vector3,dest:Vector3,t:number):Vector3
+ local diff=V(dest.X-source.X,0,dest.Z-source.Z)
+ if diff.Magnitude&lt;.001 then return source end
+ local progress=Cine.sample(t).travel
+ local travel=math.max(0,diff.Magnitude-1.05)*progress
+ local lift=math.sin(math.pi*progress)*math.min(2.8,math.max(0,diff.Magnitude-3)*.42)
+ return source+diff.Unit*travel+V(0,lift,0)
+end
+function C.begin(model:Model,source:Vector3,dest:Vector3,viewport:Vector2,scene:Model,height:number,target:Model?):(Shot,{BasePart})
+ local flat=V(dest.X-source.X,0,dest.Z-source.Z)
+ local forward=if flat.Magnitude&gt;.01 then flat.Unit else V(0,0,-1)
+ local lateral=V(-forward.Z,0,forward.X)
+ local extra:{Vector3}={}
+ -- Reserva a extensão do braço e a esfera de chakra além da caixa da pose idle.
+ box(extra,source+forward*height*.28,V(height*.54,height*.61,height*.62))
+ local close,center,blockers=Framing.choose(model,(forward+lateral*.70).Unit,viewport,42,scene,{left=.16,right=.94,top=.16,bottom=.77},extra)
+ local widePoints:{Vector3}={};box(widePoints,source,V(1.6,1.8,1.6));box(widePoints,dest,V(1.6,1.8,1.6))
+ local ray=RaycastParams.new();ray.FilterType=Enum.RaycastFilterType.Exclude
+ local exclude:{Instance}={model};if target then table.insert(exclude,target) end;ray.FilterDescendantsInstances=exclude
+ local best=math.huge;local selected=lateral;local selectedDecor:{BasePart}={}
+ for _,sign in ipairs({1,-1}) do
+  for _,elevation in ipairs({.35,.60,.85}) do
+   local direction=(lateral*sign+V(0,elevation,0)+forward*.15).Unit
+   local wide,middle=Framing.fit(widePoints,direction,viewport,42,{left=.10,right=.93,top=.16,bottom=.77},.88)
+   local hit=workspace:Raycast(middle,wide.Position-middle,ray)
+   local decor=Framing.decorBetween(scene,middle,wide.Position)
+   local score=(if hit then 1000 else 0)+#decor*10+elevation+(if sign==-1 then .1 else 0)
+   if score&lt;best then best=score;selected=direction;selectedDecor=decor end
+  end
+ end
+ for _,p in ipairs(selectedDecor) do if not table.find(blockers,p) then table.insert(blockers,p) end end
+ return {close=close,center=center,lateral=selected,forward=forward,source=source,dest=dest,viewport=viewport,height=height},blockers
+end
+function C.frame(shot:Shot,t:number,normal:CFrame):(CFrame,Vector3)
+ local weights=Cine.sample(t);local close=shot.close
+ -- Pequeno arco de três quartos durante a formação, sem reduzir a distância.
+ if t&gt;Cine.open and t&lt;Cine.hold then
+  local orbit=CFrame.fromAxisAngle(Vector3.yAxis,.14*Cine.ramp(t,Cine.open,Cine.hold))
+  local pos=shot.center+orbit:VectorToWorldSpace(close.Position-shot.center)
+  close=CFrame.fromMatrix(pos,orbit:VectorToWorldSpace(close.RightVector),orbit:VectorToWorldSpace(close.UpVector),orbit:VectorToWorldSpace(close.ZVector))
+ end
+ local moving=C.travel(shot.source,shot.dest,t)
+ local points:{Vector3}={};local h=shot.height
+ box(points,moving,V(h*.63,h*.66,h*.64));box(points,shot.dest,V(1.55,1.75,1.55))
+ local wide,center=Framing.fit(points,shot.lateral,shot.viewport,42,{left=.10,right=.93,top=.16,bottom=.77},.86)
+ local pose=normal:Lerp(close:Lerp(wide,weights.wide),weights.close)
+ return pose,shot.center:Lerp(center,weights.wide)
+end
+return C
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXTestsCinematica">
+      <Properties>
+        <string name="Name">TestsCinematica</string>
+        <ProtectedString name="Source">--!strict
+-- Testes executáveis no cliente do Studio. Não simulam uma homologação artística.
+local Cine=require(script.Parent.Cinematica)
+local Cam=require(script.Parent.CameraAtaque)
+local Anime=require(script.Parent.TropasAnime)
+local Naruto=require(script.Parent.NarutoRig)
+local Avatares=require(script.Parent.Avatares)
+local V=Vector3.new
+local M={}
+function M.run():{string}
+ assert(Cine.duration==4.5 and Cine.impact==3.2)
+ local a=Cine.sample(0);assert(a.arms==0 and a.charge==0 and a.travel==0)
+ assert(Cine.sample(2.1).charge==1 and Cine.sample(2.65).travel==0)
+ assert(Cine.sample(3.2).travel==1 and Cine.sample(3.65).charge==0)
+ assert(Cine.sample(4.5).travel==0 and Cine.sample(4.5).arms==0 and Cine.sample(4.5).close==0)
+ local source=V(0,1.4,0);local target=V(0,1.4,8)
+ assert((Cam.travel(source,target,0)-source).Magnitude&lt;.001)
+ assert((Cam.travel(source,target,3.2)-target).Magnitude&gt;1)
+ assert((Cam.travel(source,target,4.5)-source).Magnitude&lt;.001)
+ local folder=Instance.new("Model");folder.Name="Teste cinematográfico";folder.Parent=workspace
+ local ok,result=pcall(function()
+  local template=assert(Anime.template("Akari@2:2"),"Importe Naruto_Sage_R6 antes de testar")
+  local rig=Naruto.make(folder,template,"Teste Naruto",1);assert(rig.available)
+  local base=CFrame.new(0,100,0);Naruto.pose(rig,base,0,nil,0)
+  local before:{[BasePart]:CFrame}={}
+  for _,p in ipairs(rig.model:GetDescendants()) do if p:IsA("BasePart") then before[p]=p.CFrame end end
+  for _,age in ipairs({.45,1.1,2.1,2.65,3.2,3.65,4.25,4.5}) do Naruto.pose(rig,base,0,age,0);assert(rig.root.CFrame==base) end
+  for part,pose in pairs(before) do assert((part.CFrame.Position-pose.Position).Magnitude&lt;.001 and part.CFrame.LookVector:Dot(pose.LookVector)&gt;.9999) end
+  local bot=Avatares.make(folder,nil,"BotTeste")
+  Avatares.pose(bot,CFrame.new(0,100,-11),0,0,0);task.wait(1)
+  Avatares.pose(bot,CFrame.new(0,100,-11),1,0,0)
+  assert(bot.chair.Parent==folder)
+  local count=0
+  for _,obj in ipairs((bot.model or bot.fallback.model):GetDescendants()) do if obj:IsA("BasePart") and string.match(obj.Name,"^Carta física") then count+=1 end end
+  assert(count==3);Avatares.destroy(bot)
+  return {"Cronograma e deslocamento", "Retorno exato à pose com tempo idle igual", "Cadeira e três cartas", "Rig: "..rig.status}
+ end)
+ folder:Destroy();if not ok then error(result) end;return result
+end
+return M
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXAtaquesAnime">
+      <Properties>
+        <string name="Name">AtaquesAnime</string>
+        <ProtectedString name="Source">--!strict
+-- Catálogo de apresentação de ataques especiais. O servidor nunca chama estes efeitos.
+local Rasengan=require(script.Parent.Rasengan)
+local A={}
+export type Effect={key:string,data:Rasengan.Effect}
+export type Renderer={create:(Instance,Vector3,number?)-&gt;Rasengan.Effect,update:(Rasengan.Effect,Vector3,number)-&gt;(),impact:(Instance,Vector3)-&gt;(),destroy:(Rasengan.Effect?)-&gt;()}
+local renderers:{[string]:Renderer}={Rasengan=Rasengan}
+function A.supports(key:string):boolean return renderers[key]~=nil end
+function A.create(key:string,parent:Instance,point:Vector3,height:number):Effect?
+ local r=renderers[key];if not r then return nil end
+ return {key=key,data=r.create(parent,point,height)}
+end
+function A.update(effect:Effect,point:Vector3,age:number) renderers[effect.key].update(effect.data,point,age) end
+function A.impact(key:string,parent:Instance,point:Vector3) local r=renderers[key];if r then r.impact(parent,point) end end
+function A.destroy(effect:Effect?) if effect then renderers[effect.key].destroy(effect.data) end end
+return A
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXOrientacaoPersonagem">
+      <Properties>
+        <string name="Name">OrientacaoPersonagem</string>
+        <ProtectedString name="Source">--!strict
+-- Convenção histórica de Figuras: frente +Z, topo +Y, esquerda anatômica +X.
+-- AnimeFront.LookVector aponta para a frente REAL na malha de origem.
+local O={}
+local V=Vector3.new
+local function horizontal(v:Vector3):Vector3?
+ local flat=V(v.X,0,v.Z)
+ return if flat.Magnitude&gt;.0001 then flat.Unit else nil
+end
+function O.yawFor(front:Vector3):number
+ local f=horizontal(front);assert(f,"Frente sem componente horizontal")
+ return -math.atan2(f.X,f.Z)
+end
+function O.forward(base:CFrame):Vector3 return base.ZVector end
+function O.facing(position:Vector3,direction:Vector3):CFrame
+ local f=horizontal(direction) or V(0,0,1)
+ return CFrame.new(position)*CFrame.Angles(0,math.atan2(f.X,f.Z),0)
+end
+function O.resolve(model:Model):(CFrame,string)
+ local pivot=model:GetPivot()
+ local marker=model:FindFirstChild("AnimeFront",true)
+ if marker and marker:IsA("Attachment") then
+  local front=horizontal(pivot:VectorToObjectSpace(marker.WorldCFrame.LookVector))
+  if front then return CFrame.Angles(0,O.yawFor(front),0),"AnimeFront" end
+ end
+ local yaw=model:GetAttribute("AnimeYawDegrees")
+ if typeof(yaw)=="number" and yaw==yaw and math.abs(yaw)&lt;1e6 then return CFrame.Angles(0,math.rad(yaw),0),"AnimeYawDegrees" end
+ -- Referência anatômica explícita quando ambas as peças foram nomeadas.
+ local scroll:BasePart?=nil;local chest:BasePart?=nil
+ for _,obj in ipairs(model:GetDescendants()) do
+  if obj:IsA("BasePart") then
+   local name=string.lower(obj.Name)
+   if string.find(name,"scroll") or string.find(name,"pergaminho") then scroll=obj end
+   if name=="torso" or name=="chest" or obj:GetAttribute("AnimeJoint")=="Torso" and name~="body" then chest=obj end
+  end
+ end
+ if scroll and chest then
+  local front=horizontal(pivot:VectorToObjectSpace(chest.Position-scroll.Position))
+  if front then return CFrame.Angles(0,O.yawFor(front),0),"Torso/pergaminho (inferido)" end
+ end
+ -- Captura v0.11: inspeção +Z mostrava as costas. Hipótese inicial, calibrável.
+ return CFrame.Angles(0,math.pi,0),"180 graus provisórios (calibrar AnimeFront)"
+end
+return O
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXRetrato3D">
+      <Properties>
+        <string name="Name">Retrato3D</string>
+        <ProtectedString name="Source">--!strict
+local F=require(script.Parent.Figuras)
+local E=require(script.Parent.EnquadramentoCamera)
+local Anime=require(script.Parent.TropasAnime)
+local R={}
+function R.fit(rig:F.Rig, camera:Camera,size:Vector2)
+ local a=rig.anime;if not a or not a.available then return end
+ local front=Anime.front(a)
+ local dir=CFrame.Angles(0,math.rad(12),0):VectorToWorldSpace(front)+Vector3.new(0,.055,0)
+ local pts=E.corners(rig.model)
+ if #pts==0 then return end
+ -- Retrato de cabeça, torso e braços, não pernas; mantém todos os vértices superiores.
+ local ground=a.base.Position.Y;local minY=ground+a.height*.37
+ local cropped:{Vector3}={}
+ for _,pt in ipairs(pts) do table.insert(cropped,Vector3.new(pt.X,math.max(minY,pt.Y),pt.Z)) end
+ camera.FieldOfView=31
+ camera.CFrame=E.fit(cropped,dir,size,31,{left=.04,right=.96,top=.035,bottom=.965},.93)
+end
+return R
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXTestsOrientacao">
+      <Properties>
+        <string name="Name">TestsOrientacao</string>
+        <ProtectedString name="Source">--!strict
+-- Testes dentro do motor: sintéticos + asset real quando disponível.
+local O=require(script.Parent.OrientacaoPersonagem)
+local N=require(script.Parent.NarutoRig)
+local A=require(script.Parent.TropasAnime)
+local M={}
+function M.run():{string}
+ for _,degrees in ipairs({-180,-90,-37,0,26,90,180}) do
+  local source=CFrame.Angles(0,math.rad(degrees),0).ZVector
+  assert(CFrame.Angles(0,O.yawFor(source),0):VectorToWorldSpace(source):Dot(Vector3.zAxis)&gt;.99999)
+  for _,dir in ipairs({Vector3.zAxis,-Vector3.zAxis,Vector3.xAxis,-Vector3.xAxis}) do
+   assert(O.forward(O.facing(Vector3.zero,dir)):Dot(dir)&gt;.99999)
+  end
+ end
+ local m=Instance.new("Model");local p=Instance.new("Part");p.Anchored=true;p.Parent=m;m.PrimaryPart=p
+ local marker=Instance.new("Attachment");marker.Name="AnimeFront";marker.CFrame=CFrame.lookAt(Vector3.zero,Vector3.xAxis);marker.Parent=p
+ m:SetAttribute("AnimeYawDegrees",180)
+ local correction,method=O.resolve(m);assert(method=="AnimeFront")
+ assert(correction:VectorToWorldSpace(Vector3.xAxis):Dot(Vector3.zAxis)&gt;.99999);m:Destroy()
+ local result={"28 direções de combate e 7 correções de frente","AnimeFront tem precedência sobre atributo antigo"}
+ local template=A.template("Akari@2:2")
+ if template then
+  local folder=Instance.new("Folder");folder.Parent=workspace
+  local ok,err=pcall(function()
+   local r=N.make(folder,template,"Teste",1)
+   local base=O.facing(Vector3.new(0,100,0),-Vector3.zAxis)
+   N.pose(r,base,0,nil,0);local before:{[BasePart]:CFrame}={}
+   for _,part in ipairs(r.model:GetDescendants()) do if part:IsA("BasePart") then before[part]=part.CFrame end end
+   for _,age in ipairs({0,.45,1.1,2.1,2.65,3.2,3.65,4.25,4.5}) do N.pose(r,base,0,age,0) end
+   assert(N.front(r):Dot(-Vector3.zAxis)&gt;.99999)
+   for part,pose in pairs(before) do assert((part.CFrame.Position-pose.Position).Magnitude&lt;.001 and part.CFrame.LookVector:Dot(pose.LookVector)&gt;.9999) end
+   table.insert(result,"Retorno exato do asset: "..r.status.." / "..r.frontSource)
+  end)
+  folder:Destroy();if not ok then error(err) end
+ else table.insert(result,"Asset real ausente: teste de pose pendente") end
+ return result
+end
+return M
 </ProtectedString>
       </Properties>
     </Item>

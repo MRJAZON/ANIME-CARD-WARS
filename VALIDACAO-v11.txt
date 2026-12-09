@@ -1,0 +1,25 @@
+VALIDAÇÃO OFFLINE — v0.11
+
+AnimeCarss-Servidor-v11.rbxmx: 21 scripts verificados
+AnimeCarss-Arena3D-v11.rbxmx: 47 scripts verificados
+
+Fusão: 1152 pares válidos, 15232 inválidos; 16384 mutações/recusas e 5 casos de índices/repetição.
+Câmera: 1440 combinações matemáticas de caixas/resoluções/FOV; todos os 8 cantos na área segura.
+
+Naruto: 8 atributos preservados; uma única carta com visual especial; evolução em ambas as direções; combinações inválidas recusadas.
+Contrato estrutural: animação usa evento autoritativo, temporizadores protegidos e template preparado antes do RPC.
+
+20 arquivos GLB: lidos, geometria finita e componentes conferidos.
+480 testes de exclusão espacial: 8 biomas, 2 orientações, 5 grupos por terreno, 6 zonas reservadas.
+72 enquadramentos estratégicos; 1296 centros de slots projetados e raios matemáticos dentro das hitboxes.
+Mapeamento: 24/36/48 IDs distintos; lados, fileiras e profundidades conferidos.
+
+Timeline: 27006 amostras de pesos; marcos e limites de velocidade aprovados.
+IK: 2000 configurações de comprimentos e alvos, segmentos conservados; teste matemático, não visual.
+20 módulos funcionais e visuais principais preservados byte a byte em relação à v0.10.
+Contrato: apresentação local, impacto protegido, HUD adiado, limpeza e serialização no cliente.
+Buffer: cópias independentes, limite 24, 24 revisões contíguas, ressincronização em lacuna e duplicata recusada.
+Câmera estratégica v0.11: 144 composições com alturas de duelista, setores e resoluções.
+Câmera de ataque: 630 enquadramentos matemáticos de dois sujeitos; não verifica oclusão no motor.
+
+PENDENTE: compilação/análise estrita Luau, execução no Studio, qualidade da pose real (GLB não disponível), aparência dos avatares, colisões e enquadramentos reais, animações, multiplayer, testes de regressão interativos. Testes da v0.9 verificam o desenho histórico; os novos cálculos verificam a geometria atual. Nenhuma captura real gerada.

@@ -44,3 +44,12 @@ Verifique as assinaturas dos módulos ao atualizar a versão. Teste também em d
 - [ ] Partida longa, desconexão e limpeza do HUD/arena.
 
 Registre resultado, versão/commit, modo, resolução, passos e captura se relevante. Não aprove arte sem observar a renderização real.
+
+
+## v0.11
+Execute `python Testes/validar_v011.py` para a linha de tempo real adaptada para Lua, geometria IK, buffer de revisões, contratos e comparação de regras. No Studio, execute `TestsCinematica` e `TestsNarutoVisual` conforme [CINEMATICA_V11.md](CINEMATICA_V11.md). Esses testes do Studio ainda estão pendentes.
+
+
+## v0.11.1
+
+Execute `python Testes/validar_v0111.py` para verificar orientação, geometria de IK, enquadramentos e preservação das regras contra o ZIP v0.11 (necessário para a comparação). `TestsOrientacao.run()` deve ser executado no cliente do Roblox Studio. Veja [calibração](CORRECOES_V111.md).

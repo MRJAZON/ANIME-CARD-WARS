@@ -1,5 +1,10 @@
 --!strict
 local F=require(script.Parent.Figuras)
+local Anime=require(script.Parent.TropasAnime)
+local Orientation=require(script.Parent.OrientacaoPersonagem)
+local Attacks=require(script.Parent.AtaquesAnime)
+local Cine=require(script.Parent.Cinematica)
+local AttackCamera=require(script.Parent.CameraAtaque)
 local T=require(script.Parent.Types)
 local C=require(script.Parent.CardCatalog).cards
 local R=require(script.Parent.Regras)
@@ -62,21 +67,20 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
   return F.part(scene,name,size,cf(origin+pos),color)
  end
  -- Pavilhão de fantasia isolado, sem alterar Lighting nem o mapa original.
- block("Piso do pavilhão",V(210,1,135),V(0,-4.4,-6),rgb(116,139,89))
- local rug=block("Tapete de folhas",V(78,.22,42),V(0,-3.78,4),rgb(172,192,116))
+ block("Piso do pavilhão",V(210,1,135),V(0,-6.8,-6),rgb(116,139,89))
+ local rug=block("Tapete de folhas",V(78,.22,42),V(0,-6.18,4),rgb(172,192,116))
  local function rugLine(a:Vector3,b:Vector3,width:number,col:Color3)
   F.part(scene,"Traço de tapete",V(width,.03,(b-a).Magnitude),cf(origin+(a+b)*.5,origin+b),col)
  end
  for _,sign in ipairs({-1,1}) do
-  rugLine(V(sign*24,-3.65,-16),V(sign*36,-3.65,23),.25,rgb(91,129,75))
+  rugLine(V(sign*24,-6.05,-16),V(sign*36,-6.05,23),.25,rgb(91,129,75))
   for i=1,5 do
    local z=-15+i*6.2;local x=sign*(24+i*2.1)
-   rugLine(V(x,-3.65,z),V(x-sign*8,-3.65,z-4),.18,rgb(104,147,80))
-   rugLine(V(x,-3.65,z),V(x+sign*5,-3.65,z-3),.18,rgb(104,147,80))
+   rugLine(V(x,-6.05,z),V(x-sign*8,-6.05,z-4),.18,rgb(104,147,80))
+   rugLine(V(x,-6.05,z),V(x+sign*5,-6.05,z-3),.18,rgb(104,147,80))
   end
  end
- block("Estrado do duelista",V(76,3.35,7),V(0,-2.23,if formation then -13.4 else -10),rgb(108,77,53))
- block("Estrado do jogador",V(76,3.35,7),V(0,-2.23,if formation then 24 else 21),rgb(108,77,53))
+ -- As cadeiras substituem os estrados que deixavam os avatares em pé e afastados.
  local ids=userIds or {}
  local rival=A.make(scene,ids[3-seat],"Rival")
  local own=A.make(scene,ids[seat] or game:GetService("Players").LocalPlayer.UserId,"Jogador")
@@ -89,6 +93,12 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
  local pulseStart=0
  local movingKey=0
  local hitKey=0
+ local special:Anime.Visual?=nil
+ local chakra:Attacks.Effect?=nil
+ local specialTarget:Vector3?=nil
+ local animToken=0
+ local attackShot:AttackCamera.Shot?=nil
+ local activeCinematic=false
  local rivalAction=""
  local rivalSalt=0
  local currentView=seat
@@ -216,8 +226,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
  local function sync(view:number)
   if currentView~=view then
    currentView=view
-   if rival.model then rival.model:Destroy() else rival.fallback.model:Destroy() end
-   if own.model then own.model:Destroy() else own.fallback.model:Destroy() end
+   A.destroy(rival);A.destroy(own)
    rival=A.make(scene,ids[3-view],"Rival");own=A.make(scene,ids[view] or game:GetService("Players").LocalPlayer.UserId,"Jogador")
   end
   seat=view
@@ -258,7 +267,9 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
     local k=key(owner,i)
     local u=g.players[owner].field[i]
     local f=figures[k]
-    if f and f.unit~=u then f.rig.model:Destroy();if f.sword then f.sword:Destroy() end;figures[k]=nil end
+    if f and f.unit~=u then
+     if movingKey==k then Attacks.destroy(chakra);chakra=nil;special=nil;specialTarget=nil;animToken+=1 end
+     f.rig.model:Destroy();if f.sword then f.sword:Destroy() end;figures[k]=nil end
     if u then
      if not figures[k] then
       local rig=F.make(scene,u.id,1+.065*(C[u.id].cost-1),false)
@@ -266,7 +277,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
      end
      for _,part in ipairs(figures[k].rig.model:GetDescendants()) do
       if part:IsA("BasePart") then
-       part.CanQuery=true;part:SetAttribute("Lado",if owner==seat then 1 else 2);part:SetAttribute("Coluna",i)
+       part.CanQuery=not figures[k].rig.anime or (part.Transparency<.95 and part:GetAttribute("Auxiliar")~=true);part:SetAttribute("Lado",if owner==seat then 1 else 2);part:SetAttribute("Coluna",i)
       end
      end
      local fNow=figures[k]
@@ -381,7 +392,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
  sync(seat)
  local elapsed=0
  local strategicPose:CFrame?=nil;local strategicCenter=Vector3.zero
- local strategicSize=Vector2.zero;local strategicLanes=-1;local strategicFocus=-1
+ local strategicSize=Vector2.zero;local strategicLanes=-1;local strategicFocus=-1;local strategicRivalHeight=-1;local strategicRivalWidth=-1
  local conn=Run.RenderStepped:Connect(function(dt)
   if destroyed then return end
   local t=os.clock()-startTime
@@ -399,23 +410,25 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
   end
   local d=math.max(27,(n*3.775+6)/(2*math.tan(math.rad(21))*aspect)+4)
   if formation then d=math.max(25,(n*3.775+5)/(2*math.tan(math.rad(21))*aspect)+3) end
-  local age=os.clock()-pulseStart
-  local beat=math.sin(math.pi*math.clamp(age/.52,0,1))
+  local age=(os.clock()-pulseStart)*(if special then Cine.rate() else 1)
+  local beat=math.sin(math.pi*math.clamp(age/(if special then special.duration else .52),0,1))
   local zoom=desiredZoom*beat
   local cinematic=if ownShot then beat else 0
   local target=origin+V(aimX,1.35,1.0+cinematic*5)
   local cpos=origin+V(aimX,1.35+d*(if formation then .81 else .45)+cinematic*3,d*(if formation then .78 else .91)-zoom+cinematic*6)
   if formation then
-   if not strategicPose or strategicSize~=cam.ViewportSize or strategicLanes~=g.lanes or strategicFocus~=focus then
+   if not strategicPose or strategicSize~=cam.ViewportSize or strategicLanes~=g.lanes or strategicFocus~=focus or strategicRivalHeight~=rival.height or strategicRivalWidth~=rival.width then
     local half=if focus==0 then (g.lanes/6)*P.spacing*.5 else P.spacing*.5
     local points:{Vector3}={}
     -- Reserva o HUD superior e a mão inferior em todos os tamanhos de tela.
     for _,x in ipairs({-half,half}) do for _,z in ipairs({-P.halfDepth,P.halfDepth}) do
      table.insert(points,origin+V(aimX+x,.25,z));table.insert(points,origin+V(aimX+x,3.1,z))
     end end
-    table.insert(points,origin+V(aimX,5.2,-13.4))
-    strategicPose,strategicCenter=Framing.fit(points,V(0,1.12,1),cam.ViewportSize,42,{left=.075,right=.925,top=.14,bottom=.69},.96)
-    strategicSize=cam.ViewportSize;strategicLanes=g.lanes;strategicFocus=focus
+    local top=math.max(6.3,rival.height+.35)
+    local halfAvatar=math.max(2.8,rival.width*.5)
+    for _,x in ipairs({-halfAvatar,halfAvatar}) do table.insert(points,origin+V(aimX+x,top,-P.halfDepth-rival.gap)) end
+    strategicPose,strategicCenter=Framing.fit(points,V(0,.64,1),cam.ViewportSize,42,{left=.06,right=.94,top=.075,bottom=.745},.97)
+    strategicSize=cam.ViewportSize;strategicLanes=g.lanes;strategicFocus=focus;strategicRivalHeight=rival.height;strategicRivalWidth=rival.width
    end
    local normal=assert(strategicPose)
    cpos=normal.Position;target=strategicCenter
@@ -429,31 +442,48 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
     local dir=if inspectedOwner==seat then -1 else 1
     if not inspectedPose or inspectedSize~=cam.ViewportSize or (pad.Position-inspectedBase).Magnitude>.30 then
      -- Garante uma pose mundial válida mesmo no primeiro frame de inspeção.
-     local base=cf(pad.Position+V(0,.13,0))*CFrame.Angles(0,if dir==-1 then math.pi else 0,0)
+     local base=Orientation.facing(pad.Position+V(0,.13,0),V(0,0,dir))
      F.pose(f.rig,base,t,0,0,0)
      restoreDecor()
      local blockers:{BasePart}
-     inspectedPose,inspectedCenter,blockers=Framing.choose(f.rig.model,V(0,0,dir),cam.ViewportSize,42,scene)
+     inspectedPose,inspectedCenter,blockers=Framing.choose(f.rig.model,if f.rig.anime then Anime.front(f.rig.anime) else V(0,0,dir),cam.ViewportSize,42,scene,nil,nil,f.rig.anime~=nil)
      for _,part in ipairs(blockers) do faded[part]=part.LocalTransparencyModifier;part.LocalTransparencyModifier=1 end
      inspectedSize=cam.ViewportSize;inspectedBase=pad.Position
     end
     inspectionPose=inspectedPose;target=inspectedCenter
    else inspectedLane=0;inspectedPose=nil;restoreDecor() end
-  elseif combatFrom and combatTo and age<.74 then
+  elseif special and Cine.camera and combatFrom and combatTo and age<Cine.duration then
+   local f=figures[movingKey]
+   if f and f.rig.anime and f.rig.anime.available then
+    activeCinematic=true
+    local source=combatFrom;local dest=combatTo
+    if not attackShot or attackShot.viewport~=cam.ViewportSize then
+     restoreDecor()
+     local blockers:{BasePart};local targetFigure=figures[hitKey]
+     attackShot,blockers=AttackCamera.begin(f.rig.model,source,dest,cam.ViewportSize,scene,f.rig.anime.height,if targetFigure then targetFigure.rig.model else nil)
+     for _,part in ipairs(blockers) do faded[part]=part.LocalTransparencyModifier;part.LocalTransparencyModifier=1 end
+    end
+    local normal=if formation then assert(strategicPose) else cf(cpos,target)
+    inspectionPose,target=AttackCamera.frame(assert(attackShot),age,normal)
+   end
+  elseif not special and combatFrom and combatTo and age<.74 then
    local middle=(combatFrom+combatTo)*.5
    local distance=(combatFrom-combatTo).Magnitude
    target=target:Lerp(middle,beat*.75)
    cpos=cpos:Lerp(middle+V(5+distance*.35,5+distance*.35,7+distance*.25),beat*.72)
   end
-  local pose=inspectionPose or (if formation and not (combatFrom and combatTo and age<.74) then assert(strategicPose) else cf(cpos,target))
+  if activeCinematic and (not special or age>=Cine.duration) then activeCinematic=false;restoreDecor() end
+  local pose=inspectionPose or (if formation and not (not special and combatFrom and combatTo and age<.74) then assert(strategicPose) else cf(cpos,target))
   cam.CFrame=if framed then cam.CFrame:Lerp(pose,alpha) else pose
   framed=true;cam.Focus=cf(target);cam.FieldOfView=42
   opponentX+=(aimX-opponentX)*alpha
-  local rivalBase=cf(origin+V(opponentX,-.35,if formation then -13.4 else -10.7))
+  local rivalBase=cf(origin+V(opponentX,.05,if formation then -P.halfDepth-rival.gap else -10.7-rival.gap))
   local lose=if result==seat then .8 else 0
   local win=if result==3-seat then .85 else 0
   A.pose(rival,rivalBase,t+rivalSalt,win+(if rivalAction=="cast" or rivalAction=="end" or rivalAction=="strike" then beat else 0),lose+(if rivalAction=="hurt" then beat else 0))
-  A.pose(own,cf(origin+V(opponentX,-.35,if formation then 24 else 21))*CFrame.Angles(0,math.pi,0),t,if rivalAction=="cast" then 0 else beat*.35,0)
+  A.pose(own,cf(origin+V(opponentX,.05,if formation then P.halfDepth+own.gap else 21+own.gap))*CFrame.Angles(0,math.pi,0),t,if rivalAction=="cast" then 0 else beat*.35,0)
+  -- Mostra o próprio duelista apenas se o enquadramento não estiver por trás dele.
+  A.visible(own,(activeCinematic or inspectedLane>0) and cam.CFrame.Position.Z<origin.Z+P.halfDepth+.7)
   elapsed+=dt
   if elapsed<1/30 then return end
   elapsed=0
@@ -461,14 +491,38 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
    local u=f.unit;local pad=padFor(u.owner,u.lane)
    local dir=if u.owner==seat then -1 else 1
    local lunge=if movingKey==k then beat*math.min(5.0,if combatFrom and combatTo then (combatTo-combatFrom).Magnitude*.6 else 2.3) else 0
-   local hurt=if hitKey==k then beat else 0
-   local drop=if dies[k] then math.clamp((age-.26)/.32,0,1) else 0
+   local when=if special then special.impact else .22
+   local hurt=if hitKey==k then (if special then math.sin(math.pi*math.clamp((age-when)/.32,0,1)) else beat) else 0
+   local drop=if dies[k] then math.clamp((age-(if special then when else .26))/.32,0,1) else 0
    local pos=pad.Position+V(0,.13-drop*.95,dir*(lunge-hurt*.3))
-   local base=cf(pos)*CFrame.Angles(drop*1.3,if dir==-1 then math.pi else 0,0)
-   F.pose(f.rig,base,t,if movingKey==k then beat else 0,hurt,0)
+   local ageAnime:number?=nil
+   local angle=if dir==-1 then math.pi else 0
+   if special and movingKey==k and f.rig.anime and age<special.duration then
+    ageAnime=age
+    local goal=specialTarget
+    local start=pad.Position+V(0,.13,0)
+    if goal then
+     local diff=V(goal.X-start.X,0,goal.Z-start.Z)
+     if diff.Magnitude>.01 then
+      local goalAngle=math.atan2(diff.X,diff.Z)
+      local turn=Cine.ramp(age,Cine.prepare,Cine.open)*(1-Cine.ramp(age,Cine.impactEnd,Cine.recover))
+      angle+=math.atan2(math.sin(goalAngle-angle),math.cos(goalAngle-angle))*turn
+      pos=AttackCamera.travel(start,goal,age)
+     end
+    end
+   end
+   local base=if f.rig.anime then Orientation.facing(pos,V(math.sin(angle),0,math.cos(angle)))*CFrame.Angles(drop*1.3,0,0) else cf(pos)*CFrame.Angles(drop*1.3,angle,0)
+   F.pose(f.rig,base,t,if movingKey==k then beat else 0,hurt,0,ageAnime)
+   if movingKey==k and special and chakra and f.rig.anime then
+    if age<special.duration then
+     local hand=Anime.hand(f.rig.anime);local goal=specialTarget
+     local p=if goal and age>=Cine.impact and age<Cine.impactEnd then goal else hand
+     Attacks.update(chakra,p,age)
+    else Attacks.destroy(chakra);chakra=nil end
+   end
    local sword=f.sword
    if sword then
-    local ready=u.owner==seat and g.turn==seat and R.ready(g,u) and g.winner==0 and inspectedLane==0
+    local ready=u.owner==seat and g.turn==seat and R.ready(g,u) and g.winner==0 and inspectedLane==0 and not activeCinematic
     sword:PivotTo(if ready then cf(pos+V(.93,1.15,0))*CFrame.Angles(0,if dir==-1 then math.pi else 0,-.38) else cf(origin+V(0,-100,0)))
    end
   end
@@ -480,32 +534,42 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
   end
   for i,label in pairs(labels) do label.Visible=(focus==0 or focus==math.ceil(i/2)) and (g.lanes<=8 or focus~=0) end
  end)
- local function animate(actor:number,a:T.Action,e:T.Event?,screenPoint:Vector2?,healed:number?)
-  restoreDecor();table.clear(dies);movingKey=0;hitKey=0;rivalAction="";combatFrom=nil;combatTo=nil;inspectedLane=0;pulseStart=os.clock();desiredZoom=.6;ownShot=actor==seat and a.kind~="endTurn"
+ local function cancelAnimation()
+  animToken+=1;Attacks.destroy(chakra);chakra=nil;special=nil;specialTarget=nil
+  restoreDecor();attackShot=nil;activeCinematic=false;table.clear(dies);movingKey=0;hitKey=0;rivalAction="";combatFrom=nil;combatTo=nil;inspectedLane=0;pulseStart=0;desiredZoom=0;ownShot=false
+ end
+ local function animate(actor:number,a:T.Action,e:T.Event?,screenPoint:Vector2?,healed:number?,onImpact:(()->())?)
+  cancelAnimation();local token=animToken;pulseStart=os.clock();desiredZoom=.6;ownShot=actor==seat and a.kind~="endTurn"
   local i=a.lane or 1
+  if a.kind=="fusion" then return .44 end
   local source=padFor(actor,i).Position+V(0,1.4,0)
   local dest=padFor(3-actor,a.target or i).Position+V(0,1.4,0)
-  if a.kind=="fusion" then return end
   if a.kind=="attack" and e then
    movingKey=key(actor,i)
+   special=Anime.definition(e.card)
+   if special and not Attacks.supports(special.attack) then special=nil end
    local direct=e.target=="Jogador "..(3-actor)
    if direct then
-    dest=if actor==seat then origin+V(opponentX,5,if formation then -13.4 else -8) else origin+V(opponentX,3,if formation then 24 else 21)
+    dest=if actor==seat then origin+V(opponentX,1.8,if formation then -P.halfDepth-1.05 else -8) else origin+V(opponentX,1.8,if formation then P.halfDepth+own.gap else 21+own.gap)
     rivalAction=if actor==seat then "hurt" else "strike"
-    projectile(scene,source,dest,rgb(255,197,92),false)
+    if not special then projectile(scene,source,dest,rgb(255,197,92),false) end
    else
     hitKey=key(3-actor,a.target or i);dies[hitKey]=e.after==0
     if actor~=seat then rivalAction="strike" end
    end
    combatFrom=source;combatTo=dest
+   local visual=special
+   if visual then specialTarget=dest;local f=figures[movingKey];if f and f.rig.anime and f.rig.anime.available then chakra=Attacks.create(visual.attack,scene,Anime.hand(f.rig.anime),f.rig.anime.height) end end
    local function impact()
-    if destroyed then return end
-    flash(scene,dest,rgb(255,183,88))
+    if destroyed or token~=animToken then return end
+    if visual then Attacks.impact(visual.attack,scene,dest) else flash(scene,dest,rgb(255,183,88)) end
+    if onImpact then onImpact() end
     local pin=F.part(scene,"Dano",V(.1,.1,.1),cf(dest),rgb(255,255,255));pin.Transparency=1
     local damage=placard(pin,"−"..e.final,88,44,.6);damage.TextColor3=rgb(255,213,112);damage.BackgroundTransparency=1;damage.TextStrokeTransparency=0
     Tween:Create(pin,TweenInfo.new(.52),{Position=dest+V(0,2.3,0)}):Play();Tween:Create(damage,TweenInfo.new(.52),{TextTransparency=1,TextStrokeTransparency=1}):Play();Debris:AddItem(pin,.55)
    end
-   task.delay(.22,impact)
+   task.delay(if visual then visual.impact/Cine.rate() else .22,impact)
+   return if visual then visual.duration/Cine.rate()+.10 else .86
   elseif a.kind=="support" then
    local ally=padFor(actor,a.target or i).Position+V(0,1.3,0)
    flash(scene,ally,rgb(140,210,149))
@@ -527,16 +591,18 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
     local colors={rgb(126,224,208),rgb(253,185,97),rgb(163,162,255),rgb(255,126,213)}
     flash(scene,source,colors[tier] or colors[1]) end end)
   elseif actor~=seat then rivalAction="end" end
+  return if a.kind=="endTurn" then .56 else .44
  end
  local function close()
   if destroyed then return end
-  restoreDecor();destroyed=true;conn:Disconnect();mouse:Disconnect();touch:Disconnect();hoverConn:Disconnect();scene:Destroy()
+  animToken+=1;Attacks.destroy(chakra);chakra=nil
+  restoreDecor();destroyed=true;A.destroy(rival);A.destroy(own);conn:Disconnect();mouse:Disconnect();touch:Disconnect();hoverConn:Disconnect();scene:Destroy()
   CAS:UnbindAction("AnimeCarssMovement");Input.MouseBehavior=oldMouse
   cam.FieldOfViewMode=oldFovMode;cam.FieldOfView=oldFov;cam.CFrame=oldPose;cam.Focus=oldFocus
   if oldSubject and oldSubject.Parent then cam.CameraSubject=oldSubject end
   cam.CameraType=oldType
  end
- return {sync=sync,highlight=highlight,inspect=inspect,animate=animate,close=close,frame=frame,
+ return {sync=sync,highlight=highlight,inspect=inspect,animate=animate,cancelAnimation=cancelAnimation,close=close,frame=frame,
  hitAt=hitAt,region=function() return focus end,ending=function(w:number) result=w end}
 end
 return Scene

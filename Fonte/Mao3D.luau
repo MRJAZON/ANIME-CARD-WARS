@@ -1,5 +1,7 @@
 --!strict
 local F=require(script.Parent.Figuras)
+local Anime=require(script.Parent.TropasAnime)
+local Retrato=require(script.Parent.Retrato3D)
 local UI=require(script.Parent.AnimeUI)
 local C=require(script.Parent.CardCatalog).cards
 local T=require(script.Parent.Types)
@@ -18,7 +20,7 @@ end
 local function mount(parent:Frame,onSelect:(number,Vector2)->(),onFuse:((number,number)->())?,preview:((number,number)->(string?,string?))?)
  local sc=Instance.new("ScrollingFrame");sc.Name="Mão";sc.BackgroundTransparency=1;sc.BorderSizePixel=0
  sc.Size=UDim2.fromScale(1,1);sc.ScrollingDirection=Enum.ScrollingDirection.X;sc.ScrollBarThickness=5;sc.Parent=parent
- local slots:{[number]:{id:string,btn:TextButton,rig:F.Rig,scale:UIScale,stroke:UIStroke,hover:boolean}}={}
+ local slots:{[number]:{id:string,btn:TextButton,rig:F.Rig,scale:UIScale,stroke:UIStroke,hover:boolean,viewport:ViewportFrame,camera:Camera,viewSize:Vector2}}={}
  local cards:{string}={};local balance=0;local selected=0;local reference=false;local enabled=false
  local t=0;local last=0;local incoming=0
  local dragIndex=0;local start=Vector2.zero;local pointer:InputObject?=nil
@@ -121,6 +123,15 @@ local function mount(parent:Frame,onSelect:(number,Vector2)->(),onFuse:((number,
     local camera=Instance.new("Camera");camera.FieldOfView=31
     camera.CFrame=CFrame.lookAt(Vector3.new(.9,1.68,4.8),Vector3.new(0,1.25,0))
     camera.Parent=vp;vp.CurrentCamera=camera
+    if rig.anime then
+     Retrato.fit(rig,camera,Vector2.new(160,100))
+     local art=Anime.art(id)
+     if art and not rig.anime.available then
+      local im=Instance.new("ImageLabel");im.Size=UDim2.fromScale(.94,.43);im.Position=UDim2.fromScale(.03,.28);im.BackgroundTransparency=1;im.ScaleType=Enum.ScaleType.Fit;im.Image=art;im.Parent=b;vp.Visible=false
+     elseif not rig.anime.available then
+      local missing=label(b,.03,.30,.94,.37,"Modelo Naruto ausente");missing.TextWrapped=true;vp.Visible=false
+     end
+    end
     local badge=label(b,.025,.015,.28,.13,"T"..c.cost);badge.BackgroundColor3=Color3.fromRGB(31,34,68);badge.BackgroundTransparency=0
     label(b,.64,.015,.33,.13,"◆ "..c.cost)
     label(b,.025,.15,.95,.13,c.name)
@@ -129,7 +140,7 @@ local function mount(parent:Frame,onSelect:(number,Vector2)->(),onFuse:((number,
     local hp=label(b,.515,.83,.46,.16,"♥ "..c.pv);hp.BackgroundColor3=Color3.fromRGB(36,111,69);hp.BackgroundTransparency=0
     local scale=Instance.new("UIScale");scale.Parent=b
     if incoming>0 and i>=incoming then scale.Scale=.75 end
-    v={id=id,btn=b,rig=rig,scale=scale,stroke=stroke,hover=false};slots[i]=v
+    v={id=id,btn=b,rig=rig,scale=scale,stroke=stroke,hover=false,viewport=vp,camera=camera,viewSize=Vector2.zero};slots[i]=v
     local offset=if incoming>0 and i>incoming-1 then .42 else 0
     b.Position=UDim2.new(0,pad+(i-1)*step,.10+offset,0)
     b.MouseEnter:Connect(function() local q=slots[i];if q then q.hover=true end end)
@@ -146,7 +157,13 @@ local function mount(parent:Frame,onSelect:(number,Vector2)->(),onFuse:((number,
    local ypos=if selected==i then .035 elseif v.hover then .06 else .12
    v.btn.Position=v.btn.Position:Lerp(UDim2.new(0,pad+(i-1)*step,ypos,0),.38)
    v.scale.Scale+=( (if selected==i then 1.06 elseif v.hover then 1.025 else 1)-v.scale.Scale)*.36
-   F.pose(v.rig,CFrame.Angles(0,math.sin(t*.7+i)*.12,0),t+i*.35,if selected==i then .5 else 0,0,0)
+   F.pose(v.rig,if v.rig.anime then CFrame.identity else CFrame.Angles(0,math.sin(t*.7+i)*.12,0),t+i*.35,if selected==i then .5 else 0,0,0)
+   if v.rig.anime and v.rig.anime.available and v.viewport.Visible then
+    local size=v.viewport.AbsoluteSize
+    if size.X>1 and size.Y>1 and size~=v.viewSize then
+     v.viewSize=size;Retrato.fit(v.rig,v.camera,size)
+    end
+   end
   end
   incoming=0
  end

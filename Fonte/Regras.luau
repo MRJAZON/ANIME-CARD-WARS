@@ -207,7 +207,8 @@ function R.apply(g:T.Match,actor:number,rev:number,a:T.Action):(boolean,string)
   Skills.emit(g,"onAfterDamage",e)
   if not defender then Skills.emit(g,"onDirectHit",e) end
   if g.winner~=0 then Skills.emit(g,"victory",e) end
-  return true,string.format("%s → %s | %d de dano · %d → %d %s",u.id,e.target,e.final,e.before,e.after,if defender then "PV" else "HP")
+  local sourceCard=Catalog.cards[u.id];local targetCard=Catalog.cards[e.target]
+  return true,string.format("%s → %s | %d de dano · %d → %d %s",if sourceCard.visual then sourceCard.name else u.id,if targetCard and targetCard.visual then targetCard.name else e.target,e.final,e.before,e.after,if defender then "PV" else "HP")
  end
  local id=table.remove(p.hand,a.card or 0) :: string
  local card=Catalog.cards[id]

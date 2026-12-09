@@ -1,48 +1,169 @@
 --!strict
--- Réplicas locais dos avatares: nunca move ou modifica o personagem original do mapa.
+-- Réplicas locais sentadas. Não toca no Character real nem no mapa.
 local Players=game:GetService("Players")
 local F=require(script.Parent.Figuras)
 local A={}
-export type Avatar={model:Model?,fallback:F.Rig,arms:{Motor6D},height:number}
+local V=Vector3.new
+local cf=CFrame.new
+local rot=CFrame.Angles
+local rgb=Color3.fromRGB
+local TARGET_HEIGHT=11.7 -- 4,5 vezes a tropa de 2,6 studs
+local FLOOR_DEPTH=6.30
+export type Joint={motor:Motor6D,rest:CFrame,key:string}
+export type Card={model:Model,angle:number,index:number}
+export type Avatar={model:Model?,fallback:F.Rig,joints:{Joint},chair:Model,cards:{Card},hand:BasePart?,height:number,width:number,gap:number,visualScale:number,rootOffset:number,seatOffset:number,base:CFrame,disposed:boolean,hidden:boolean,kind:string}
+local function normalize(s:string):string return (string.lower(s):gsub("[^%w]","")) end
+local function chair(parent:Instance):Model
+ local m=Instance.new("Model");m.Name="Cadeira de duelo";m.WorldPivot=cf();m.Parent=parent
+ local wood=rgb(116,73,49);local edge=rgb(166,110,66)
+ F.part(m,"Assento",V(2.65,.28,2.25),cf(0,0,0),edge)
+ F.part(m,"Almofada",V(2.46,.23,2.02),cf(0,.19,0),rgb(118,66,71))
+ for _,x in ipairs({-1.02,1.02}) do for _,z in ipairs({-.83,.83}) do F.part(m,"Pé",V(.30,1.42,.30),cf(x,-.84,z),wood) end end
+ for _,x in ipairs({-.98,.98}) do F.part(m,"Montante",V(.23,2.85,.25),cf(x,1.25,-1.04),wood) end
+ F.part(m,"Encosto",V(2.4,1.12,.32),cf(0,1.96,-1.04),edge)
+ F.part(m,"Friso",V(2.5,.16,.36),cf(0,2.55,-1.04),rgb(216,163,94))
+ return m
+end
+local function makeCards(parent:Instance):{Card}
+ local result:{Card}={}
+ for i=-1,1 do
+  local m=Instance.new("Model");m.Name="Leque "..(i+2);m.WorldPivot=cf();m.Parent=parent
+  F.part(m,"Carta física "..(i+2),V(.50,.76,.055),cf(),rgb(228,190,114))
+  F.part(m,"Verso",V(.44,.68,.016),cf(0,0,.036),rgb(80,42,65))
+  F.part(m,"Moldura interna",V(.33,.52,.018),cf(0,0,.048),rgb(52,63,90))
+  F.part(m,"Emblema",V(.17,.17,.021),cf(0,0,.064)*rot(0,0,math.pi/4),rgb(240,196,102))
+  table.insert(result,{model=m,angle=-i*math.rad(19),index=i})
+ end
+ return result
+end
+local function setHidden(m:Model,value:boolean)
+ for _,o in ipairs(m:GetDescendants()) do if o:IsA("BasePart") then o.LocalTransparencyModifier=if value then 1 else 0 end end
+end
+function A.visible(a:Avatar,visible:boolean)
+ local hidden=not visible;if hidden==a.hidden then return end;a.hidden=hidden
+ setHidden(a.model or a.fallback.model,hidden);setHidden(a.chair,hidden)
+end
+function A.destroy(a:Avatar)
+ a.disposed=true;if a.model then a.model:Destroy() end;a.fallback.model:Destroy();a.chair:Destroy()
+end
+local function seatedJoints(a:Avatar,t:number,gesture:number,recoil:number)
+ local b=math.sin(t*2*math.pi/4)
+ for _,j in ipairs(a.joints) do
+  local k=j.key;local angles=CFrame.identity
+  -- Eixos no espaço do membro pai, convertidos para o frame original da junta.
+  if k=="lefthip" or k=="righthip" then angles=rot(math.rad(if a.kind=="R6" then 76 else 88),0,0)
+  elseif k=="leftknee" or k=="rightknee" then angles=rot(-math.rad(90),0,0)
+  elseif k=="rightshoulder" then angles=rot(math.rad(if a.kind=="R6" then 67 else 32)+gesture*.05,0,math.rad(-17)+b*.008)
+  elseif k=="rightelbow" then angles=rot(math.rad(108)+b*.025,0,0)
+  elseif k=="leftshoulder" then angles=rot(math.rad(42),0,math.rad(12))
+  elseif k=="leftelbow" then angles=rot(math.rad(48),0,0)
+  elseif k=="waist" then angles=rot(-.05+recoil*.08,0,b*.012)
+  elseif k=="neck" then angles=rot(b*.012,-.035*math.sin(t*.7),0) end
+  j.motor.C0=cf(j.rest.Position)*angles*j.rest.Rotation
+ end
+end
 function A.make(parent:Instance,id:number?,name:string):Avatar
- local fallback=F.make(parent,name,2.35,true)
- local result:Avatar={model=nil,fallback=fallback,arms={},height=3}
- if not id or id<=0 then return result end
+ local fallback=F.make(parent,name,4.5,true)
+ local result:Avatar={model=nil,fallback=fallback,joints={},chair=chair(parent),cards={},hand=nil,height=6.6,width=6.8,gap=1.8,visualScale=TARGET_HEIGHT/4.8,rootOffset=.8,seatOffset=-1.8,base=cf(),disposed=false,hidden=false,kind="R6"}
+ result.chair:ScaleTo(result.visualScale)
  task.spawn(function()
-  local ok,m=pcall(function() return Players:CreateHumanoidModelFromUserIdAsync(id) end)
+  local ok,m=pcall(function()
+   if id and id>0 then return Players:CreateHumanoidModelFromUserIdAsync(id) end
+   -- Bot próprio: rig R15 neutro, cores distintas, sem usar o UserId humano.
+   local desc=Instance.new("HumanoidDescription");desc.HeadColor=rgb(117,172,202);desc.LeftArmColor=rgb(117,172,202);desc.RightArmColor=rgb(117,172,202);desc.TorsoColor=rgb(55,74,119);desc.LeftLegColor=rgb(45,53,81);desc.RightLegColor=rgb(45,53,81)
+   local bot=Players:CreateHumanoidModelFromDescriptionAsync(desc,Enum.HumanoidRigType.R15);desc:Destroy();return bot
+  end)
   if not ok or not m then return end
-  if not parent.Parent or not fallback.model.Parent then m:Destroy();return end
-  local root=m:FindFirstChild("HumanoidRootPart")
-  if not root or not root:IsA("BasePart") then m:Destroy();return end
-  for _,obj in ipairs(m:GetDescendants()) do
-   if obj:IsA("BaseScript") then obj:Destroy()
-   elseif obj:IsA("BasePart") then obj.Anchored=obj==root;obj.CanCollide=false;obj.CanTouch=false;obj.CanQuery=false;obj.Massless=true
-   elseif obj:IsA("Motor6D") and (string.find(obj.Name,"Shoulder") or string.find(obj.Name,"Elbow")) then table.insert(result.arms,obj) end
-  end
+  if result.disposed or not parent.Parent then m:Destroy();return end
+  local root=m:FindFirstChild("HumanoidRootPart");if not root or not root:IsA("BasePart") then m:Destroy();return end
   local h=m:FindFirstChildOfClass("Humanoid")
-  if h then h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None;h.AutoRotate=false end
-  m.Name=name.."_Avatar";m.PrimaryPart=root;m:ScaleTo(1.65)
-  local hand=m:FindFirstChild("RightHand") or m:FindFirstChild("Right Arm")
-  if hand and hand:IsA("BasePart") then
-   for i=-1,1 do
-    local card=F.part(m,"Carta física "..(i+2),Vector3.new(.48,.7,.055),hand.CFrame*CFrame.new(i*.18,-.18,-.30)*CFrame.Angles(0,0,i*.25),Color3.fromRGB(249,211,116))
-    card.Anchored=false;card.Massless=true
-    local weld=Instance.new("WeldConstraint");weld.Part0=hand;weld.Part1=card;weld.Parent=card
+  if h then h.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None;h.AutoRotate=false;result.kind=if h.RigType==Enum.HumanoidRigType.R6 then "R6" else "R15";h:ChangeState(Enum.HumanoidStateType.Physics) end
+  for _,obj in ipairs(m:GetDescendants()) do
+   if obj:IsA("BaseScript") or obj:IsA("Animator") then obj:Destroy()
+   elseif obj:IsA("BasePart") then obj.Anchored=obj==root;obj.CanCollide=false;obj.CanTouch=false;obj.CanQuery=false;obj.Massless=true
+   elseif obj:IsA("Motor6D") then obj.Transform=CFrame.identity;table.insert(result.joints,{motor=obj,rest=obj.C0,key=normalize(obj.Name)})
+   elseif obj:IsA("AnimationConstraint") then
+    -- Avatares R15 atualizados podem usar AnimationConstraint. Converte apenas a réplica.
+    local p0,p1=obj.Part0,obj.Part1
+    if p0 and p1 then
+     local joint=Instance.new("Motor6D");joint.Name=obj.Name;joint.Part0=p0;joint.Part1=p1;joint.C0=obj.C0;joint.C1=obj.C1;joint.Parent=p0
+     table.insert(result.joints,{motor=joint,rest=joint.C0,key=normalize(joint.Name)})
+    end
+    obj:Destroy()
+   elseif obj:IsA("BallSocketConstraint") then obj:Destroy() end
+  end
+  if #result.joints==0 then m:Destroy();warn("[ANIME] Avatar sem juntas utilizáveis; mantendo réplica procedural.");return end
+  m.Name=name.."_Avatar";m.PrimaryPart=root
+  -- Mede apenas o corpo (não reduz a escala por cabelo/acessório gigante).
+  local lo,hi=math.huge,-math.huge
+  for _,part in ipairs(m:GetChildren()) do
+   if part:IsA("BasePart") and part~=root then
+    local q=root.CFrame:PointToObjectSpace(part.Position);local half=part.Size*.5
+    lo=math.min(lo,q.Y-half.Y);hi=math.max(hi,q.Y+half.Y)
    end
   end
-  local box,size=m:GetBoundingBox();result.height=root.Position.Y-(box.Position.Y-size.Y/2)
-  m:PivotTo(fallback.model:GetPivot()*CFrame.new(0,result.height,0)*CFrame.Angles(0,math.pi,0));m.Parent=parent
-  result.model=m;fallback.model:Destroy()
+  local _,size=m:GetBoundingBox()
+  local bodyHeight=if hi>lo then hi-lo else size.Y
+  m:ScaleTo(m:GetScale()*TARGET_HEIGHT/math.max(1,bodyHeight))
+  -- ScaleTo ajusta as juntas; capture os C0 novamente na escala final.
+  for _,j in ipairs(result.joints) do j.rest=j.motor.C0 end
+  local torso=m:FindFirstChild("LowerTorso") or m:FindFirstChild("Torso")
+  local head=m:FindFirstChild("Head")
+  result.height=if head and head:IsA("BasePart") then head.Position.Y+head.Size.Y*.5-root.Position.Y else 4.8
+  result.width=if torso and torso:IsA("BasePart") then torso.Size.X*2.2 else 7
+  result.gap=if torso and torso:IsA("BasePart") then torso.Size.Z*.5+.55 else 1.8
+  local hand=m:FindFirstChild("RightHand") or m:FindFirstChild("Right Arm")
+  result.hand=if hand and hand:IsA("BasePart") then hand else nil
+  result.cards=makeCards(m)
+  result.visualScale=TARGET_HEIGHT/4.8
+  for _,card in ipairs(result.cards) do card.model:ScaleTo(result.visualScale) end
+  local waistOffset=if torso and torso:IsA("BasePart") then root.Position.Y-(torso.Position.Y-torso.Size.Y*.5) else .4
+  result.rootOffset=waistOffset-.08
+  result.height+=result.rootOffset
+  local leg=m:FindFirstChild("LeftUpperLeg") or m:FindFirstChild("Left Leg")
+  if leg and leg:IsA("BasePart") then
+   for _,j in ipairs(result.joints) do if j.key=="lefthip" and j.motor.Part0 then
+    local hip=(j.motor.Part0.CFrame*j.rest).Position
+    result.seatOffset=math.clamp(hip.Y-root.Position.Y+result.rootOffset-leg.Size.Z*.5-.305*result.visualScale,-3.4,-.65)
+   end end
+  end
+  m:PivotTo(result.base*cf(0,result.rootOffset,0)*rot(0,math.pi,0));m.Parent=parent
+  result.model=m;seatedJoints(result,0,0,0);setHidden(m,result.hidden);fallback.model:Destroy()
  end)
  return result
 end
 function A.pose(a:Avatar,base:CFrame,t:number,gesture:number,recoil:number)
+ if a.disposed then return end;a.base=base
+ -- A base é a borda da mesa na altura da cintura, não o piso da arena.
+ a.chair:PivotTo(base*cf(0,a.seatOffset,-.12*a.visualScale))
+ -- Pernas da cadeira descem até o piso do pavilhão.
+ for _,part in ipairs(a.chair:GetChildren()) do if part:IsA("BasePart") and part.Name=="Pé" then
+  local length=math.max(.8,FLOOR_DEPTH+a.seatOffset-.14*a.visualScale);local q=a.chair:GetPivot():PointToObjectSpace(part.Position)
+  part.Size=V(.30*a.visualScale,length,.30*a.visualScale);part.CFrame=a.chair:GetPivot()*cf(q.X,-.14*a.visualScale-length*.5,q.Z)
+ end end
  local m=a.model
- if not m then F.pose(a.fallback,base,t,gesture,recoil,0);return end
- m:PivotTo(base*CFrame.new(0,a.height+math.sin(t*1.8)*.035,0)*CFrame.Angles(-recoil*.09,math.pi,math.sin(t)*.012))
- for _,joint in ipairs(a.arms) do
-  local elbow=string.find(joint.Name,"Elbow")~=nil
-  joint.Transform=CFrame.Angles(if elbow then -.65 else -.48-gesture*.22+math.sin(t*1.8)*.025,0,0)
+ if not m then
+  local f=a.fallback;F.pose(f,base*cf(0,-3.7,0),t,.35+gesture*.25,recoil,0)
+  -- Reserva procedural do bot enquanto o serviço de avatar carrega.
+  local n=0
+  for _,part in ipairs(f.model:GetChildren()) do
+   if part:IsA("BasePart") and part.Name=="Bota" then n+=1;part.CFrame=base*cf((if n==1 then -.99 else .99),-2.63,.90)*rot(math.rad(78),0,0) end
+  end
+  return
+ end
+ local b=math.sin(t*2*math.pi/4);local root=m.PrimaryPart
+ if not root then return end
+ m:PivotTo(base*cf(0,a.rootOffset+b*.025,0)*rot(-recoil*.05,math.pi,b*.009))
+ seatedJoints(a,t,gesture,recoil)
+ local hand=a.hand
+ if hand then
+  -- Posição acompanha a mão a cada frame; verso voltado para o campo, sem revelar cartas reais.
+  local grip=if a.kind=="R6" then hand.CFrame:PointToWorldSpace(V(0,-hand.Size.Y*.44,0)) else hand.Position
+  local anchor=grip+base.UpVector*(hand.Size.Y*.10)+base.LookVector*(-.14*a.visualScale)
+  local fan=cf(anchor)*base.Rotation
+  for _,card in ipairs(a.cards) do
+   card.model:PivotTo(fan*cf(card.index*.22*a.visualScale,.33*a.visualScale,card.index*.018*a.visualScale)*rot(0,0,card.angle))
+  end
  end
 end
 return A

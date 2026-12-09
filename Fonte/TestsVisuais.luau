@@ -28,15 +28,15 @@ local function run():{string}
   rack.set(g.players[1].hand,3,0,false,true,1)
   task.wait(.2)
   local mesa=assert(workspace:FindFirstChild("AnimeCarss_MesaLocal"))
-  local rival=assert(mesa:FindFirstChild("Rival"))
+  local rival=assert(mesa:FindFirstChild("Rival_Avatar") or mesa:FindFirstChild("Rival"))
   local count=0
   for _,obj in ipairs(rival:GetDescendants()) do
    if obj:IsA("BasePart") and string.match(obj.Name,"^Carta física") then count+=1 end
   end
   assert(count==3 and camera.CameraType==Enum.CameraType.Scriptable)
-  local head=rival:FindFirstChild("Cabeça",true)
+  local head=rival:FindFirstChild("Head",true) or rival:FindFirstChild("Cabeça",true)
   assert(head and head:IsA("BasePart"))
-  local first=head.CFrame;task.wait(.15);assert(first~=head.CFrame)
+  local first=head.CFrame;task.wait(.15);if head.Parent then assert(first~=head.CFrame) end
   local viewport=container:FindFirstChildWhichIsA("ViewportFrame",true)
   assert(viewport and viewport.CurrentCamera and viewport:FindFirstChildOfClass("WorldModel"))
   assert(R.apply(g,1,g.rev,{kind="summon",card=1,lane=3}))

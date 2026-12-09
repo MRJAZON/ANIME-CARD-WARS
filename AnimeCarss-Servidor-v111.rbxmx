@@ -2,7 +2,7 @@
 <roblox version="4">
   <Item class="Folder" referent="RBXAnimeCarssServidorV09">
     <Properties>
-      <string name="Name">AnimeCarssServidorV09</string>
+      <string name="Name">AnimeCarssServidorV111</string>
     </Properties>
     <Item class="ModuleScript" referent="RBXTypes">
       <Properties>
@@ -11,7 +11,7 @@
 -- Contratos do núcleo; os índices de jogador são 1 e 2.
 export type Unit = {id:string, owner:number, lane:number, pv:number, born:number, acted:number, farmed:number}
 export type Side = {worlds:{number},offered:{number},unseen:{number},picks:{number},hpAtual:number,hpMaximo:number,mana:number,granted:number,entries:number,spent:number,power:string,powerRound:number,hand:{string},deck:{string},field:{[number]:Unit}}
-export type Card = {world:number?,name:string,role:string,atk:number,pv:number,cost:number,minRound:number,art:string?,from:string?,producer:number?,category:string?}
+export type Card = {world:number?,name:string,role:string,atk:number,pv:number,cost:number,minRound:number,art:string?,visual:string?,from:string?,producer:number?,category:string?}
 export type Config = {drawOffset:number,profile:string,hp:number,hpMax:number,luck:string,seed:number,dodge:number,critical:number,multiplier:number,variation:number,cap:number,carry:boolean,grants:{number},draw:number,keepHand:boolean,postLimit:number?,farmEvent:string,farmUsesAction:boolean,evolutionPV:string,deck:{string}}
 export type Action = {kind:string,lane:number?,target:number?,card:number?,second:number?,power:string?}
 export type Event = {name:string,round:number,actor:number,lane:number,card:string,old:string,target:string,base:number,factor:number,bonus:number,crit:boolean,dodged:boolean,final:number,before:number,after:number,revision:number}
@@ -126,6 +126,9 @@ for world=1,8 do
   end
  end
 end
+-- Identidade visual específica; mantém família, ID e todos os atributos originais.
+cards["Akari@2:2"].name="Naruto — Modo Sábio"
+cards["Akari@2:2"].visual="NarutoSage"
 local maxTier=Progress.maxTier
 local function deal(p:T.Side,round:number,offset:number)
  if round==1 then
@@ -566,7 +569,8 @@ function R.apply(g:T.Match,actor:number,rev:number,a:T.Action):(boolean,string)
   Skills.emit(g,"onAfterDamage",e)
   if not defender then Skills.emit(g,"onDirectHit",e) end
   if g.winner~=0 then Skills.emit(g,"victory",e) end
-  return true,string.format("%s → %s | %d de dano · %d → %d %s",u.id,e.target,e.final,e.before,e.after,if defender then "PV" else "HP")
+  local sourceCard=Catalog.cards[u.id];local targetCard=Catalog.cards[e.target]
+  return true,string.format("%s → %s | %d de dano · %d → %d %s",if sourceCard.visual then sourceCard.name else u.id,if targetCard and targetCard.visual then targetCard.name else e.target,e.final,e.before,e.after,if defender then "PV" else "HP")
  end
  local id=table.remove(p.hand,a.card or 0) :: string
  local card=Catalog.cards[id]
@@ -917,15 +921,17 @@ local R=require(script.Parent.Regras)
 local T=require(script.Parent.Types)
 local Config=require(script.Parent.Config)
 local Bot=require(script.Parent.BotAI)
-local remote=Instance.new("RemoteFunction");remote.Name="AnimeCarssV09RPC";remote.Parent=RS
-type Session={g:T.Match,mode:string,users:{Player},last:any}
+local History=require(script.Parent.HistoricoVisual)
+require(script.Parent.PrepararTropas).prepare()
+local remote=Instance.new("RemoteFunction");remote.Name="AnimeCarssV11RPC";remote.Parent=RS
+type Session={g:T.Match,mode:string,users:{Player},last:any,history:{[Player]:History.Queue}}
 local sessions:{[Player]:Session}={}
 local waiting:Player?=nil
 local lastCall:{[Player]:number}={}
 local lastState:{[Player]:number}={}
 local function new(mode:string,users:{Player},profile:string,luck:string):Session
- local s:Session={g=R.new(Config.make(profile,luck)),mode=mode,users=users,last=nil}
- for _,p in ipairs(users) do sessions[p]=s end
+ local s:Session={g=R.new(Config.make(profile,luck)),mode=mode,users=users,last=nil,history={}}
+ for _,p in ipairs(users) do sessions[p]=s;s.history[p]={} end
  return s
 end
 local function seat(s:Session,p:Player):number return table.find(s.users,p) or 1 end
@@ -951,7 +957,7 @@ end
 local function detach(p:Player)
  if waiting==p then waiting=nil end
  local s=sessions[p];sessions[p]=nil
- if s and s.mode=="online" and s.g.winner==0 then s.g.winner=3-seat(s,p);s.g.rev+=1 end
+ if s and s.mode=="online" and s.g.winner==0 then s.g.winner=3-seat(s,p);s.g.rev+=1;table.clear(s.history) end
 end
 Players.PlayerRemoving:Connect(function(p) detach(p);lastCall[p]=nil;lastState[p]=nil end)
 local function integer(v:any,lo:number,hi:number):boolean return type(v)=="number" and v%1==0 and v&gt;=lo and v&lt;=hi end
@@ -1009,7 +1015,15 @@ remote.OnServerInvoke=function(p:Player,cmd:any,args:any)
   if #g.log&gt;300 then local retained={} for i=#g.log-199,#g.log do table.insert(retained,g.log[i]) end;g.log=retained end
  elseif cmd~="start" and cmd~="state" then return false,"Comando desconhecido."
  end
- return ok,msg,snapshot(s,p),assigned
+ -- O cliente recebe revisões contíguas durante o duelo: um ataque por vez, mesmo após latência.
+ if s.mode=="online" and ok and (cmd=="select" or cmd=="action") then
+  for _,viewer in ipairs(s.users) do local queue=s.history[viewer];if queue then History.push(queue,snapshot(s,viewer)) end end
+ end
+ local latest=snapshot(s,p)
+ if cmd=="state" and s.mode=="online" and integer(args.since,0,g.rev) then
+  local queue=s.history[p];if queue then latest=History.next(queue,args.since,latest) end
+ end
+ return ok,msg,latest,assigned
 end
 </ProtectedString>
         <bool name="Disabled">false</bool>
@@ -1053,6 +1067,118 @@ local function run():{string}
  return {"Pares aceitos: "..accepted,"Pares recusados: "..rejected,"Fusão autoritativa, sem perda e sem repetição de revisão"}
 end
 return {run=run}
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXPrepararTropas">
+      <Properties>
+        <string name="Name">PrepararTropas</string>
+        <ProtectedString name="Source">--!strict
+-- Este módulo é chamado antes da criação do RPC do servidor. Não modifica o modelo original do mapa.
+local RS=game:GetService("ReplicatedStorage")
+local function folder(parent:Instance,name:string):Folder?
+ local old=parent:FindFirstChild(name)
+ if old then
+  if old:IsA("Folder") then return old end
+  warn("[ANIME] Caminho de asset ocupado por objeto incompatível: "..old:GetFullName());return nil
+ end
+ local f=Instance.new("Folder");f.Name=name;f.Parent=parent;return f
+end
+local function prepare()
+local assets=folder(RS,"Assets");if not assets then return end
+local troops=folder(assets,"Troops");if not troops then return end
+local naruto=folder(troops,"NarutoSage");if not naruto then return end
+local modelFolder=folder(naruto,"Model");if not modelFolder then return end
+if modelFolder:FindFirstChild("Naruto_Sage_R6") then return end
+local source=workspace:FindFirstChild("Naruto_Sage_R6",true)
+if not source or not (source:IsA("Model") or source:IsA("BasePart")) then
+ warn("[ANIME] Naruto_Sage_R6 não encontrado. Importe o modelo aprovado no Workspace antes de jogar.");return
+end
+local ok,copy=pcall(function() return source:Clone() end)
+if not ok or not copy then warn("[ANIME] Não foi possível clonar Naruto_Sage_R6; confira Archivable.");return end
+local model:Model
+if copy:IsA("Model") then model=copy else
+ model=Instance.new("Model");model.Name="Naruto_Sage_R6"
+ for name,value in pairs(copy:GetAttributes()) do model:SetAttribute(name,value) end
+ copy.Parent=model
+end
+local count=0
+for _,obj in ipairs(model:GetDescendants()) do
+ if obj:IsA("BaseScript") or obj:IsA("ModuleScript") or obj:IsA("JointInstance") or obj:IsA("Constraint") or obj:IsA("Humanoid") or obj:IsA("AnimationController") then obj:Destroy()
+ elseif obj:IsA("BasePart") then
+  count+=1;obj.Anchored=true;obj.CanCollide=false;obj.CanTouch=false;obj.CanQuery=false;obj.Massless=true
+ end
+end
+if count==0 then model:Destroy();warn("[ANIME] Naruto sem peças visíveis.");return end
+model.Parent=modelFolder
+print("[ANIME] Modelo aprovado disponível para os clientes: "..model:GetFullName().." ("..count.." peças)")
+end
+return {prepare=prepare}
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXTestsNaruto">
+      <Properties>
+        <string name="Name">TestsNaruto</string>
+        <ProtectedString name="Source">--!strict
+-- Teste determinístico da carta real e do combate autoritativo. Execute no Studio.
+local C=require(script.Parent.CardCatalog)
+local R=require(script.Parent.Regras)
+local Config=require(script.Parent.Config)
+local function run():{string}
+ local id="Akari@2:2";local c=C.cards[id]
+ assert(c.name=="Naruto — Modo Sábio" and c.visual=="NarutoSage")
+ assert(c.cost==2 and c.world==2 and c.atk==5 and c.pv==4 and c.category=="Ofensiva" and c.minRound==3)
+ assert(C.cards["Rei@2:2"].name=="Rei Solar")
+ assert(C.fusion("Akari@2:1","Rei@1:1")==id)
+ assert(C.fusion(id,"Rei@1:2")=="Akari@2:3")
+ assert(not C.fusion(id,"Goro@2:2"))
+ local g=R.new(Config.make("Arena","Desativada"))
+ for i=1,2 do assert(R.selectWorlds(g,i,g.rev,1,2,"Meteoro")) end
+ local p=g.players[1];p.hand={"Akari@2:1","Rei@1:1"}
+ assert(R.apply(g,1,g.rev,{kind="fusion",card=1,second=2}));assert(#p.hand==1 and p.hand[1]==id and p.mana==3)
+ assert(not R.apply(g,1,g.rev,{kind="summon",card=1,lane=1}))
+ assert(R.apply(g,1,g.rev,{kind="summon",card=1,lane=7}));assert(p.mana==1 and p.field[7].id==id and p.field[7].pv==4)
+ assert(not R.ready(g,p.field[7]))
+ assert(R.apply(g,1,g.rev,{kind="endTurn"}));assert(R.apply(g,2,g.rev,{kind="endTurn"}))
+ local foe=g.players[2];foe.field[7]={id="Goro@2:1",owner=2,lane=7,pv=6,born=1,acted=0,farmed=0}
+ local rev=g.rev;assert(R.apply(g,1,rev,{kind="attack",lane=7,target=7}));assert(foe.field[7].pv==1 and not R.ready(g,p.field[7]))
+ assert(not R.apply(g,1,rev,{kind="attack",lane=7,target=7}));assert(foe.field[7].pv==1)
+ return {"Identidade e atributos preservados", "Fusão antes/depois do T2", "Afinidade, custo, 5 de dano e rejeição de repetição"}
+end
+return {run=run}
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXHistoricoVisual">
+      <Properties>
+        <string name="Name">HistoricoVisual</string>
+        <ProtectedString name="Source">--!strict
+-- Buffer privado por participante. Guarda snapshots serializáveis já filtrados pelo servidor.
+-- Não altera o resultado das ações, não aceita dano do cliente e não retém o deck rival.
+local H={limit=24}
+export type Entry={rev:number,data:any}
+export type Queue={Entry}
+local function clone(value:any):any
+ if type(value)~="table" then return value end
+ local result:any={}
+ for k,v in pairs(value) do result[k]=clone(v) end
+ return result
+end
+function H.push(queue:Queue,data:any)
+ local rev=data.rev
+ if #queue&gt;0 and queue[#queue].rev&gt;=rev then return end
+ table.insert(queue,{rev=rev,data=clone(data)})
+ if #queue&gt;H.limit then table.remove(queue,1) end
+end
+function H.next(queue:Queue,since:number,latest:any):any
+ -- Só reproduz um próximo estado contíguo; se houve uma lacuna, ressincroniza.
+ for _,entry in ipairs(queue) do
+  if entry.rev==since+1 then return clone(entry.data) end
+ end
+ return latest
+end
+return H
 </ProtectedString>
       </Properties>
     </Item>
