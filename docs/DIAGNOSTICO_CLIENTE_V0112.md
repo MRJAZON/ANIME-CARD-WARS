@@ -219,7 +219,44 @@ Fontes: DevForum, "Update on Safety & Privacy: Introducing Scoped User Identifie
 
 **Pendente (próximas entregas, cada uma com capturas de antes e depois):**
 
-1. **Presença do rival na visão estratégica.** O briefing pede grande presença na parte superior da tela. `E.fit` centraliza o quadro de forma simétrica; com a perspectiva, a borda de baixo limita e sobra folga em cima. Proposta: ajuste pelas duas bordas (estimativa: rival cerca de 18% maior).
+1. **Presença do rival na visão estratégica.** Tratada na seção 12. A estimativa de cerca de 18% não considerava o placar da rodada; com ele, o ganho medido é bem menor.
 2. **Avatares ao fundo da inspeção.** Na profundidade 3, o avatar do jogador (ou o do rival, do outro lado) aparece enorme atrás do alvo. Por desenho, `Mesa3D` mostra o avatar do jogador na inspeção e na cinemática. Decisão de arte: manter, mudar o ângulo ou ocultar.
 3. **Tropas de anime:** a nova regra já as cobre, porque o `rig.model` delas é o próprio clone do anime (`Figuras.make`). Mas nem a inspeção nem a cinemática (`CameraAtaque`) foram testadas sem o asset, e a cinemática pode ter o mesmo problema de primeiro plano.
 4. **Homologar no duelo real:** precisa de alguém clicando no Play, ou de um gancho só de Studio que dirija o `Duelo.client` sem cliques. Esse gancho toca o cliente do duelo e depende de aprovação.
+
+## 12. Visão estratégica: rival entre o placar e a barra de ações (ajustada, não homologada)
+
+**Como foi visto (11/12/2026):** mesma vitrine local da seção 11 (`VitrineDev`), agora desenhando o HUD inteiro do `duelHUD()`: retratos, placar da rodada, botões laterais e barra de ações. As medições usam `medir` (projeção da câmera do Roblox), com o código anterior e o novo no mesmo Studio, em três janelas: 1068×411, 1068×591 e HD 1080 (1919×1079, pelo emulador de dispositivos do Studio). **O fluxo real do `Duelo.client` não foi exercitado.**
+
+**Encontrado:**
+
+- A área livre da visão estratégica era fixa em frações da janela (topo 0,075 e base 0,745). Mas o HUD fica numa `ScreenGui` que respeita a barra do Roblox (`GetGuiInset` = 58 px no Studio), e por isso as frações dele não são frações da janela. O placar da rodada, no centro do topo, termina em y 0,216 numa janela de 411 px, em 0,177 numa de 591 px e em 0,136 numa de 1080 px.
+- O enquadramento antigo põe o topo do rival em y 0,17 em qualquer janela. Em janelas baixas (411 px), o topo da cabeça ficava sob o placar.
+- Com a perspectiva, `E.fit` centraliza a caixa dos pontos. A borda de baixo (a beira da mesa) limita, e sobra folga em cima.
+
+**Correção** (`Fonte/EnquadramentoCamera.luau`, `Fonte/Mesa3D.luau`):
+
+- `E.fitEdges` (novo) mantém a orientação de `E.fit`, mas também desloca o centro óptico. Cada ponto limita o deslocamento a um intervalo, e a menor distância em que todos os intervalos se cruzam sai de uma fórmula fechada. Quando as laterais limitam, a pose é a mesma de `E.fit`.
+- `E.strategicArea` usa o fim do placar como topo da área livre e o começo da barra de ações como base, convertidos para a janela com o inset da barra do Roblox. As frações do HUD ficam em `E.hud`, com um comentário no `Duelo.client`.
+- `E.strategicPoints` e `E.strategic` recebem, sem mudança, os pontos da mesa e do rival que estavam no `Mesa3D`, para o teste usar a mesma função. O `Mesa3D` também recalcula a pose quando o inset muda.
+
+**Medido** (rival = caixa do avatar; posições = as 24 posições jogáveis; valores em frações da janela):
+
+| Janela | Código | Rival (y) | Altura do rival | Posições (x) | Fim do placar |
+|---|---|---|---|---|---|
+| 1068×411 | anterior | 0,17–0,46 | 0,29 | 0,36–0,64 | 0,216 |
+| 1068×411 | novo | 0,22–0,49 | 0,27 | 0,37–0,63 | 0,216 |
+| 1068×591 | anterior | 0,17–0,46 | 0,29 | 0,29–0,71 | 0,177 |
+| 1068×591 | novo | 0,18–0,47 | 0,29 | 0,30–0,70 | 0,177 |
+| 1919×1079 | anterior | 0,17–0,46 | 0,29 | 0,29–0,71 | 0,136 |
+| 1919×1079 | novo | 0,14–0,45 | 0,31 | 0,27–0,73 | 0,136 |
+
+Em HD 1080, o rival fica cerca de 7% maior e a mesa, cerca de 10% mais larga. Em 591 px, nada muda. Em 411 px, o rival fica cerca de 7% menor, porque deixa de entrar sob o placar. Com quatro mundos (1068×591), as laterais limitam e a pose é a do ajuste centrado. Capturas de antes e depois em 411 e 591 px; em HD 1080 só há números, porque o emulador não mostra a tela inteira.
+
+**Verificado no Studio (11/12/2026), Play, cliente:** `TestsVisaoEstrategica` (novo), `TestsVisuais`, `TestsInspecao` e `TestsPoseR6` deram `true`. Análise de script: 0 erros e os mesmos 8 avisos da seção 10.1.
+
+**Pendente:**
+
+1. **Placar no centro do topo (decisão de HUD).** É ele que limita o tamanho do rival. Pelo mesmo modelo matemático do teste (conferido com a medição em HD 1080, mas não medido nesse cenário), tirar o placar do centro do topo deixaria o rival, com dois mundos, cerca de 19% maior em 768 px e cerca de 23% maior em 1080 px. Mudar o HUD é decisão do responsável.
+2. **Celulares:** no emulador do Studio, o iPhone 13 tem 390 px lógicos de altura, perto da janela de 411 px. O rival fica abaixo do placar, mas menor. Não medido; fica para a etapa de compatibilidade mobile.
+3. **Homologar no duelo real:** igual à seção 11.

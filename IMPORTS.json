@@ -333,6 +333,11 @@
         "source": "TestsInspecao.luau"
       },
       {
+        "name": "TestsVisaoEstrategica",
+        "class": "ModuleScript",
+        "source": "TestsVisaoEstrategica.luau"
+      },
+      {
         "name": "TestsNaruto",
         "class": "ModuleScript",
         "source": "TestsNaruto.luau"

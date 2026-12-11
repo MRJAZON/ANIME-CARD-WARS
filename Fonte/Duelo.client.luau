@@ -244,6 +244,7 @@ local function duelHUD()
   local boundary=UI.frame(bars[pos],1,0,.017,1,Color3.fromRGB(240,255,215));boundary.AnchorPoint=Vector2.new(1,0)
 
  end
+ -- A visão estratégica (EnquadramentoCamera.hud) reserva o placar (até .087) e a barra de ações (desde .73).
  round=UI.tile(root,"",.405,.012,.19,.075,UI.panel,nil)
  meter=UI.tile(root,"",.012,.73,.14,.055,UI.ally,nil)
  hint=UI.tile(root,notice,.162,.73,.562,.055,UI.panel,nil)

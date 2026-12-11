@@ -73,3 +73,15 @@ No Play, com a mesa do duelo fechada, rode `TestsInspecao` na barra de comandos 
 local f = game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111
 print(table.concat(require(f.TestsInspecao).run(), "\n"))
 ```
+
+### v0.11.2 (cliente, visão estratégica)
+
+No Play, com a mesa do duelo fechada, rode `TestsVisaoEstrategica` na barra de comandos do cliente. São duas partes:
+
+- **Matemática:** 112 casos, combinando sete telas (de 1068×411 a 2732×2048), de um a quatro mundos, dois tamanhos de rival e duas alturas da barra do Roblox (58 e 36 px). Falha se algum ponto da mesa ou do rival sair da área livre, ficar sob o placar ou sob a barra de ações, se nenhuma direção ficar justa ou se a câmera ficar mais longe que no ajuste centrado (`E.fit`) com a mesma área.
+- **Cena local:** a mesa aberta é medida pela câmera do Roblox, na visão geral e com foco na primeira faixa. Falha se o rival ficar sob o placar, ou se as posições ficarem sob a barra de ações ou fora das laterais. Nada é enviado ao servidor.
+
+```lua
+local f = game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111
+print(table.concat(require(f.TestsVisaoEstrategica).run(), "\n"))
+```

@@ -47,6 +47,73 @@ function E.fit(points:{Vector3},front:Vector3,viewport:Vector2,fov:number,area:A
  local cameraPos=center+basis:VectorToWorldSpace(V(-nx*sx*distance,-ny*sy*distance,distance))
  return CFrame.fromMatrix(cameraPos,basis.RightVector,basis.UpVector,basis.ZVector),center
 end
+-- Escolhe o deslocamento preferido dentro do intervalo permitido. No limite exato os extremos podem se
+-- cruzar por arredondamento; aí vale o meio (math.clamp daria erro com mínimo maior que máximo).
+local function within(preferred:number,lo:number,hi:number):number
+ if lo>hi then return (lo+hi)*.5 end
+ return math.min(math.max(preferred,lo),hi)
+end
+-- Ajuste pelas duas bordas: mesma orientação de E.fit, mas o centro óptico também se desloca em X e Y.
+-- Cada ponto limita esse deslocamento a um intervalo; a menor distância é aquela em que os intervalos
+-- de todos os pontos ainda se cruzam (fórmula fechada, sem busca). Com perspectiva, o ajuste centrado
+-- de E.fit deixa folga do lado mais distante; aqui essa folga vira aproximação. O deslocamento fica o
+-- mais perto possível do centrado: quando a outra direção é a que limita, a pose coincide com a de E.fit.
+function E.fitEdges(points:{Vector3},front:Vector3,viewport:Vector2,fov:number,area:Area,fill:number):(CFrame,Vector3)
+ local basis=CFrame.lookAt(Vector3.zero,-front.Unit)
+ local low=V(math.huge,math.huge,math.huge);local high=-low
+ local projected:{Vector3}={}
+ for _,point in ipairs(points) do
+  local q=basis:VectorToObjectSpace(point);table.insert(projected,q)
+  low=V(math.min(low.X,q.X),math.min(low.Y,q.Y),math.min(low.Z,q.Z))
+  high=V(math.max(high.X,q.X),math.max(high.Y,q.Y),math.max(high.Z,q.Z))
+ end
+ local middle=(low+high)*.5
+ local sy=math.tan(math.rad(fov*.5));local sx=sy*math.max(.15,viewport.X/math.max(1,viewport.Y))
+ local nx=area.left+area.right-1;local ny=1-area.top-area.bottom
+ -- Meia largura e meia altura do quadro útil em coordenadas normalizadas (-1..1), já com a margem.
+ local hx=(area.right-area.left)*fill;local hy=(area.bottom-area.top)*fill
+ local ax,bx,ay,by,deep=-math.huge,math.huge,-math.huge,math.huge,-math.huge
+ for _,raw in ipairs(projected) do
+  local q=raw-middle
+  ax=math.max(ax,q.X+(nx+hx)*sx*q.Z);bx=math.min(bx,q.X+(nx-hx)*sx*q.Z)
+  ay=math.max(ay,q.Y+(ny+hy)*sy*q.Z);by=math.min(by,q.Y+(ny-hy)*sy*q.Z)
+  deep=math.max(deep,q.Z)
+ end
+ local distance=math.max(2.8,deep+.12,(ax-bx)/(2*hx*sx),(ay-by)/(2*hy*sy))
+ local ox=within(-nx*sx*distance,ax-(nx+hx)*sx*distance,bx-(nx-hx)*sx*distance)
+ local oy=within(-ny*sy*distance,ay-(ny+hy)*sy*distance,by-(ny-hy)*sy*distance)
+ local cameraPos=basis:VectorToWorldSpace(middle+V(ox,oy,distance))
+ -- Centro: ponto na profundidade do meio da caixa que cai no centro da área útil (o mesmo de E.fit
+ -- quando o deslocamento é o centrado).
+ local center=basis:VectorToWorldSpace(middle+V(ox+nx*sx*distance,oy+ny*sy*distance,0))
+ return CFrame.fromMatrix(cameraPos,basis.RightVector,basis.UpVector,basis.ZVector),center
+end
+export type Duelist={height:number,width:number,gap:number}
+-- Faixas do HUD do duelo (Duelo.client), em frações da ScreenGui: o placar da rodada, no centro do topo,
+-- termina em .087 e a barra de ações começa em .73. Se o HUD mudar, atualize aqui.
+E.hud={top=.087,bottom=.73}
+-- Área livre da visão estratégica em frações da janela, que é a referência da câmera. A ScreenGui do HUD
+-- respeita a barra do Roblox (inset no topo), então as frações dela são convertidas para a janela inteira.
+function E.strategicArea(viewport:Vector2,inset:number):Area
+ local height=math.max(1,viewport.Y);local inner=math.max(1,height-inset)
+ return {left=.06,right=.94,top=(inset+(E.hud.top+.008)*inner)/height,bottom=(inset+E.hud.bottom*inner)/height}
+end
+-- Pontos da visão estratégica: cantos da mesa (ou da faixa em foco), com folga para as tropas, e o topo
+-- do rival atrás dela.
+function E.strategicPoints(center:Vector3,half:number,halfDepth:number,rival:Duelist):{Vector3}
+ local points:{Vector3}={}
+ for _,x in ipairs({-half,half}) do for _,z in ipairs({-halfDepth,halfDepth}) do
+  table.insert(points,center+V(x,.25,z));table.insert(points,center+V(x,3.1,z))
+ end end
+ local top=math.max(6.3,rival.height+.35)
+ local halfAvatar=math.max(2.8,rival.width*.5)
+ for _,x in ipairs({-halfAvatar,halfAvatar}) do table.insert(points,center+V(x,top,-halfDepth-rival.gap)) end
+ return points
+end
+-- Visão estratégica: mesa e rival entre o placar do topo e a barra de ações, ajustados pelas duas bordas.
+function E.strategic(center:Vector3,half:number,halfDepth:number,rival:Duelist,viewport:Vector2,inset:number):(CFrame,Vector3)
+ return E.fitEdges(E.strategicPoints(center,half,halfDepth,rival),V(0,.64,1),viewport,42,E.strategicArea(viewport,inset),.97)
+end
 -- Grupos (tropa inteira, objeto de decoração) que ficariam entre a câmera e o modelo enquadrado:
 -- algum vértice dentro do quadro e mais perto que o vértice mais próximo do modelo, ou alguma peça
 -- atravessando o plano da câmera. O que fica rente ao chão do modelo não encobre nada e é ignorado.

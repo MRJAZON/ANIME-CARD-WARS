@@ -13,6 +13,7 @@ local Input=game:GetService("UserInputService")
 local CAS=game:GetService("ContextActionService")
 local Tween=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
+local GuiService=game:GetService("GuiService")
 local rgb=Color3.fromRGB
 local cf=CFrame.new
 local V=Vector3.new
@@ -425,7 +426,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
  sync(seat)
  local elapsed=0
  local strategicPose:CFrame?=nil;local strategicCenter=Vector3.zero
- local strategicSize=Vector2.zero;local strategicLanes=-1;local strategicFocus=-1;local strategicRivalHeight=-1;local strategicRivalWidth=-1
+ local strategicSize=Vector2.zero;local strategicInset=-1;local strategicLanes=-1;local strategicFocus=-1;local strategicRivalHeight=-1;local strategicRivalWidth=-1
  local conn=Run.RenderStepped:Connect(function(dt)
   if destroyed then return end
   local t=os.clock()-startTime
@@ -450,18 +451,12 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
   local target=origin+V(aimX,1.35,1.0+cinematic*5)
   local cpos=origin+V(aimX,1.35+d*(if formation then .81 else .45)+cinematic*3,d*(if formation then .78 else .91)-zoom+cinematic*6)
   if formation then
-   if not strategicPose or strategicSize~=cam.ViewportSize or strategicLanes~=g.lanes or strategicFocus~=focus or strategicRivalHeight~=rival.height or strategicRivalWidth~=rival.width then
+   local inset=GuiService:GetGuiInset().Y
+   if not strategicPose or strategicSize~=cam.ViewportSize or strategicInset~=inset or strategicLanes~=g.lanes or strategicFocus~=focus or strategicRivalHeight~=rival.height or strategicRivalWidth~=rival.width then
     local half=if focus==0 then (g.lanes/6)*P.spacing*.5 else P.spacing*.5
-    local points:{Vector3}={}
-    -- Reserva o HUD superior e a mão inferior em todos os tamanhos de tela.
-    for _,x in ipairs({-half,half}) do for _,z in ipairs({-P.halfDepth,P.halfDepth}) do
-     table.insert(points,origin+V(aimX+x,.25,z));table.insert(points,origin+V(aimX+x,3.1,z))
-    end end
-    local top=math.max(6.3,rival.height+.35)
-    local halfAvatar=math.max(2.8,rival.width*.5)
-    for _,x in ipairs({-halfAvatar,halfAvatar}) do table.insert(points,origin+V(aimX+x,top,-P.halfDepth-rival.gap)) end
-    strategicPose,strategicCenter=Framing.fit(points,V(0,.64,1),cam.ViewportSize,42,{left=.06,right=.94,top=.075,bottom=.745},.97)
-    strategicSize=cam.ViewportSize;strategicLanes=g.lanes;strategicFocus=focus;strategicRivalHeight=rival.height;strategicRivalWidth=rival.width
+    -- Mesa e rival entre o placar do topo e a barra de ações, em todos os tamanhos de tela.
+    strategicPose,strategicCenter=Framing.strategic(origin+V(aimX,0,0),half,P.halfDepth,rival,cam.ViewportSize,inset)
+    strategicSize=cam.ViewportSize;strategicInset=inset;strategicLanes=g.lanes;strategicFocus=focus;strategicRivalHeight=rival.height;strategicRivalWidth=rival.width
    end
    local normal=assert(strategicPose)
    cpos=normal.Position;target=strategicCenter
