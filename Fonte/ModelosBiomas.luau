@@ -40,7 +40,7 @@ function M.make(parent:Instance,name:string,at:CFrame,scale:number):Model
    p=part
   end
   p.Name=d[1];p.Size=V(s[1],s[2],s[3])*scale
-  p.CFrame=at*cf(o[1]*scale,o[2]*scale,o[3]*scale,table.unpack(r))
+  p.CFrame=at*cf(o[1]*scale,o[2]*scale,o[3]*scale,r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9])
   p.Color=rgb(c[1],c[2],c[3]);p.Transparency=d[7];configure(p);p.Parent=model
  end
  return model

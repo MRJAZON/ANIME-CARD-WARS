@@ -155,3 +155,29 @@ Não há checagem de tipos `--!strict` real: os validadores adaptam Luau para Lu
 3. Rode o Rasengan e confira se a pose cruzada volta no fim.
 4. Rode os testes `TestsOrientacao.run()` e `TestsCinematica.run()`. O retorno exato da pose depois do ataque continua sendo verificado.
 5. Se a frente ainda estiver errada, a pose fica cruzada **nas costas**. Calibre `AnimeFront` antes (seção 3.2) e apague a cópia antiga em `ReplicatedStorage` (seção 3.3).
+
+## 10. Avisos de tipo da Análise de script (cliente)
+
+Medido no Roblox Studio em 11/12/2026, com os dois imports desta branch: **38 → 14 avisos**, 0 erros antes e depois.
+
+**Corrigidos** (só tipos ou retorno explícito; o comportamento é o mesmo):
+
+| Arquivo | Linha(s) | Correção |
+|---|---|---|
+| `AnimeUI` | 44 | `Activated` repassa para o callback sem argumentos |
+| `NarutoRig` | 37, 42 | `(string.gsub(...))` devolve só a string; comparação `current ~= model` tipada como `Instance` |
+| `Inspecao` | 9 | `I.open` declara o retorno `Frame?` |
+| `ModelosBiomas` | 43 | rotação com 9 componentes explícitos, como nos 248 itens de `ModelosDados` |
+| `Duelo` | 19, 47, 226, 232, 296 | `LocalPlayer :: Player`; laço de `hydrate` tipado; prévia de fusão devolve `nil,nil` |
+| `Mesa3D` | 86, 230, 304, 520 | `LocalPlayer :: Player`; carta sem mundo não chama `table.find`; efeito do chakra refinado |
+| `TestsNarutoVisual`, `TestsVisuais` | 28; 14, 44 | `LocalPlayer :: Player`; unidade da mesa tipada como `Model` |
+
+Depois da correção: Play sem erros novos, e `TestsPoseR6` passou no modo Edição e no cliente do Play.
+
+**Restantes, deixados de propósito:**
+
+- `Duelo` 200, 209, 248, 257, 348 (`submit` declarado antes e atribuído depois: "Cannot call a value of the union type"): é limitação do verificador; corrigir exige mudar a forma de declarar o `submit`.
+- `Duelo` 227 (`st` possivelmente nil depois do `Scene.open`): tipagem de retorno de `Mesa3D.open`.
+- `Avatares` 71 e `Duelo` 234: `CreateHumanoidModelFromUserIdAsync` e `GetUserThumbnailAsync` agora são tipados como `User`, não `number`. **Pode ser uma mudança de API do Roblox**: conferir no avatar real (Play com duelo) antes de mexer.
+- `Avatares` 87: `AnimationConstraint.Part0/Part1` estão marcados como obsoletos. Funciona; migrar quando houver teste com avatar R15 atualizado.
+- **Pedido ao Programador 02:** `TestsArena` 47 (`card.cost` pode ser nil) aparece nas duas árvores. O módulo testa regras do servidor e não foi alterado.

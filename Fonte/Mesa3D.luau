@@ -83,7 +83,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
  -- As cadeiras substituem os estrados que deixavam os avatares em pé e afastados.
  local ids=userIds or {}
  local rival=A.make(scene,ids[3-seat],"Rival")
- local own=A.make(scene,ids[seat] or game:GetService("Players").LocalPlayer.UserId,"Jogador")
+ local own=A.make(scene,ids[seat] or (game:GetService("Players").LocalPlayer :: Player).UserId,"Jogador")
  local worlds:{World}={}
  local pads:{[number]:Part}={}
  local figures:{[number]:Figure}={}
@@ -227,7 +227,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
   if currentView~=view then
    currentView=view
    A.destroy(rival);A.destroy(own)
-   rival=A.make(scene,ids[3-view],"Rival");own=A.make(scene,ids[view] or game:GetService("Players").LocalPlayer.UserId,"Jogador")
+   rival=A.make(scene,ids[3-view],"Rival");own=A.make(scene,ids[view] or (game:GetService("Players").LocalPlayer :: Player).UserId,"Jogador")
   end
   seat=view
   rivalSalt=(3-seat)*.65
@@ -301,7 +301,8 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
   if formation and slot>0 and focus>0 then
    local id=g.players[seat].hand[slot]
    if id then
-    local index=table.find(g.players[seat].worlds,C[id].world)
+    local world=C[id].world
+    local index=if world then table.find(g.players[seat].worlds,world) else nil
     if index then focus=index end
    end
   end
@@ -517,7 +518,8 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
     if age<special.duration then
      local hand=Anime.hand(f.rig.anime);local goal=specialTarget
      local p=if goal and age>=Cine.impact and age<Cine.impactEnd then goal else hand
-     Attacks.update(chakra,p,age)
+     -- Refinamento local: o efeito existe neste ramo (checado na condição acima).
+     Attacks.update(chakra :: Attacks.Effect,p,age)
     else Attacks.destroy(chakra);chakra=nil end
    end
    local sword=f.sword

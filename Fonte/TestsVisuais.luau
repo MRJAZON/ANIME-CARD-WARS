@@ -10,7 +10,7 @@ local function run():{string}
  assert(not workspace:FindFirstChild("AnimeCarss_MesaLocal"),"Feche a mesa antes de iniciar o teste")
  local camera=assert(workspace.CurrentCamera)
  local old=camera.CameraType
- local p=game:GetService("Players").LocalPlayer
+ local p=game:GetService("Players").LocalPlayer :: Player
  local ui=Instance.new("ScreenGui");ui.Parent=p:WaitForChild("PlayerGui")
  local container=Instance.new("Frame");container.Size=UDim2.fromOffset(380,140);container.Parent=ui
  local g=R.new(Config.make("Arena"))
@@ -41,7 +41,7 @@ local function run():{string}
   assert(viewport and viewport.CurrentCamera and viewport:FindFirstChildOfClass("WorldModel"))
   assert(R.apply(g,1,g.rev,{kind="summon",card=1,lane=3}))
   scene.sync(1);scene.highlight(1,0)
-  local unit=assert(mesa:FindFirstChild(cardId))
+  local unit=assert(mesa:FindFirstChild(cardId)) :: Model
   assert(not mesa:FindFirstChild("Atributos",true))
   for _,item in ipairs(mesa:GetDescendants()) do
    if item:IsA("BasePart") and item:GetAttribute("Coluna") then

@@ -34,12 +34,12 @@ local function tagged(part:BasePart,model:Model):string?
   local tag=current:GetAttribute("AnimeJoint")
   if typeof(tag)=="string" then
    if recognized[tag] then return tag end
-   if tag=="LeftHand" or tag=="RightHand" then return string.gsub(tag,"Hand","LowerArm") end
+   if tag=="LeftHand" or tag=="RightHand" then return (string.gsub(tag,"Hand","LowerArm")) end
   end
   current=current.Parent
  end
  current=part
- while current and current~=model do
+ while current and current~=(model :: Instance) do
   local n=cleanName(current.Name)
   local left=string.find(n,"left") or string.find(n,"esquerd") or string.match(n,"^larm") or string.match(n,"^lupperarm") or string.match(n,"^llowerarm") or string.match(n,"upperarml$") or string.match(n,"lowerarml$") or string.match(n,"arml$") or string.match(n,"^lforearm") or string.match(n,"^lhand") or string.match(n,"^lleg")
   local right=string.find(n,"right") or string.find(n,"direit") or string.match(n,"^rarm") or string.match(n,"^rupperarm") or string.match(n,"^rlowerarm") or string.match(n,"upperarmr$") or string.match(n,"lowerarmr$") or string.match(n,"armr$") or string.match(n,"^rforearm") or string.match(n,"^rhand") or string.match(n,"^rleg")

@@ -6,7 +6,7 @@ local C=require(script.Parent.CardCatalog).cards
 local W=require(script.Parent.Mundos)
 local R=require(script.Parent.Regras)
 local I={}
-function I.open(root:Frame,g:T.Match,owner:number,lane:number,seat:number,onClose:()->(),onAttack:()->())
+function I.open(root:Frame,g:T.Match,owner:number,lane:number,seat:number,onClose:()->(),onAttack:()->()):Frame?
  local u=g.players[owner].field[lane];if not u then return nil end
  local c=C[u.id]
  local panel=UI.frame(root,.70,.16,.285,.49,UI.bg);panel.Name="Inspecao";panel.Active=true

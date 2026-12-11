@@ -50,7 +50,7 @@ function UI.tile(parent:Instance,msg:string,x:number,y:number,w:number,h:number,
  local corner=Instance.new("UICorner")
  corner.CornerRadius=UDim.new(0,6)
  corner.Parent=b
- if act then b.Activated:Connect(act) end
+ if act then b.Activated:Connect(function() act() end) end
  b.Parent=parent
  return b
 end
@@ -304,7 +304,7 @@ local Scene=require(script.Parent.Mesa3D)
 local Hand=require(script.Parent.Mao3D)
 local Tween=game:GetService("TweenService")
 local gui=Instance.new("ScreenGui");gui.Name="AnimeCarssHUD";gui.DisplayOrder=12;gui.ResetOnSpawn=false
-gui.Parent=game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+gui.Parent=(game:GetService("Players").LocalPlayer :: Player):WaitForChild("PlayerGui")
 local root=UI.frame(gui,0,0,1,1,UI.bg)
 root.Visible=false
 local profile=Config.defaultProfile
@@ -330,7 +330,7 @@ end
 local function hydrate(data:any)
  if not data then return end
  userIds=data.users or {}
- for i,q in ipairs(data.players) do
+ for i,q:any in ipairs(data.players) do
   local prev=g.players[i].field;local field:{[number]:T.Unit}={}
   for _,u in ipairs(q.field) do
    local existing=prev[u.lane]
@@ -511,13 +511,13 @@ choose=function(owner:number,lane:number)
 end
 local function duelHUD()
  local st=stage
- if not st then st=Scene.open(g,seat,choose,if not online and not solo then {Players.LocalPlayer.UserId,Players.LocalPlayer.UserId} else userIds,attackSelect,cancelSelection);stage=st end
+ if not st then st=Scene.open(g,seat,choose,if not online and not solo then {(Players.LocalPlayer :: Player).UserId,(Players.LocalPlayer :: Player).UserId} else userIds,attackSelect,cancelSelection);stage=st end
  st.sync(seat)
  for pos,id in ipairs({seat,3-seat}) do
   local x=if pos==1 then .012 else .728
   local box=UI.frame(root,x,.012,.26,.076,UI.bg)
   local portrait=Instance.new("ImageLabel");portrait.Size=UDim2.fromScale(.19,1);portrait.BackgroundColor3=UI.panel;portrait.Parent=box
-  local uid=userIds[id] or (if not online and not solo then Players.LocalPlayer.UserId else nil)
+  local uid=userIds[id] or (if not online and not solo then (Players.LocalPlayer :: Player).UserId else nil)
   if uid then task.spawn(function()
    local ok,img=pcall(function() return Players:GetUserThumbnailAsync(uid,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150) end)
    if ok and portrait.Parent then portrait.Image=img end
@@ -581,7 +581,7 @@ local function duelHUD()
   if problem then setNotice(problem);return end
   reset();submit(a)
  end,function(i:number,j:number):(string?,string?)
-  if not allowed() or g.cfg.profile~="Arena" then return nil end
+  if not allowed() or g.cfg.profile~="Arena" then return nil,nil end
   return Fusion.preview(g.players[seat],i,j)
  end)
  update(1)
@@ -1250,7 +1250,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
  -- As cadeiras substituem os estrados que deixavam os avatares em pé e afastados.
  local ids=userIds or {}
  local rival=A.make(scene,ids[3-seat],"Rival")
- local own=A.make(scene,ids[seat] or game:GetService("Players").LocalPlayer.UserId,"Jogador")
+ local own=A.make(scene,ids[seat] or (game:GetService("Players").LocalPlayer :: Player).UserId,"Jogador")
  local worlds:{World}={}
  local pads:{[number]:Part}={}
  local figures:{[number]:Figure}={}
@@ -1394,7 +1394,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
   if currentView~=view then
    currentView=view
    A.destroy(rival);A.destroy(own)
-   rival=A.make(scene,ids[3-view],"Rival");own=A.make(scene,ids[view] or game:GetService("Players").LocalPlayer.UserId,"Jogador")
+   rival=A.make(scene,ids[3-view],"Rival");own=A.make(scene,ids[view] or (game:GetService("Players").LocalPlayer :: Player).UserId,"Jogador")
   end
   seat=view
   rivalSalt=(3-seat)*.65
@@ -1468,7 +1468,8 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
   if formation and slot&gt;0 and focus&gt;0 then
    local id=g.players[seat].hand[slot]
    if id then
-    local index=table.find(g.players[seat].worlds,C[id].world)
+    local world=C[id].world
+    local index=if world then table.find(g.players[seat].worlds,world) else nil
     if index then focus=index end
    end
   end
@@ -1684,7 +1685,8 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
     if age&lt;special.duration then
      local hand=Anime.hand(f.rig.anime);local goal=specialTarget
      local p=if goal and age&gt;=Cine.impact and age&lt;Cine.impactEnd then goal else hand
-     Attacks.update(chakra,p,age)
+     -- Refinamento local: o efeito existe neste ramo (checado na condição acima).
+     Attacks.update(chakra :: Attacks.Effect,p,age)
     else Attacks.destroy(chakra);chakra=nil end
    end
    local sword=f.sword
@@ -2307,7 +2309,7 @@ local function run():{string}
  assert(not workspace:FindFirstChild("AnimeCarss_MesaLocal"),"Feche a mesa antes de iniciar o teste")
  local camera=assert(workspace.CurrentCamera)
  local old=camera.CameraType
- local p=game:GetService("Players").LocalPlayer
+ local p=game:GetService("Players").LocalPlayer :: Player
  local ui=Instance.new("ScreenGui");ui.Parent=p:WaitForChild("PlayerGui")
  local container=Instance.new("Frame");container.Size=UDim2.fromOffset(380,140);container.Parent=ui
  local g=R.new(Config.make("Arena"))
@@ -2338,7 +2340,7 @@ local function run():{string}
   assert(viewport and viewport.CurrentCamera and viewport:FindFirstChildOfClass("WorldModel"))
   assert(R.apply(g,1,g.rev,{kind="summon",card=1,lane=3}))
   scene.sync(1);scene.highlight(1,0)
-  local unit=assert(mesa:FindFirstChild(cardId))
+  local unit=assert(mesa:FindFirstChild(cardId)) :: Model
   assert(not mesa:FindFirstChild("Atributos",true))
   for _,item in ipairs(mesa:GetDescendants()) do
    if item:IsA("BasePart") and item:GetAttribute("Coluna") then
@@ -2782,7 +2784,7 @@ local C=require(script.Parent.CardCatalog).cards
 local W=require(script.Parent.Mundos)
 local R=require(script.Parent.Regras)
 local I={}
-function I.open(root:Frame,g:T.Match,owner:number,lane:number,seat:number,onClose:()-&gt;(),onAttack:()-&gt;())
+function I.open(root:Frame,g:T.Match,owner:number,lane:number,seat:number,onClose:()-&gt;(),onAttack:()-&gt;()):Frame?
  local u=g.players[owner].field[lane];if not u then return nil end
  local c=C[u.id]
  local panel=UI.frame(root,.70,.16,.285,.49,UI.bg);panel.Name="Inspecao";panel.Active=true
@@ -4688,7 +4690,7 @@ function M.make(parent:Instance,name:string,at:CFrame,scale:number):Model
    p=part
   end
   p.Name=d[1];p.Size=V(s[1],s[2],s[3])*scale
-  p.CFrame=at*cf(o[1]*scale,o[2]*scale,o[3]*scale,table.unpack(r))
+  p.CFrame=at*cf(o[1]*scale,o[2]*scale,o[3]*scale,r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9])
   p.Color=rgb(c[1],c[2],c[3]);p.Transparency=d[7];configure(p);p.Parent=model
  end
  return model
@@ -4887,12 +4889,12 @@ local function tagged(part:BasePart,model:Model):string?
   local tag=current:GetAttribute("AnimeJoint")
   if typeof(tag)=="string" then
    if recognized[tag] then return tag end
-   if tag=="LeftHand" or tag=="RightHand" then return string.gsub(tag,"Hand","LowerArm") end
+   if tag=="LeftHand" or tag=="RightHand" then return (string.gsub(tag,"Hand","LowerArm")) end
   end
   current=current.Parent
  end
  current=part
- while current and current~=model do
+ while current and current~=(model :: Instance) do
   local n=cleanName(current.Name)
   local left=string.find(n,"left") or string.find(n,"esquerd") or string.match(n,"^larm") or string.match(n,"^lupperarm") or string.match(n,"^llowerarm") or string.match(n,"upperarml$") or string.match(n,"lowerarml$") or string.match(n,"arml$") or string.match(n,"^lforearm") or string.match(n,"^lhand") or string.match(n,"^lleg")
   local right=string.find(n,"right") or string.find(n,"direit") or string.match(n,"^rarm") or string.match(n,"^rupperarm") or string.match(n,"^rlowerarm") or string.match(n,"upperarmr$") or string.match(n,"lowerarmr$") or string.match(n,"armr$") or string.match(n,"^rforearm") or string.match(n,"^rhand") or string.match(n,"^rleg")
@@ -5330,7 +5332,7 @@ function M.run():{string}
 end
 -- Composição sem texto/moldura para captura manual da arte usando o modelo aprovado.
 function M.preview():ScreenGui
- local players=game:GetService("Players");local pg=players.LocalPlayer:WaitForChild("PlayerGui")
+ local players=game:GetService("Players");local pg=(players.LocalPlayer :: Player):WaitForChild("PlayerGui")
  local old=pg:FindFirstChild("NarutoCardCapture");if old then old:Destroy() end
  local gui=Instance.new("ScreenGui");gui.Name="NarutoCardCapture";gui.IgnoreGuiInset=true;gui.DisplayOrder=999;gui.Parent=pg
  local vp=Instance.new("ViewportFrame");vp.AnchorPoint=Vector2.new(.5,.5);vp.Position=UDim2.fromScale(.5,.5);vp.Size=UDim2.fromOffset(300,400);vp.BackgroundColor3=Color3.fromRGB(33,57,74);vp.Ambient=Color3.fromRGB(182,195,213);vp.LightColor=Color3.fromRGB(255,225,180);vp.LightDirection=V(-1,-1,-1);vp.Parent=gui

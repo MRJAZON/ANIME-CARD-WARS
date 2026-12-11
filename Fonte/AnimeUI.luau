@@ -41,7 +41,7 @@ function UI.tile(parent:Instance,msg:string,x:number,y:number,w:number,h:number,
  local corner=Instance.new("UICorner")
  corner.CornerRadius=UDim.new(0,6)
  corner.Parent=b
- if act then b.Activated:Connect(act) end
+ if act then b.Activated:Connect(function() act() end) end
  b.Parent=parent
  return b
 end

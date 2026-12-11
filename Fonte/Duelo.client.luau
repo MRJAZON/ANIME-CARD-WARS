@@ -16,7 +16,7 @@ local Scene=require(script.Parent.Mesa3D)
 local Hand=require(script.Parent.Mao3D)
 local Tween=game:GetService("TweenService")
 local gui=Instance.new("ScreenGui");gui.Name="AnimeCarssHUD";gui.DisplayOrder=12;gui.ResetOnSpawn=false
-gui.Parent=game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+gui.Parent=(game:GetService("Players").LocalPlayer :: Player):WaitForChild("PlayerGui")
 local root=UI.frame(gui,0,0,1,1,UI.bg)
 root.Visible=false
 local profile=Config.defaultProfile
@@ -42,7 +42,7 @@ end
 local function hydrate(data:any)
  if not data then return end
  userIds=data.users or {}
- for i,q in ipairs(data.players) do
+ for i,q:any in ipairs(data.players) do
   local prev=g.players[i].field;local field:{[number]:T.Unit}={}
   for _,u in ipairs(q.field) do
    local existing=prev[u.lane]
@@ -223,13 +223,13 @@ choose=function(owner:number,lane:number)
 end
 local function duelHUD()
  local st=stage
- if not st then st=Scene.open(g,seat,choose,if not online and not solo then {Players.LocalPlayer.UserId,Players.LocalPlayer.UserId} else userIds,attackSelect,cancelSelection);stage=st end
+ if not st then st=Scene.open(g,seat,choose,if not online and not solo then {(Players.LocalPlayer :: Player).UserId,(Players.LocalPlayer :: Player).UserId} else userIds,attackSelect,cancelSelection);stage=st end
  st.sync(seat)
  for pos,id in ipairs({seat,3-seat}) do
   local x=if pos==1 then .012 else .728
   local box=UI.frame(root,x,.012,.26,.076,UI.bg)
   local portrait=Instance.new("ImageLabel");portrait.Size=UDim2.fromScale(.19,1);portrait.BackgroundColor3=UI.panel;portrait.Parent=box
-  local uid=userIds[id] or (if not online and not solo then Players.LocalPlayer.UserId else nil)
+  local uid=userIds[id] or (if not online and not solo then (Players.LocalPlayer :: Player).UserId else nil)
   if uid then task.spawn(function()
    local ok,img=pcall(function() return Players:GetUserThumbnailAsync(uid,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150) end)
    if ok and portrait.Parent then portrait.Image=img end
@@ -293,7 +293,7 @@ local function duelHUD()
   if problem then setNotice(problem);return end
   reset();submit(a)
  end,function(i:number,j:number):(string?,string?)
-  if not allowed() or g.cfg.profile~="Arena" then return nil end
+  if not allowed() or g.cfg.profile~="Arena" then return nil,nil end
   return Fusion.preview(g.players[seat],i,j)
  end)
  update(1)

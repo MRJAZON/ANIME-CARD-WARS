@@ -25,7 +25,7 @@ function M.run():{string}
 end
 -- Composição sem texto/moldura para captura manual da arte usando o modelo aprovado.
 function M.preview():ScreenGui
- local players=game:GetService("Players");local pg=players.LocalPlayer:WaitForChild("PlayerGui")
+ local players=game:GetService("Players");local pg=(players.LocalPlayer :: Player):WaitForChild("PlayerGui")
  local old=pg:FindFirstChild("NarutoCardCapture");if old then old:Destroy() end
  local gui=Instance.new("ScreenGui");gui.Name="NarutoCardCapture";gui.IgnoreGuiInset=true;gui.DisplayOrder=999;gui.Parent=pg
  local vp=Instance.new("ViewportFrame");vp.AnchorPoint=Vector2.new(.5,.5);vp.Position=UDim2.fromScale(.5,.5);vp.Size=UDim2.fromOffset(300,400);vp.BackgroundColor3=Color3.fromRGB(33,57,74);vp.Ambient=Color3.fromRGB(182,195,213);vp.LightColor=Color3.fromRGB(255,225,180);vp.LightDirection=V(-1,-1,-1);vp.Parent=gui
