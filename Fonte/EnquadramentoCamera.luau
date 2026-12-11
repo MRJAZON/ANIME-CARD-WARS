@@ -47,6 +47,37 @@ function E.fit(points:{Vector3},front:Vector3,viewport:Vector2,fov:number,area:A
  local cameraPos=center+basis:VectorToWorldSpace(V(-nx*sx*distance,-ny*sy*distance,distance))
  return CFrame.fromMatrix(cameraPos,basis.RightVector,basis.UpVector,basis.ZVector),center
 end
+-- Grupos (tropa inteira, objeto de decoração) que ficariam entre a câmera e o modelo enquadrado:
+-- algum vértice dentro do quadro e mais perto que o vértice mais próximo do modelo, ou alguma peça
+-- atravessando o plano da câmera. O que fica rente ao chão do modelo não encobre nada e é ignorado.
+-- Trabalha no espaço da câmera, sem projetar pontos que estão atrás dela.
+function E.foreground(pose:CFrame,fov:number,viewport:Vector2,model:Model,groups:{{BasePart}}):{BasePart}
+ local result:{BasePart}={}
+ local nearest,floor=math.huge,math.huge
+ for _,point in ipairs(E.corners(model)) do
+  nearest=math.min(nearest,-pose:PointToObjectSpace(point).Z);floor=math.min(floor,point.Y)
+ end
+ if nearest==math.huge then return result end
+ local sy=math.tan(math.rad(fov*.5));local sx=sy*viewport.X/math.max(1,viewport.Y)
+ for _,group in ipairs(groups) do
+  local hide=false
+  for _,part in ipairs(group) do
+   local h=part.Size*.5;local top=-math.huge;local front,behind,ahead=false,false,false
+   for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
+    local world=part.CFrame:PointToWorldSpace(V(x*h.X,y*h.Y,z*h.Z));top=math.max(top,world.Y)
+    local q=pose:PointToObjectSpace(world);local depth=-q.Z
+    if depth<=.05 then behind=true
+    else
+     ahead=true
+     if depth<nearest-.15 and math.abs(q.X)<=depth*sx and math.abs(q.Y)<=depth*sy then front=true end
+    end
+   end end end
+   if top>floor+.5 and (front or (behind and ahead)) then hide=true;break end
+  end
+  if hide then for _,part in ipairs(group) do table.insert(result,part) end end
+ end
+ return result
+end
 -- Interseção segmento/caixa orientada: decoração não participa do raycast de cliques.
 local function intersects(part:BasePart,a:Vector3,b:Vector3):boolean
  local x=part.CFrame:PointToObjectSpace(a);local y=part.CFrame:PointToObjectSpace(b);local d=y-x

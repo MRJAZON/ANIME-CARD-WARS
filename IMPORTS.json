@@ -328,6 +328,11 @@
         "source": "TestsPoseR6.luau"
       },
       {
+        "name": "TestsInspecao",
+        "class": "ModuleScript",
+        "source": "TestsInspecao.luau"
+      },
+      {
         "name": "TestsNaruto",
         "class": "ModuleScript",
         "source": "TestsNaruto.luau"

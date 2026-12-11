@@ -64,3 +64,12 @@ No Studio, rode `TestsPoseR6` na barra de comandos, em modo Edição ou no clien
 local f = game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111
 print(table.concat(require(f.TestsPoseR6).run(), "\n"))
 ```
+
+### v0.11.2 (cliente, inspeção sem obstrução)
+
+No Play, com a mesa do duelo fechada, rode `TestsInspecao` na barra de comandos do cliente. Ele monta uma partida local (nada vai ao servidor), põe três tropas na mesma fileira dos dois lados e inspeciona as de profundidade 2 e 3. O teste falha se outra tropa ou decoração ficar na frente do alvo ou atravessar o plano da câmera, se o alvo sair cortado, se um nome de mundo aparecer sobre a inspeção ou se algo continuar oculto depois.
+
+```lua
+local f = game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111
+print(table.concat(require(f.TestsInspecao).run(), "\n"))
+```

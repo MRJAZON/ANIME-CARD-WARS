@@ -1286,11 +1286,43 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
   for part,value in pairs(faded) do if part.Parent then part.LocalTransparencyModifier=value end end
   table.clear(faded)
  end
+ -- Oculta localmente; guarda só o primeiro valor de cada peça para restoreDecor devolver.
+ local function fade(parts:{BasePart})
+  for _,part in ipairs(parts) do
+   if faded[part]==nil then faded[part]=part.LocalTransparencyModifier end
+   part.LocalTransparencyModifier=1
+  end
+ end
  local markedAtt,markedTarget=0,0
  local ringA:Model?=nil;local ringB:Model?=nil
  local combatFrom:Vector3?=nil;local combatTo:Vector3?=nil
  local result=0
  local function key(owner:number,i:number):number return (owner-1)*24+i end
+ -- Outras tropas inteiras (com a espada) e cada objeto de decoração inteiro, para a inspeção
+ -- não deixar membros ou galhos soltos. Avatares e cadeiras ficam de fora: A.visible cuida deles.
+ local function obstacles(skip:Figure):{{BasePart}}
+  local groups:{{BasePart}}={}
+  for _,other in pairs(figures) do
+   if other~=skip then
+    local parts:{BasePart}={}
+    for _,p in ipairs(other.rig.model:GetDescendants()) do if p:IsA("BasePart") then table.insert(parts,p) end end
+    local sword=other.sword
+    if sword then for _,p in ipairs(sword:GetDescendants()) do if p:IsA("BasePart") then table.insert(parts,p) end end end
+    table.insert(groups,parts)
+   end
+  end
+  local decor:{[Instance]:{BasePart}}={}
+  for _,p in ipairs(scene:GetDescendants()) do
+   if p:IsA("BasePart") and p:GetAttribute("Decoracao")==true then
+    local root:Instance=p
+    while root.Parent and root.Parent~=scene and not root.Parent:IsA("Folder") do root=root.Parent :: Instance end
+    local list=decor[root]
+    if not list then list={};decor[root]=list;table.insert(groups,list) end
+    table.insert(list,p)
+   end
+  end
+  return groups
+ end
  local function padFor(owner:number,i:number):Part return pads[key(if owner==seat then 1 else 2,i)] end
  local light=block("Luz da mesa",V(.1,.1,.1),V(0,17,2),rgb(255,255,255))
  light.Transparency=1
@@ -1617,7 +1649,9 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
      restoreDecor()
      local blockers:{BasePart}
      inspectedPose,inspectedCenter,blockers=Framing.choose(f.rig.model,if f.rig.anime then Anime.front(f.rig.anime) else V(0,0,dir),cam.ViewportSize,42,scene,nil,nil,f.rig.anime~=nil)
-     for _,part in ipairs(blockers) do faded[part]=part.LocalTransparencyModifier;part.LocalTransparencyModifier=1 end
+     fade(blockers)
+     -- Tropas e decoração entre a câmera e o alvo saem da frente só durante a inspeção.
+     fade(Framing.foreground(assert(inspectedPose),42,cam.ViewportSize,f.rig.model,obstacles(f)))
      inspectedSize=cam.ViewportSize;inspectedBase=pad.Position
     end
     inspectionPose=inspectedPose;target=inspectedCenter
@@ -1631,7 +1665,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
      restoreDecor()
      local blockers:{BasePart};local targetFigure=figures[hitKey]
      attackShot,blockers=AttackCamera.begin(f.rig.model,source,dest,cam.ViewportSize,scene,f.rig.anime.height,if targetFigure then targetFigure.rig.model else nil)
-     for _,part in ipairs(blockers) do faded[part]=part.LocalTransparencyModifier;part.LocalTransparencyModifier=1 end
+     fade(blockers)
     end
     local normal=if formation then assert(strategicPose) else cf(cpos,target)
     inspectionPose,target=AttackCamera.frame(assert(attackShot),age,normal)
@@ -1703,7 +1737,9 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)-&gt;(),userIds:
    bRing:PivotTo(cf(padFor(3-seat,markedTarget).Position+V(0,.15,0)))
    bRing:ScaleTo(1+.055*math.sin(t*5))
   end
-  for i,label in pairs(labels) do label.Visible=(focus==0 or focus==math.ceil(i/2)) and (g.lanes&lt;=8 or focus~=0) end
+  for i,label in pairs(labels) do label.Visible=(focus==0 or focus==math.ceil(i/2)) and (g.lanes&lt;=8 or focus~=0) and inspectedLane==0 end
+  -- Os nomes dos mundos ficam sempre à frente (AlwaysOnTop); na inspeção cobririam a tropa.
+  for _,title in pairs(terrainLabels) do title.Visible=inspectedLane==0 end
  end)
  local function cancelAnimation()
   animToken+=1;Attacks.destroy(chakra);chakra=nil;special=nil;specialTarget=nil
@@ -4257,6 +4293,37 @@ function E.fit(points:{Vector3},front:Vector3,viewport:Vector2,fov:number,area:A
  local cameraPos=center+basis:VectorToWorldSpace(V(-nx*sx*distance,-ny*sy*distance,distance))
  return CFrame.fromMatrix(cameraPos,basis.RightVector,basis.UpVector,basis.ZVector),center
 end
+-- Grupos (tropa inteira, objeto de decoração) que ficariam entre a câmera e o modelo enquadrado:
+-- algum vértice dentro do quadro e mais perto que o vértice mais próximo do modelo, ou alguma peça
+-- atravessando o plano da câmera. O que fica rente ao chão do modelo não encobre nada e é ignorado.
+-- Trabalha no espaço da câmera, sem projetar pontos que estão atrás dela.
+function E.foreground(pose:CFrame,fov:number,viewport:Vector2,model:Model,groups:{{BasePart}}):{BasePart}
+ local result:{BasePart}={}
+ local nearest,floor=math.huge,math.huge
+ for _,point in ipairs(E.corners(model)) do
+  nearest=math.min(nearest,-pose:PointToObjectSpace(point).Z);floor=math.min(floor,point.Y)
+ end
+ if nearest==math.huge then return result end
+ local sy=math.tan(math.rad(fov*.5));local sx=sy*viewport.X/math.max(1,viewport.Y)
+ for _,group in ipairs(groups) do
+  local hide=false
+  for _,part in ipairs(group) do
+   local h=part.Size*.5;local top=-math.huge;local front,behind,ahead=false,false,false
+   for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
+    local world=part.CFrame:PointToWorldSpace(V(x*h.X,y*h.Y,z*h.Z));top=math.max(top,world.Y)
+    local q=pose:PointToObjectSpace(world);local depth=-q.Z
+    if depth&lt;=.05 then behind=true
+    else
+     ahead=true
+     if depth&lt;nearest-.15 and math.abs(q.X)&lt;=depth*sx and math.abs(q.Y)&lt;=depth*sy then front=true end
+    end
+   end end end
+   if top&gt;floor+.5 and (front or (behind and ahead)) then hide=true;break end
+  end
+  if hide then for _,part in ipairs(group) do table.insert(result,part) end end
+ end
+ return result
+end
 -- Interseção segmento/caixa orientada: decoração não participa do raycast de cliques.
 local function intersects(part:BasePart,a:Vector3,b:Vector3):boolean
  local x=part.CFrame:PointToObjectSpace(a);local y=part.CFrame:PointToObjectSpace(b);local d=y-x
@@ -5755,6 +5822,224 @@ function M.run():{string}
  if not ok then error(result) end
  return result
 end
+return M
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXTestsInspecao">
+      <Properties>
+        <string name="Name">TestsInspecao</string>
+        <ProtectedString name="Source">--!strict
+-- v0.11.2: inspeção sem obstrução. Executar na barra de comandos do CLIENTE durante o Play,
+-- com a mesa do duelo fechada:
+--   require(game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111.TestsInspecao).run()
+-- A partida é local e só alimenta a cena; nada é enviado ao servidor.
+-- Coloca três tropas na mesma fileira (profundidades 1, 2 e 3) dos dois lados e inspeciona
+-- as de profundidade 2 e 3, os casos em que outras tropas ficam entre a câmera e o alvo.
+local R=require(script.Parent.Regras)
+local Config=require(script.Parent.Config)
+local Scene=require(script.Parent.Mesa3D)
+local Cards=require(script.Parent.CardCatalog).cards
+local T=require(script.Parent.Types)
+local Run=game:GetService("RunService")
+local V=Vector3.new
+local M={}
+
+local corners:{Vector3}={}
+for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do table.insert(corners,V(x,y,z)) end end end
+
+-- Vértices no espaço da câmera: X e Y laterais, Z = profundidade (positiva = à frente da câmera).
+-- Não usa WorldToViewportPoint, que espelha pontos atrás da câmera.
+local function view(cam:CFrame,part:BasePart):{Vector3}
+ local out:{Vector3}={}
+ local h=part.Size*.5
+ for _,c in ipairs(corners) do
+  local q=cam:PointToObjectSpace(part.CFrame:PointToWorldSpace(h*c))
+  table.insert(out,V(q.X,q.Y,-q.Z))
+ end
+ return out
+end
+
+local function shown(p:BasePart):boolean
+ return p.Transparency&lt;.95 and p.LocalTransparencyModifier&lt;.5
+end
+
+local function partsOf(root:Instance):{BasePart}
+ local out:{BasePart}={}
+ if root:IsA("BasePart") then table.insert(out,root) end
+ for _,p in ipairs(root:GetDescendants()) do if p:IsA("BasePart") then table.insert(out,p) end end
+ return out
+end
+
+-- Tropas: modelos da mesa cujo nome é o id de uma carta.
+local function figureModels(mesa:Model):{Model}
+ local out:{Model}={}
+ for _,m in ipairs(mesa:GetChildren()) do if m:IsA("Model") and Cards[m.Name]~=nil then table.insert(out,m) end end
+ return out
+end
+
+-- Lado e coluna gravados pela mesa em cada peça da tropa.
+local function placeOf(m:Model):(number,number)
+ for _,p in ipairs(m:GetDescendants()) do
+  if p:IsA("BasePart") then
+   local side,lane=p:GetAttribute("Lado"),p:GetAttribute("Coluna")
+   if type(side)=="number" and type(lane)=="number" then return side,lane end
+  end
+ end
+ return 0,0
+end
+
+-- Cada objeto de decoração inteiro (cacto, árvore, pedra) ou peça solta de bioma.
+local function decorGroups(mesa:Model):{[Instance]:{BasePart}}
+ local groups:{[Instance]:{BasePart}}={}
+ for _,p in ipairs(mesa:GetDescendants()) do
+  if p:IsA("BasePart") and p:GetAttribute("Decoracao")==true then
+   local root:Instance=p
+   while root.Parent and root.Parent~=mesa and not root.Parent:IsA("Folder") do root=root.Parent :: Instance end
+   local list=groups[root];if not list then list={};groups[root]=list end
+   table.insert(list,p)
+  end
+ end
+ return groups
+end
+
+-- Nomes dos mundos do perfil Arena: placas sempre à frente (AlwaysOnTop) nas bordas da mesa.
+local function worldLabels(mesa:Model):{TextLabel}
+ local out:{TextLabel}={}
+ for _,p in ipairs(mesa:GetDescendants()) do
+  if p:IsA("BasePart") and p.Name=="Placa" then
+   local gui=p:FindFirstChildWhichIsA("BillboardGui")
+   local label=if gui then gui:FindFirstChildWhichIsA("TextLabel") else nil
+   if label and label.Text~="" then table.insert(out,label) end
+  end
+ end
+ return out
+end
+
+-- Requisito: nada visível e mais alto que o chão do alvo fica mais perto da câmera que o alvo
+-- dentro do quadro, nada visível atravessa o plano da câmera e o alvo aparece inteiro.
+local function problems(cam:Camera,mesa:Model,target:Model):{string}
+ local pose=cam.CFrame
+ local sy=math.tan(math.rad(cam.FieldOfView*.5));local sx=sy*cam.ViewportSize.X/math.max(1,cam.ViewportSize.Y)
+ local function inside(d:Vector3):boolean return d.Z&gt;.05 and math.abs(d.X)&lt;=d.Z*sx and math.abs(d.Y)&lt;=d.Z*sy end
+ local out:{string}={}
+ local nearest=math.huge;local floor=math.huge;local cut=false
+ for _,p in ipairs(partsOf(target)) do
+  if shown(p) and p.Name~="HumanoidRootPart" and p:GetAttribute("Auxiliar")~=true then
+   local h=p.Size*.5
+   for _,c in ipairs(corners) do floor=math.min(floor,p.CFrame:PointToWorldSpace(h*c).Y) end
+   for _,d in ipairs(view(pose,p)) do
+    nearest=math.min(nearest,d.Z)
+    if not inside(d) then cut=true end
+   end
+  end
+ end
+ if cut then table.insert(out,"alvo cortado pelo quadro") end
+ local function scan(label:string,parts:{BasePart})
+  for _,p in ipairs(parts) do
+   if shown(p) then
+    local h=p.Size*.5;local top=-math.huge
+    for _,c in ipairs(corners) do top=math.max(top,p.CFrame:PointToWorldSpace(h*c).Y) end
+    if top&gt;floor+.5 then
+     local front,behind,ahead=false,false,false
+     for _,d in ipairs(view(pose,p)) do
+      if d.Z&lt;=.05 then behind=true else ahead=true;if d.Z&lt;nearest-.15 and inside(d) then front=true end end
+     end
+     if front or (behind and ahead) then
+      table.insert(out,label..(if front then " na frente do alvo" else " atravessando o plano da câmera"));return
+     end
+    end
+   end
+  end
+ end
+ for _,m in ipairs(figureModels(mesa)) do if m~=target then scan("tropa "..m.Name,partsOf(m)) end end
+ for root,parts in pairs(decorGroups(mesa)) do scan("decoração "..root.Name,parts) end
+ for _,label in ipairs(worldLabels(mesa)) do if label.Visible then table.insert(out,"nome de mundo visível sobre a inspeção");break end end
+ return out
+end
+
+-- Depois da inspeção: tropas e decoração voltam ao normal, e os nomes dos mundos reaparecem.
+local function leftovers(mesa:Model):{string}
+ local out:{string}={}
+ for _,m in ipairs(figureModels(mesa)) do
+  for _,p in ipairs(partsOf(m)) do if p.LocalTransparencyModifier~=0 then table.insert(out,"tropa "..m.Name.." continua oculta");break end end
+ end
+ for root,parts in pairs(decorGroups(mesa)) do
+  for _,p in ipairs(parts) do if p.LocalTransparencyModifier~=0 then table.insert(out,"decoração "..root.Name.." continua oculta");break end end
+ end
+ for _,label in ipairs(worldLabels(mesa)) do if not label.Visible then table.insert(out,"nome de mundo continua oculto");break end end
+ return out
+end
+
+-- Ids determinísticos de cartas comuns (sem evolução), para a cena ter três tropas distintas.
+local function sampleIds():{string}
+ local ids:{string}={}
+ for id,c in pairs(Cards) do if c.from==nil and c.pv&gt;0 then table.insert(ids,id) end end
+ table.sort(ids)
+ assert(#ids&gt;=3,"Catálogo sem três cartas comuns")
+ return {ids[1],ids[2],ids[3]}
+end
+
+function M.run():{string}
+ assert(Run:IsClient(),"Use a barra de comandos do cliente durante o Play")
+ assert(not workspace:FindFirstChild("AnimeCarss_MesaLocal"),"Feche a mesa antes de iniciar o teste")
+ local camera=assert(workspace.CurrentCamera)
+ local oldType=camera.CameraType
+ local g=R.new(Config.make("Arena"))
+ for actor=1,2 do
+  local offer=g.players[actor].offered
+  assert(R.selectWorlds(g,actor,g.rev,offer[1],offer[2],"Meteoro"))
+ end
+ local scene=Scene.open(g,1,function(_s:number,_i:number) end)
+ local report:{string}={}
+ local ok,err=pcall(function()
+  local mesa=assert(workspace:FindFirstChild("AnimeCarss_MesaLocal")) :: Model
+  -- Faixas da primeira fileira do primeiro mundo, lidas dos atributos das posições.
+  local lanes:{[number]:{[number]:number}}={{},{}}
+  for _,p in ipairs(mesa:GetDescendants()) do
+   if p:IsA("BasePart") and p:GetAttribute("SlotArena")==true and p:GetAttribute("Faixa")==1 then
+    local side,depth,lane=p:GetAttribute("Lado"),p:GetAttribute("Profundidade"),p:GetAttribute("Coluna")
+    if type(side)=="number" and type(depth)=="number" and type(lane)=="number" then lanes[side][depth]=lane end
+   end
+  end
+  local ids=sampleIds()
+  for owner=1,2 do
+   for depth=1,3 do
+    local lane=assert(lanes[owner][depth],"Posição sem atributos: lado "..owner.." profundidade "..depth)
+    local unit:T.Unit={id=ids[depth],owner=owner,lane=lane,pv=Cards[ids[depth]].pv,born=g.round,acted=0,farmed=0}
+    g.players[owner].field[lane]=unit
+   end
+  end
+  scene.sync(1);task.wait(.4)
+  local failures:{string}={}
+  for owner=1,2 do
+   for depth=2,3 do
+    local lane=lanes[owner][depth]
+    scene.inspect(owner,lane);task.wait(1.4)
+    local target:Model?=nil
+    for _,m in ipairs(figureModels(mesa)) do
+     local side,column=placeOf(m)
+     if side==owner and column==lane then target=m end
+    end
+    local tag="J"..owner.." profundidade "..depth
+    if not target then table.insert(failures,tag..": tropa inspecionada não encontrada")
+    else
+     for _,problem in ipairs(problems(camera,mesa,target)) do table.insert(failures,tag..": "..problem) end
+    end
+    scene.inspect(0,0);task.wait(.9)
+    for _,problem in ipairs(leftovers(mesa)) do table.insert(failures,tag.." (depois): "..problem) end
+   end
+  end
+  assert(#failures==0,table.concat(failures," | "))
+  report={"Inspeção sem obstrução nas profundidades 2 e 3, dos dois lados",
+   "Nomes dos mundos ocultos durante a inspeção","Tropas, decoração e nomes restaurados ao sair"}
+ end)
+ scene.close()
+ assert(camera.CameraType==oldType and not workspace:FindFirstChild("AnimeCarss_MesaLocal"),"Mesa não foi descartada")
+ assert(ok,tostring(err))
+ return report
+end
+
 return M
 </ProtectedString>
       </Properties>

@@ -188,3 +188,38 @@ Medido no Studio em 11/12/2026: 0 erros, 8 avisos, Play só com o aviso esperado
 - **Pedido ao Programador 02:** `TestsArena` 47 (`card.cost` pode ser nil), nas duas árvores (×2). O módulo testa regras do servidor e não foi alterado.
 
 Fontes: DevForum, "Update on Safety & Privacy: Introducing Scoped User Identifiers" (t/4677155), "Feedback on Players:GetPlayerByUserId" (t/4810780) e "GetUserThumbnailAsync not working client sided with Scoped User Id" (t/4807469).
+
+## 11. Câmera: inspeção encoberta por outras tropas (corrigida, não homologada)
+
+**Como foi visto (11/12/2026):** Roblox Studio, Baseplate local, Play, janela do jogo 1068×411 (2,6:1). Os cliques no jogo não chegam pelo controle remoto e o `VirtualInputManager` não roda na barra de comandos. Por isso, uma vitrine local (`VitrineDev`, ferramenta fora do repositório) montou a `Mesa3D` com uma partida simulada por `Regras`: mundos, invocações, ataques e rodadas. **O fluxo real do `Duelo.client` não foi exercitado.** A escala dos duelistas continua não homologada.
+
+**Encontrado:**
+
+- **Visão estratégica (2 mundos):** o rival (avatar de bot, R15) ocupa 29% da altura da tela (y 0,17–0,46). As posições ficam em y 0,38–0,72 e sobra uma faixa vazia acima do rival. A parte de baixo dele fica escondida pela mesa, e o leque de três cartas aparece.
+- **Ataque simples (sem asset de anime):** a câmera se aproxima e volta exatamente à pose estratégica. OK.
+- **Expansão:** rodada 5 (3 mundos) e rodada 9 (4 mundos) renderizam bem. OK.
+- **Inspeção de tropa no fundo (profundidade 2 ou 3), dos dois lados: defeito.** `Framing.choose` só desvia do que o raycast encontra, mas as peças das tropas e da decoração têm `CanQuery=false`. A checagem de decoração só olha o segmento centro→câmera. Na prática:
+  - lado do jogador: uma tropa atravessando o plano da câmera (bloco vermelho enorme na borda), além de outra tropa e um cacto gigante na frente do alvo;
+  - lado rival: alvo pequeno, em parte atrás de outra tropa, com cabeça e espada enormes em primeiro plano;
+  - o nome do mundo (`AlwaysOnTop`) ficava sobre o rosto de uma tropa.
+
+**Correção** (`Fonte/EnquadramentoCamera.luau`, `Fonte/Mesa3D.luau`):
+
+- `Framing.foreground(pose, fov, viewport, modelo, grupos)` (novo) trabalha no espaço da câmera, a partir da pose final da inspeção, sem projetar pontos que estão atrás dela. Devolve cada grupo com um vértice dentro do quadro e mais perto que o vértice mais próximo do alvo, ou com uma peça atravessando o plano da câmera. O que fica rente ao chão do alvo (até 0,5 stud acima) é ignorado, então contornos e taludes nunca somem.
+- Grupos: cada outra tropa inteira (com a espada) e cada objeto de decoração inteiro (cacto, árvore), para não sobrar membro ou galho solto. Avatares, cadeiras, posições e mesa ficam de fora; `A.visible` continua cuidando dos avatares.
+- Na inspeção, esses grupos recebem `LocalTransparencyModifier=1`, só no cliente, e voltam ao sair pelo mesmo `restoreDecor()` dos bloqueios de decoração. O novo `fade()` guarda só o primeiro valor de cada peça. A mesma decoração pode vir dos dois testes, e gravar 1 como valor original deixaria a peça oculta depois da inspeção.
+- Os nomes dos mundos ficam ocultos durante a inspeção.
+
+**Verificado no Studio (11/12/2026), Play, cliente:**
+
+- `TestsInspecao` (novo, `Fonte/`) monta a cena local com três tropas na mesma fileira dos dois lados e inspeciona as de profundidade 2 e 3. **No código anterior, falhou:** tropas na frente do alvo e atravessando o plano da câmera, um cacto na frente do alvo e o nome do mundo visível. Depois da correção: `true`.
+- `TestsVisuais` e `TestsPoseR6`: `true`.
+- Análise de script: 0 erros e os mesmos 8 avisos da seção 10.1.
+- Capturas de antes e depois, na vitrine: o alvo aparece inteiro e sem nada na frente, dos dois lados.
+
+**Pendente (próximas entregas, cada uma com capturas de antes e depois):**
+
+1. **Presença do rival na visão estratégica.** O briefing pede grande presença na parte superior da tela. `E.fit` centraliza o quadro de forma simétrica; com a perspectiva, a borda de baixo limita e sobra folga em cima. Proposta: ajuste pelas duas bordas (estimativa: rival cerca de 18% maior).
+2. **Avatares ao fundo da inspeção.** Na profundidade 3, o avatar do jogador (ou o do rival, do outro lado) aparece enorme atrás do alvo. Por desenho, `Mesa3D` mostra o avatar do jogador na inspeção e na cinemática. Decisão de arte: manter, mudar o ângulo ou ocultar.
+3. **Cinemática com asset de anime (`CameraAtaque`):** não testada, porque o asset não está disponível. Pode ter o mesmo problema de primeiro plano.
+4. **Homologar no duelo real:** precisa de alguém clicando no Play, ou de um gancho só de Studio que dirija o `Duelo.client` sem cliques. Esse gancho toca o cliente do duelo e depende de aprovação.

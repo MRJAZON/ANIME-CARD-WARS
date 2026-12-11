@@ -117,11 +117,43 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
   for part,value in pairs(faded) do if part.Parent then part.LocalTransparencyModifier=value end end
   table.clear(faded)
  end
+ -- Oculta localmente; guarda só o primeiro valor de cada peça para restoreDecor devolver.
+ local function fade(parts:{BasePart})
+  for _,part in ipairs(parts) do
+   if faded[part]==nil then faded[part]=part.LocalTransparencyModifier end
+   part.LocalTransparencyModifier=1
+  end
+ end
  local markedAtt,markedTarget=0,0
  local ringA:Model?=nil;local ringB:Model?=nil
  local combatFrom:Vector3?=nil;local combatTo:Vector3?=nil
  local result=0
  local function key(owner:number,i:number):number return (owner-1)*24+i end
+ -- Outras tropas inteiras (com a espada) e cada objeto de decoração inteiro, para a inspeção
+ -- não deixar membros ou galhos soltos. Avatares e cadeiras ficam de fora: A.visible cuida deles.
+ local function obstacles(skip:Figure):{{BasePart}}
+  local groups:{{BasePart}}={}
+  for _,other in pairs(figures) do
+   if other~=skip then
+    local parts:{BasePart}={}
+    for _,p in ipairs(other.rig.model:GetDescendants()) do if p:IsA("BasePart") then table.insert(parts,p) end end
+    local sword=other.sword
+    if sword then for _,p in ipairs(sword:GetDescendants()) do if p:IsA("BasePart") then table.insert(parts,p) end end end
+    table.insert(groups,parts)
+   end
+  end
+  local decor:{[Instance]:{BasePart}}={}
+  for _,p in ipairs(scene:GetDescendants()) do
+   if p:IsA("BasePart") and p:GetAttribute("Decoracao")==true then
+    local root:Instance=p
+    while root.Parent and root.Parent~=scene and not root.Parent:IsA("Folder") do root=root.Parent :: Instance end
+    local list=decor[root]
+    if not list then list={};decor[root]=list;table.insert(groups,list) end
+    table.insert(list,p)
+   end
+  end
+  return groups
+ end
  local function padFor(owner:number,i:number):Part return pads[key(if owner==seat then 1 else 2,i)] end
  local light=block("Luz da mesa",V(.1,.1,.1),V(0,17,2),rgb(255,255,255))
  light.Transparency=1
@@ -448,7 +480,9 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
      restoreDecor()
      local blockers:{BasePart}
      inspectedPose,inspectedCenter,blockers=Framing.choose(f.rig.model,if f.rig.anime then Anime.front(f.rig.anime) else V(0,0,dir),cam.ViewportSize,42,scene,nil,nil,f.rig.anime~=nil)
-     for _,part in ipairs(blockers) do faded[part]=part.LocalTransparencyModifier;part.LocalTransparencyModifier=1 end
+     fade(blockers)
+     -- Tropas e decoração entre a câmera e o alvo saem da frente só durante a inspeção.
+     fade(Framing.foreground(assert(inspectedPose),42,cam.ViewportSize,f.rig.model,obstacles(f)))
      inspectedSize=cam.ViewportSize;inspectedBase=pad.Position
     end
     inspectionPose=inspectedPose;target=inspectedCenter
@@ -462,7 +496,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
      restoreDecor()
      local blockers:{BasePart};local targetFigure=figures[hitKey]
      attackShot,blockers=AttackCamera.begin(f.rig.model,source,dest,cam.ViewportSize,scene,f.rig.anime.height,if targetFigure then targetFigure.rig.model else nil)
-     for _,part in ipairs(blockers) do faded[part]=part.LocalTransparencyModifier;part.LocalTransparencyModifier=1 end
+     fade(blockers)
     end
     local normal=if formation then assert(strategicPose) else cf(cpos,target)
     inspectionPose,target=AttackCamera.frame(assert(attackShot),age,normal)
@@ -534,7 +568,9 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
    bRing:PivotTo(cf(padFor(3-seat,markedTarget).Position+V(0,.15,0)))
    bRing:ScaleTo(1+.055*math.sin(t*5))
   end
-  for i,label in pairs(labels) do label.Visible=(focus==0 or focus==math.ceil(i/2)) and (g.lanes<=8 or focus~=0) end
+  for i,label in pairs(labels) do label.Visible=(focus==0 or focus==math.ceil(i/2)) and (g.lanes<=8 or focus~=0) and inspectedLane==0 end
+  -- Os nomes dos mundos ficam sempre à frente (AlwaysOnTop); na inspeção cobririam a tropa.
+  for _,title in pairs(terrainLabels) do title.Visible=inspectedLane==0 end
  end)
  local function cancelAnimation()
   animToken+=1;Attacks.destroy(chakra);chakra=nil;special=nil;specialTarget=nil
