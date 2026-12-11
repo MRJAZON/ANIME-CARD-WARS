@@ -323,6 +323,11 @@
         "source": "TestsNarutoVisual.luau"
       },
       {
+        "name": "TestsPoseR6",
+        "class": "ModuleScript",
+        "source": "TestsPoseR6.luau"
+      },
+      {
         "name": "TestsNaruto",
         "class": "ModuleScript",
         "source": "TestsNaruto.luau"

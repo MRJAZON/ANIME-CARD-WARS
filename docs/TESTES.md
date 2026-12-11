@@ -53,3 +53,14 @@ Execute `python Testes/validar_v011.py` para a linha de tempo real adaptada para
 ## v0.11.1
 
 Execute `python Testes/validar_v0111.py` para verificar orientação, geometria de IK, enquadramentos e preservação das regras contra o ZIP v0.11 (necessário para a comparação). `TestsOrientacao.run()` deve ser executado no cliente do Roblox Studio. Veja [calibração](CORRECOES_V111.md).
+
+### v0.11.2 (cliente, pose de braços rígidos)
+
+Execute `python Testes/validar_pose_r6.py`, a checagem geométrica offline da pose cruzada e da transição do Rasengan.
+
+No Studio, rode `TestsPoseR6` na barra de comandos, em modo Edição ou no cliente de um Play. Ele não depende do asset do Naruto: monta um boneco R6, confere o caminho de braços rígidos, mede interpenetração em repouso e em 91 instantes do Rasengan e verifica a volta exata ao repouso.
+
+```lua
+local f = game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111
+print(table.concat(require(f.TestsPoseR6).run(), "\n"))
+```

@@ -144,6 +144,8 @@ Não há checagem de tipos `--!strict` real: os validadores adaptam Luau para Lu
   - de lado, os braços aparecem soltos à frente do peito, sem ligação com o ombro (a folga prevista);
   - durante o Rasengan (0,8 s e 2,0 s), nada atravessa o corpo de forma visível;
   - em t=4,5 s, as posições impressas são idênticas às de repouso.
+- **`TestsPoseR6`** (novo teste do motor, em `Fonte/`, sem depender do asset) rodou em 11/12/2026 em modo Edição: `true`. Resultado: caminho de braços rígidos, repouso sem interpenetração com as mãos cruzando a linha média, 91 amostras do Rasengan sem interpenetração e volta exata ao repouso. A Análise de script não marca avisos nele.
+- **Não foi possível jogar um duelo daqui:** os cliques no botão "Cartas" durante o Play não chegaram ao jogo pelo controle remoto. Escala dos duelistas e enquadramento seguem sem conferência.
 - **Não testado:** o asset real do Naruto, que não está disponível, nem a pose dentro de uma partida.
 
 **Para conferir no Studio com o Naruto real** (Play, cliente):
