@@ -174,10 +174,17 @@ Medido no Roblox Studio em 11/12/2026, com os dois imports desta branch: **38 �
 
 Depois da correção: Play sem erros novos, e `TestsPoseR6` passou no modo Edição e no cliente do Play.
 
-**Restantes, deixados de propósito:**
+### 10.1 Segunda rodada: 14 → 8 avisos
 
-- `Duelo` 200, 209, 248, 257, 348 (`submit` declarado antes e atribuído depois: "Cannot call a value of the union type"): é limitação do verificador; corrigir exige mudar a forma de declarar o `submit`.
-- `Duelo` 227 (`st` possivelmente nil depois do `Scene.open`): tipagem de retorno de `Mesa3D.open`.
-- `Avatares` 71 e `Duelo` 234: `CreateHumanoidModelFromUserIdAsync` e `GetUserThumbnailAsync` agora são tipados como `User`, não `number`. **Pode ser uma mudança de API do Roblox**: conferir no avatar real (Play com duelo) antes de mexer.
-- `Avatares` 87: `AnimationConstraint.Part0/Part1` estão marcados como obsoletos. Funciona; migrar quando houver teste com avatar R15 atualizado.
-- **Pedido ao Programador 02:** `TestsArena` 47 (`card.cost` pode ser nil) aparece nas duas árvores. O módulo testa regras do servidor e não foi alterado.
+- `Duelo` 200, 209, 248, 257, 348: o verificador acusava "union type" só quando `submit` recebia uma tabela literal (as chamadas com `local a:T.Action` já passavam). As tabelas agora levam `:: T.Action`.
+- `Duelo` 227: `local st:Stage=stage or Scene.open(...)`, sem refinamento que o verificador perde.
+
+Medido no Studio em 11/12/2026: 0 erros, 8 avisos, Play só com o aviso esperado de `Naruto_Sage_R6` ausente.
+
+**Restantes, deixados de propósito (8):**
+
+- `Avatares` 71 e `Duelo` 236 (`Expected this to be 'User', but got 'number'`): o Roblox criou o tipo `User` junto com os **IDs de usuário com escopo** (IDs diferentes por jogo, contra rastreamento entre jogos; anúncio na DevForum em junho de 2026, lançamento adiado para depois de outubro). Segundo a equipe do Roblox na DevForum, um número ainda é aceito e convertido para `User` internamente. Por isso não mexi: um `:: any` só esconderia o aviso. Quando o lançamento estiver concluído, trocar para `Player.User` onde o jogador estiver disponível e testar retrato e avatar com duas contas.
+- `Avatares` 87 e 89 (×4): `AnimationConstraint.Part0/Part1/C0/C1` obsoletos. Funcionam; migrar quando houver teste com avatar R15 atualizado.
+- **Pedido ao Programador 02:** `TestsArena` 47 (`card.cost` pode ser nil), nas duas árvores (×2). O módulo testa regras do servidor e não foi alterado.
+
+Fontes: DevForum, "Update on Safety & Privacy: Introducing Scoped User Identifiers" (t/4677155), "Feedback on Players:GetPlayerByUserId" (t/4810780) e "GetUserThumbnailAsync not working client sided with Scoped User Id" (t/4807469).

@@ -369,6 +369,7 @@ local prevHP:{[number]:number}={}
 local render:()-&gt;()
 local choose:(number,number)-&gt;()
 local botTurn:()-&gt;()
+-- Chamadas com tabela literal levam ":: T.Action": sem isso o verificador acusa "union type".
 local submit:(T.Action)-&gt;()
 local update:(number?,boolean?)-&gt;()
 local function name(i:number):string
@@ -485,7 +486,7 @@ choose=function(owner:number,lane:number)
  if supportMode then
   if owner~=seat then setNotice("O suporte atua em aliados.");return end
   if att==0 and u and Cards[u.id].category=="Suporte" and R.ready(g,u) then att=lane;setNotice("Selecione um aliado ferido.");return end
-  if att&gt;0 then submit({kind="support",lane=att,target=lane});return end
+  if att&gt;0 then submit({kind="support",lane=att,target=lane} :: T.Action);return end
   return
  end
  if att&gt;0 then
@@ -494,7 +495,7 @@ choose=function(owner:number,lane:number)
   -- Uma faixa vazia permite golpe direto; o marcador fica na posição clicada.
   if defender and defender~=lane then setNotice("A tropa da frente protege esta faixa.");return end
   local confirmed,msg=Alvos.choose(targetPick,g,seat,att,lane)
-  if confirmed then submit({kind="attack",lane=att,target=lane}) else notice=msg;update(nil) end
+  if confirmed then submit({kind="attack",lane=att,target=lane} :: T.Action) else notice=msg;update(nil) end
   return
  end
  if slot&gt;0 and owner==seat then
@@ -510,8 +511,9 @@ choose=function(owner:number,lane:number)
  if u then showInspection(owner,lane) else cancelSelection() end
 end
 local function duelHUD()
- local st=stage
- if not st then st=Scene.open(g,seat,choose,if not online and not solo then {(Players.LocalPlayer :: Player).UserId,(Players.LocalPlayer :: Player).UserId} else userIds,attackSelect,cancelSelection);stage=st end
+ -- A cena é criada uma vez; "or" mantém o tipo não opcional para o verificador.
+ local st:Stage=stage or Scene.open(g,seat,choose,if not online and not solo then {(Players.LocalPlayer :: Player).UserId,(Players.LocalPlayer :: Player).UserId} else userIds,attackSelect,cancelSelection)
+ stage=st
  st.sync(seat)
  for pos,id in ipairs({seat,3-seat}) do
   local x=if pos==1 then .012 else .728
@@ -533,7 +535,7 @@ local function duelHUD()
  round=UI.tile(root,"",.405,.012,.19,.075,UI.panel,nil)
  meter=UI.tile(root,"",.012,.73,.14,.055,UI.ally,nil)
  hint=UI.tile(root,notice,.162,.73,.562,.055,UI.panel,nil)
- UI.tile(root,"Encerrar turno",.735,.73,.252,.055,UI.gold,function() if allowed() then submit({kind="endTurn"}) end end)
+ UI.tile(root,"Encerrar turno",.735,.73,.252,.055,UI.gold,function() if allowed() then submit({kind="endTurn"} :: T.Action) end end)
  UI.tile(root,"Mapa",.012,.098,.097,.046,UI.panel,leave)
  nav=UI.tile(root,"Aproximar ▸",.862,.098,.125,.046,UI.panel,function()
   local s=stage;if s then s.frame(1);update(nil) end
@@ -542,7 +544,7 @@ local function duelHUD()
  if profile=="Arena" then
  UI.tile(root,"Suporte",.012,.205,.10,.045,UI.ally,function() if allowed() then reset();supportMode=true;setNotice("Escolha um suporte pronto.") end end)
  powerBtn=UI.tile(root,"Poder · "..g.players[seat].power,.012,.26,.15,.06,UI.gold,function()
-  if allowed() then local def=Powers.catalog[g.players[seat].power];if def then submit({kind="power"}) end end
+  if allowed() then local def=Powers.catalog[g.players[seat].power];if def then submit({kind="power"} :: T.Action) end end
  end)
  local grid:Frame?=nil
   local band=1
@@ -633,7 +635,7 @@ end
 botTurn=function()
  local ticket=guard;local rev=g.rev
  task.delay(.70,function()
-  if guard==ticket and root.Visible and page=="duel" and g.rev==rev and solo and g.turn==2 and not busy then submit({kind="endTurn"}) end
+  if guard==ticket and root.Visible and page=="duel" and g.rev==rev and solo and g.turn==2 and not busy then submit({kind="endTurn"} :: T.Action) end
  end)
 end
 render=function()
