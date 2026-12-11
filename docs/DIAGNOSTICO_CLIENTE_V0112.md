@@ -130,10 +130,23 @@ Não há checagem de tipos `--!strict` real: os validadores adaptam Luau para Lu
   Nas outras 243 proporções testadas, o pior caso ainda atravessa 0,22 unidade (braço fino, profundo e longo, com torso estreito).
 - Se o modelo tiver peças de antebraço/mão sem mapeamento, o status ganha o sufixo `PEÇAS DE ANTEBRAÇO/MÃO SEM MAPEAMENTO: MAPEAR PARA IK`. Mapeá-las (seção "Braços cruzados" de `CORRECOES_V111.md`) ativa o IK de dois segmentos no lugar desta pose.
 - O teste não executa o Luau: confere a matemática portada para Python sobre um corpo R6 ideal, não o código no motor.
-- **Não verificado:** parse e checagem de tipos `--!strict` do Luau novo (`export type Cross`, `CFrame.fromMatrix`, função pública com o tipo local `Joint`). `build_imports --check` só valida o XML. Falta o `luau-analyze`.
+- **Checagem de tipos:** feita pela Análise de script do Roblox Studio (veja abaixo); `luau-analyze`/`luau-lsp` não foram usados.
 - **Não verificado no asset real:** `torsoHalf` e `chestFront` vêm do grupo "Torso", que recebe toda peça não classificada (bolsas, cinto, pergaminho sem nome). Isso pode inflar o avanço do ombro até o limite de 1,6 espessura.
 
-**Para conferir no Studio** (Play, cliente):
+**Executado no Roblox Studio em 10/12/2026** (Baseplate local novo, nada publicado nem salvo; scripts importados a partir dos dois `.rbxmx` desta branch):
+
+- **Análise de script:** 0 erros e 38 avisos no projeto inteiro. No `NarutoRig`, o único aviso é na linha 37 (`return string.gsub(...)` devolve dois valores), que já existia no commit `23ac70d`. O código novo (`export type Cross`, `N.rigidCross`, `CFrame.fromMatrix`, peso por braço) não tem aviso nem erro com `--!strict`.
+- **Play (servidor + cliente):** só o aviso esperado `Naruto_Sage_R6 não encontrado` do `PrepararTropas`. O cliente carregou e mostrou o botão "Cartas". O duelo não foi jogado.
+- **Boneco R6 padrão** (`Testes/PoseR6Studio.luau`, peças `Torso`/`Head`/`Left Arm`/`Right Arm`/pernas, frente em -Z) passado por `N.make`:
+  - status `BRAÇOS RÍGIDOS: CRUZADOS PELO OMBRO, CONFERIR POSE`, `rigid=true`, frente do rig `(0,0,1)` pelo fallback de 180°;
+  - em repouso, os braços ficam cruzados à frente do peito, com o esquerdo acima do direito;
+  - nas vistas de frente, de lado e de cima, nenhum braço atravessa o torso ou a cabeça;
+  - de lado, os braços aparecem soltos à frente do peito, sem ligação com o ombro (a folga prevista);
+  - durante o Rasengan (0,8 s e 2,0 s), nada atravessa o corpo de forma visível;
+  - em t=4,5 s, as posições impressas são idênticas às de repouso.
+- **Não testado:** o asset real do Naruto, que não está disponível, nem a pose dentro de uma partida.
+
+**Para conferir no Studio com o Naruto real** (Play, cliente):
 
 1. Na Saída, confira se o aviso do Naruto mostra o novo status. Se mostrar `MALHAS SEM BRAÇOS SEPARADOS`, os braços não estão separados no modelo e esta pose não se aplica.
 2. Olhe o Naruto de frente, de lado e de cima: braços cruzados, sem atravessar torso, capa ou pergaminho.
