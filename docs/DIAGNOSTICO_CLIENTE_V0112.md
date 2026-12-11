@@ -221,5 +221,5 @@ Fontes: DevForum, "Update on Safety & Privacy: Introducing Scoped User Identifie
 
 1. **Presença do rival na visão estratégica.** O briefing pede grande presença na parte superior da tela. `E.fit` centraliza o quadro de forma simétrica; com a perspectiva, a borda de baixo limita e sobra folga em cima. Proposta: ajuste pelas duas bordas (estimativa: rival cerca de 18% maior).
 2. **Avatares ao fundo da inspeção.** Na profundidade 3, o avatar do jogador (ou o do rival, do outro lado) aparece enorme atrás do alvo. Por desenho, `Mesa3D` mostra o avatar do jogador na inspeção e na cinemática. Decisão de arte: manter, mudar o ângulo ou ocultar.
-3. **Cinemática com asset de anime (`CameraAtaque`):** não testada, porque o asset não está disponível. Pode ter o mesmo problema de primeiro plano.
+3. **Tropas de anime:** a nova regra já as cobre, porque o `rig.model` delas é o próprio clone do anime (`Figuras.make`). Mas nem a inspeção nem a cinemática (`CameraAtaque`) foram testadas sem o asset, e a cinemática pode ter o mesmo problema de primeiro plano.
 4. **Homologar no duelo real:** precisa de alguém clicando no Play, ou de um gancho só de Studio que dirija o `Duelo.client` sem cliques. Esse gancho toca o cliente do duelo e depende de aprovação.
