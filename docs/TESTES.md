@@ -78,8 +78,8 @@ print(table.concat(require(f.TestsInspecao).run(), "\n"))
 
 No Play, com a mesa do duelo fechada, rode `TestsVisaoEstrategica` na barra de comandos do cliente. São duas partes:
 
-- **Matemática:** 112 casos, combinando sete telas (de 1068×411 a 2732×2048), de um a quatro mundos, dois tamanhos de rival e duas alturas da barra do Roblox (58 e 36 px). Falha se algum ponto da mesa ou do rival sair da área livre, ficar sob o placar ou sob a barra de ações, se nenhuma direção ficar justa ou se a câmera ficar mais longe que no ajuste centrado (`E.fit`) com a mesma área.
-- **Cena local:** a mesa aberta é medida pela câmera do Roblox, na visão geral e com foco na primeira faixa. Falha se o rival ficar sob o placar, ou se as posições ficarem sob a barra de ações ou fora das laterais. Nada é enviado ao servidor.
+- **Matemática:** 224 casos, combinando sete telas (de 1068×411 a 2732×2048), de um a quatro mundos, dois tamanhos de rival, com e sem contorno de cabelo e cartas, e duas alturas da barra do Roblox (58 e 36 px). Falha se algum ponto da mesa ou do rival sair da área livre, ficar sob o placar ou sob a barra de ações, se nenhuma direção ficar justa ou se a câmera ficar mais longe que no ajuste centrado (`E.fit`) com a mesma área.
+- **Cena local:** a mesa aberta é medida pela câmera do Roblox duas vezes: com o rival bot e com o avatar de quem roda o teste no lugar do rival (cabelo e acessórios reais). O topo do rival é medido quadro a quadro em repouso, nas poses de derrota e de vitória e com foco na primeira faixa. Falha se o corpo, as cartas ou os acessórios da cabeça dentro da folga `Avatares.HEADWEAR` ficarem sob o placar, ou se as posições ficarem sob a barra de ações ou fora das laterais. Se algum outro acessório (asas, capa) chegar ao placar, o relatório avisa, mas o teste não falha. Nada é enviado ao servidor.
 
 ```lua
 local f = game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111

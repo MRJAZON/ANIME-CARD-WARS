@@ -9,6 +9,9 @@ local rot=CFrame.Angles
 local rgb=Color3.fromRGB
 local TARGET_HEIGHT=11.7 -- 4,5 vezes a tropa de 2,6 studs
 local FLOOR_DEPTH=6.30
+-- Folga para cabelo e chapéu em volta da cabeça, em studs (um quarto da altura do duelista). O contorno usado
+-- pela câmera não passa disso: um acessório maior pode encostar no placar, mas não afasta a câmera da mesa.
+A.HEADWEAR=2.9
 export type Joint={motor:Motor6D,rest:CFrame,key:string}
 export type Card={model:Model,angle:number,index:number}
 export type Avatar={model:Model?,fallback:F.Rig,joints:{Joint},chair:Model,cards:{Card},hand:BasePart?,height:number,width:number,gap:number,visualScale:number,rootOffset:number,seatOffset:number,base:CFrame,disposed:boolean,hidden:boolean,kind:string}
@@ -165,5 +168,42 @@ function A.pose(a:Avatar,base:CFrame,t:number,gesture:number,recoil:number)
    card.model:PivotTo(fan*cf(card.index*.22*a.visualScale,.33*a.visualScale,card.index*.018*a.visualScale)*rot(0,0,card.angle))
   end
  end
+end
+-- Contorno do duelista como está agora (sentado, cartas na mão), em relação à base, para a câmera: cantos das
+-- peças visíveis da metade de cima do corpo, das cartas e dos acessórios da cabeça (cabelo, chapéu, máscara).
+-- Asas, capas e outros acessórios do corpo ficam de fora; os da cabeça ficam dentro da folga A.HEADWEAR.
+-- Nil enquanto o avatar real não carregou.
+function A.envelope(a:Avatar):{Vector3}?
+ local m=a.model
+ if not m or a.disposed then return nil end
+ local head=m:FindFirstChild("Head")
+ if not head or not head:IsA("BasePart") then return nil end
+ local function corners(part:BasePart):{Vector3}
+  local h=part.Size*.5;local out:{Vector3}={}
+  for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
+   table.insert(out,a.base:PointToObjectSpace(part.CFrame:PointToWorldSpace(V(x*h.X,y*h.Y,z*h.Z))))
+  end end end
+  return out
+ end
+ -- Caixa da cabeça na base. As costas do duelista ficam para -Z da base (rival e jogador).
+ local left,right,chin,crown,back=math.huge,-math.huge,math.huge,-math.huge,math.huge
+ for _,q in ipairs(corners(head)) do
+  left=math.min(left,q.X);right=math.max(right,q.X);chin=math.min(chin,q.Y);crown=math.max(crown,q.Y);back=math.min(back,q.Z)
+ end
+ local waist=a.height*.5
+ local points:{Vector3}={}
+ for _,part in ipairs(m:GetDescendants()) do
+  if part:IsA("BasePart") and part.Name~="HumanoidRootPart" and part.Transparency<.95 then
+   local worn=part:FindFirstAncestorOfClass("Accessory")~=nil
+   -- Acessório da cabeça: centro acima do queixo.
+   if not worn or a.base:PointToObjectSpace(part.Position).Y>chin then
+    for _,q in ipairs(corners(part)) do
+     local p=if worn then V(math.clamp(q.X,left-A.HEADWEAR,right+A.HEADWEAR),math.min(q.Y,crown+A.HEADWEAR),math.max(q.Z,back-A.HEADWEAR)) else q
+     if p.Y>waist then table.insert(points,p) end
+    end
+   end
+  end
+ end
+ return points
 end
 return A

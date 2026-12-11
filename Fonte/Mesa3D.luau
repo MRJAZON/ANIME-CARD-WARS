@@ -427,6 +427,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
  local elapsed=0
  local strategicPose:CFrame?=nil;local strategicCenter=Vector3.zero
  local strategicSize=Vector2.zero;local strategicInset=-1;local strategicLanes=-1;local strategicFocus=-1;local strategicRivalHeight=-1;local strategicRivalWidth=-1
+ local rivalOutline:{Vector3}={};local outlineModel:Model?=nil
  local conn=Run.RenderStepped:Connect(function(dt)
   if destroyed then return end
   local t=os.clock()-startTime
@@ -454,8 +455,11 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
    local inset=GuiService:GetGuiInset().Y
    if not strategicPose or strategicSize~=cam.ViewportSize or strategicInset~=inset or strategicLanes~=g.lanes or strategicFocus~=focus or strategicRivalHeight~=rival.height or strategicRivalWidth~=rival.width then
     local half=if focus==0 then (g.lanes/6)*P.spacing*.5 else P.spacing*.5
+    -- Contorno real do rival (cabelo, chapéu e cartas) na base dele em formação (rivalBase, abaixo).
+    local outline:{Vector3}={}
+    for _,p in ipairs(rivalOutline) do table.insert(outline,V(0,.05,-P.halfDepth-rival.gap)+p) end
     -- Mesa e rival entre o placar do topo e a barra de ações, em todos os tamanhos de tela.
-    strategicPose,strategicCenter=Framing.strategic(origin+V(aimX,0,0),half,P.halfDepth,rival,cam.ViewportSize,inset)
+    strategicPose,strategicCenter=Framing.strategic(origin+V(aimX,0,0),half,P.halfDepth,rival,cam.ViewportSize,inset,outline)
     strategicSize=cam.ViewportSize;strategicInset=inset;strategicLanes=g.lanes;strategicFocus=focus;strategicRivalHeight=rival.height;strategicRivalWidth=rival.width
    end
    local normal=assert(strategicPose)
@@ -511,6 +515,9 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
   local lose=if result==seat then .8 else 0
   local win=if result==3-seat then .85 else 0
   A.pose(rival,rivalBase,t+rivalSalt,win+(if rivalAction=="cast" or rivalAction=="end" or rivalAction=="strike" then beat else 0),lose+(if rivalAction=="hurt" then beat else 0))
+  -- Quando o avatar real do rival carrega (ou troca), mede o contorno dele já sentado e com as cartas na mão;
+  -- a visão estratégica é recalculada no próximo quadro.
+  if rival.model~=outlineModel then outlineModel=rival.model;rivalOutline=A.envelope(rival) or {};strategicPose=nil end
   A.pose(own,cf(origin+V(opponentX,.05,if formation then P.halfDepth+own.gap else 21+own.gap))*CFrame.Angles(0,math.pi,0),t,if rivalAction=="cast" then 0 else beat*.35,0)
   -- Mostra o próprio duelista apenas se o enquadramento não estiver por trás dele.
   A.visible(own,(activeCinematic or inspectedLane>0) and cam.CFrame.Position.Z<origin.Z+P.halfDepth+.7)

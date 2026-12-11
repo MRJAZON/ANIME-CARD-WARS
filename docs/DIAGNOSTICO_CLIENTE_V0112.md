@@ -226,37 +226,58 @@ Fontes: DevForum, "Update on Safety & Privacy: Introducing Scoped User Identifie
 
 ## 12. Visão estratégica: rival entre o placar e a barra de ações (ajustada, não homologada)
 
-**Como foi visto (11/12/2026):** mesma vitrine local da seção 11 (`VitrineDev`), agora desenhando o HUD inteiro do `duelHUD()`: retratos, placar da rodada, botões laterais e barra de ações. As medições usam `medir` (projeção da câmera do Roblox), com o código anterior e o novo no mesmo Studio, em três janelas: 1068×411, 1068×591 e HD 1080 (1919×1079, pelo emulador de dispositivos do Studio). **O fluxo real do `Duelo.client` não foi exercitado.**
+**Como foi visto (11/12/2026):** mesma vitrine local da seção 11 (`VitrineDev`), agora desenhando os blocos do HUD do `duelHUD()`: retratos, placar da rodada, botões laterais e barra de ações. As medições usam `medir` (projeção da câmera do Roblox), com o código anterior e o novo no mesmo Studio, em três janelas: 1068×411, 1068×591 e HD 1080 (1919×1079, pelo emulador de dispositivos do Studio). Foram dois rivais: o bot e o avatar da conta do Studio no lugar do rival, como o `Duelo.client` faz no modo local. Esse avatar tem cabelo alto, chapéu, asas e outros quatro acessórios. **O fluxo real do `Duelo.client` não foi exercitado.**
 
 **Encontrado:**
 
 - A área livre da visão estratégica era fixa em frações da janela (topo 0,075 e base 0,745). Mas o HUD fica numa `ScreenGui` que respeita a barra do Roblox (`GetGuiInset` = 58 px no Studio), e por isso as frações dele não são frações da janela. O placar da rodada, no centro do topo, termina em y 0,216 numa janela de 411 px, em 0,177 numa de 591 px e em 0,136 numa de 1080 px.
-- O enquadramento antigo põe o topo do rival em y 0,17 em qualquer janela. Em janelas baixas (411 px), o topo da cabeça ficava sob o placar.
+- O enquadramento antigo põe o topo do rival bot em y 0,17 em qualquer janela. Em janelas baixas (411 px), o topo da cabeça ficava sob o placar.
+- O enquadramento só conhecia o corpo (até o topo da cabeça). Cabelo, chapéu e cartas ficavam de fora. Com o avatar real, o cabelo entrava sob o placar nas duas janelas medidas com o código anterior (topo em y 0,10, em 411 px e em HD 1080).
 - Com a perspectiva, `E.fit` centraliza a caixa dos pontos. A borda de baixo (a beira da mesa) limita, e sobra folga em cima.
 
-**Correção** (`Fonte/EnquadramentoCamera.luau`, `Fonte/Mesa3D.luau`):
+**Correção** (`Fonte/EnquadramentoCamera.luau`, `Fonte/Mesa3D.luau`, `Fonte/Avatares.luau`):
 
-- `E.fitEdges` (novo) mantém a orientação de `E.fit`, mas também desloca o centro óptico. Cada ponto limita o deslocamento a um intervalo, e a menor distância em que todos os intervalos se cruzam sai de uma fórmula fechada. Quando as laterais limitam, a pose é a mesma de `E.fit`.
+- `E.fitEdges` (novo) mantém a orientação de `E.fit`, mas também desloca o centro óptico. Cada ponto limita o deslocamento a um intervalo, e a menor distância em que todos os intervalos se cruzam sai de uma fórmula fechada. Quando só as laterais limitam, a pose é a mesma de `E.fit`.
 - `E.strategicArea` usa o fim do placar como topo da área livre e o começo da barra de ações como base, convertidos para a janela com o inset da barra do Roblox. As frações do HUD ficam em `E.hud`, com um comentário no `Duelo.client`.
-- `E.strategicPoints` e `E.strategic` recebem, sem mudança, os pontos da mesa e do rival que estavam no `Mesa3D`, para o teste usar a mesma função. O `Mesa3D` também recalcula a pose quando o inset muda.
+- `Avatares.envelope` (novo) mede o contorno do rival já sentado: cantos das peças visíveis da metade de cima do corpo, das cartas e dos acessórios da cabeça (cabelo, chapéu, máscara). Os acessórios da cabeça ficam limitados a uma folga de 2,9 studs em volta dela (`A.HEADWEAR`, um quarto da altura do duelista). Asas, capas e outros acessórios do corpo ficam de fora. Um acessório maior que a folga pode encostar no placar, mas não afasta a câmera da mesa.
+- O `Mesa3D` mede esse contorno quando o avatar real do rival carrega (ou troca) e o passa para `E.strategic` junto com os pontos da mesa e o topo mínimo do rival. A pose também é recalculada quando o inset muda.
 
-**Medido** (rival = caixa do avatar; posições = as 24 posições jogáveis; valores em frações da janela):
+**Medido** (rival = caixa de todas as peças visíveis do avatar, acessórios incluídos; posições = as 24 posições jogáveis; valores em frações da janela):
 
-| Janela | Código | Rival (y) | Altura do rival | Posições (x) | Fim do placar |
-|---|---|---|---|---|---|
-| 1068×411 | anterior | 0,17–0,46 | 0,29 | 0,36–0,64 | 0,216 |
-| 1068×411 | novo | 0,22–0,49 | 0,27 | 0,37–0,63 | 0,216 |
-| 1068×591 | anterior | 0,17–0,46 | 0,29 | 0,29–0,71 | 0,177 |
-| 1068×591 | novo | 0,18–0,47 | 0,29 | 0,30–0,70 | 0,177 |
-| 1919×1079 | anterior | 0,17–0,46 | 0,29 | 0,29–0,71 | 0,136 |
-| 1919×1079 | novo | 0,14–0,45 | 0,31 | 0,27–0,73 | 0,136 |
+| Janela | Rival | Código | Rival (y) | Altura do rival | Posições (x) | Fim do placar |
+|---|---|---|---|---|---|---|
+| 1068×411 | bot | anterior | 0,17–0,46 | 0,29 | 0,36–0,64 | 0,216 |
+| 1068×411 | bot | novo | 0,23–0,50 | 0,27 | 0,37–0,63 | 0,216 |
+| 1068×411 | avatar real | anterior | 0,10–0,46 | 0,37 | 0,36–0,64 | 0,216 |
+| 1068×411 | avatar real | novo | 0,23–0,53 | 0,30 | 0,39–0,61 | 0,216 |
+| 1068×591 | bot | anterior | 0,17–0,46 | 0,29 | 0,29–0,71 | 0,177 |
+| 1068×591 | bot | novo | 0,19–0,48 | 0,28 | 0,30–0,70 | 0,177 |
+| 1068×591 | avatar real | novo | 0,19–0,51 | 0,32 | 0,33–0,67 | 0,177 |
+| 1919×1079 | bot | anterior | 0,17–0,46 | 0,29 | 0,29–0,71 | 0,136 |
+| 1919×1079 | bot | novo | 0,15–0,45 | 0,30 | 0,28–0,72 | 0,136 |
+| 1919×1079 | avatar real | anterior | 0,10–0,46 | 0,37 | 0,29–0,71 | 0,136 |
+| 1919×1079 | avatar real | novo | 0,15–0,49 | 0,34 | 0,32–0,68 | 0,136 |
 
-Em HD 1080, o rival fica cerca de 7% maior e a mesa, cerca de 10% mais larga. Em 591 px, nada muda. Em 411 px, o rival fica cerca de 7% menor, porque deixa de entrar sob o placar. Com quatro mundos (1068×591), as laterais limitam e a pose é a do ajuste centrado. Capturas de antes e depois em 411 e 591 px; em HD 1080 só há números, porque o emulador não mostra a tela inteira.
+O avatar real com o código anterior não foi medido em 591 px. Nas outras duas janelas, o código anterior deu às posições o mesmo enquadramento com os dois rivais.
 
-**Verificado no Studio (11/12/2026), Play, cliente:** `TestsVisaoEstrategica` (novo), `TestsVisuais`, `TestsInspecao` e `TestsPoseR6` deram `true`. Análise de script: 0 erros e os mesmos 8 avisos da seção 10.1.
+**Leitura:**
+
+- Nada do rival fica mais sob o placar, com o bot ou com o avatar real. Antes, a cabeça do bot entrava sob o placar em 411 px, e o cabelo do avatar real em 411 px e em HD 1080.
+- O preço é espaço. Com o placar no centro do topo, o cabelo só cabe se a câmera recuar. Com o avatar real, a faixa das posições fica mais estreita que no código anterior: cerca de 14% em HD 1080 (de 0,42 para 0,36 da largura da janela), 19% em 591 px e 21% em 411 px. Com o bot, ela fica cerca de 5% mais larga em HD 1080 e de 5% a 7% mais estreita nas janelas menores.
+- A estimativa de "rival cerca de 18% maior", feita antes desta entrega, não valia: ela ignorava o placar.
+
+**Verificado no Studio (11/12/2026), Play, cliente, em 1069×411 e em HD 1080 (1919×1079):**
+
+- `TestsVisaoEstrategica` (novo): 224 casos matemáticos, com e sem contorno de cabelo e cartas. Depois, a cena local, com o bot e com o avatar real no lugar do rival. O topo do rival foi medido quadro a quadro em repouso, na pose de derrota, na de vitória e com foco na primeira faixa. Ficou entre y 0,229 e 0,232 em 411 px (placar até 0,216) e entre 0,152 e 0,154 em HD 1080 (placar até 0,136). Nenhuma peça entrou sob o placar, nem as asas.
+- A primeira execução falhou num caso só de matemática (2732×2048, três mundos, com cabelo). O teste tomava o ajuste centrado como limitado pelas laterais porque a folga delas era de 0,0019, abaixo da tolerância de 0,002, mas quem limitava era a base. O mesmo cálculo, refeito fora do Studio, confirmou isso. O teste passou a comparar as poses só quando sobra folga em cima e embaixo.
+- `TestsVisuais`, `TestsInspecao` e `TestsPoseR6`: `true` nas duas janelas.
+- Análise de script: 0 erros e os mesmos 8 avisos da seção 10.1. Os do `Avatares` desceram 3 linhas (74, 90 e 92).
+- Capturas em `ferramentas-studio/capturas`: com o avatar real, antes e depois em 411 px e o depois em 591 px. As capturas do bot foram tiradas com o commit `6f35d38`, antes do contorno; para o bot, a diferença é de 1% a 3%.
+
+**Não testado:** a reação a dano do rival (`hurt`, que o inclina para trás um pouco mais que a pose de derrota) e avatares com acessórios da cabeça maiores que a folga.
 
 **Pendente:**
 
-1. **Placar no centro do topo (decisão de HUD).** É ele que limita o tamanho do rival. Pelo mesmo modelo matemático do teste (conferido com a medição em HD 1080, mas não medido nesse cenário), tirar o placar do centro do topo deixaria o rival, com dois mundos, cerca de 19% maior em 768 px e cerca de 23% maior em 1080 px. Mudar o HUD é decisão do responsável.
+1. **Placar no centro do topo (decisão de HUD).** É ele que limita o tamanho do rival e agora também o da mesa, quando o rival tem cabelo alto. Pelo modelo matemático do teste, com o rival bot e sem contorno, tirar o placar do centro do topo deixaria o rival cerca de 19% maior em 768 px e cerca de 23% maior em 1080 px (estimativa, não medida). Com o avatar real, o espaço livre em cima deixaria o cabelo caber sem a mesa encolher. Mudar o HUD é decisão do responsável; o HUD definitivo é a ETAPA 05 do briefing.
 2. **Celulares:** no emulador do Studio, o iPhone 13 tem 390 px lógicos de altura, perto da janela de 411 px. O rival fica abaixo do placar, mas menor. Não medido; fica para a etapa de compatibilidade mobile.
 3. **Homologar no duelo real:** igual à seção 11.

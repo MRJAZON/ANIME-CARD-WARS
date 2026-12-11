@@ -99,8 +99,9 @@ function E.strategicArea(viewport:Vector2,inset:number):Area
  return {left=.06,right=.94,top=(inset+(E.hud.top+.008)*inner)/height,bottom=(inset+E.hud.bottom*inner)/height}
 end
 -- Pontos da visão estratégica: cantos da mesa (ou da faixa em foco), com folga para as tropas, e o topo
--- do rival atrás dela.
-function E.strategicPoints(center:Vector3,half:number,halfDepth:number,rival:Duelist):{Vector3}
+-- mínimo do rival atrás dela. O contorno, opcional, são pontos do rival já sentado em relação ao centro
+-- (Avatares.envelope): cabelo, chapéu e cartas que passem desse topo mínimo também ficam abaixo do placar.
+function E.strategicPoints(center:Vector3,half:number,halfDepth:number,rival:Duelist,outline:{Vector3}?):{Vector3}
  local points:{Vector3}={}
  for _,x in ipairs({-half,half}) do for _,z in ipairs({-halfDepth,halfDepth}) do
   table.insert(points,center+V(x,.25,z));table.insert(points,center+V(x,3.1,z))
@@ -108,11 +109,12 @@ function E.strategicPoints(center:Vector3,half:number,halfDepth:number,rival:Due
  local top=math.max(6.3,rival.height+.35)
  local halfAvatar=math.max(2.8,rival.width*.5)
  for _,x in ipairs({-halfAvatar,halfAvatar}) do table.insert(points,center+V(x,top,-halfDepth-rival.gap)) end
+ for _,p in ipairs(outline or {}) do table.insert(points,center+p) end
  return points
 end
 -- Visão estratégica: mesa e rival entre o placar do topo e a barra de ações, ajustados pelas duas bordas.
-function E.strategic(center:Vector3,half:number,halfDepth:number,rival:Duelist,viewport:Vector2,inset:number):(CFrame,Vector3)
- return E.fitEdges(E.strategicPoints(center,half,halfDepth,rival),V(0,.64,1),viewport,42,E.strategicArea(viewport,inset),.97)
+function E.strategic(center:Vector3,half:number,halfDepth:number,rival:Duelist,viewport:Vector2,inset:number,outline:{Vector3}?):(CFrame,Vector3)
+ return E.fitEdges(E.strategicPoints(center,half,halfDepth,rival,outline),V(0,.64,1),viewport,42,E.strategicArea(viewport,inset),.97)
 end
 -- Grupos (tropa inteira, objeto de decoração) que ficariam entre a câmera e o modelo enquadrado:
 -- algum vértice dentro do quadro e mais perto que o vértice mais próximo do modelo, ou alguma peça
