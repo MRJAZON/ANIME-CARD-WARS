@@ -9,7 +9,9 @@ local cf=CFrame.new
 local rot=CFrame.Angles
 type Piece={part:BasePart,rest:CFrame}
 type Joint={name:string,pivot:Vector3,pieces:{Piece},parent:string?,direction:Vector3,length:number,world:CFrame}
-export type Rig={model:Model,root:BasePart,joints:{[string]:Joint},scale:number,height:number,chestFront:number,status:string,available:boolean,base:CFrame,handPoint:Vector3,handAttachment:Attachment?,frontSource:string,articulated:boolean}
+-- Pose cruzada de braço rígido: direção do braço e deslocamento do pivô do ombro, ambos no espaço do torso.
+export type Cross={dir:Vector3,rot:CFrame,offset:Vector3}
+export type Rig={model:Model,root:BasePart,joints:{[string]:Joint},scale:number,height:number,chestFront:number,status:string,available:boolean,base:CFrame,handPoint:Vector3,handAttachment:Attachment?,frontSource:string,articulated:boolean,rigid:boolean,cross:{[string]:Cross}}
 local jointNames={"Torso","Head","LeftUpperArm","LeftLowerArm","RightUpperArm","RightLowerArm","LeftLeg","RightLeg","Cape","Root"}
 local recognized:{[string]:boolean}={}
 for _,name in ipairs(jointNames) do recognized[name]=true end
@@ -74,6 +76,48 @@ end
 local warned:{[string]:boolean}={}
 local function warnOnce(key:string,message:string)
  if not warned[key] then warned[key]=true;warn("[ANIME] "..message) end
+end
+local function aim(a:Vector3,b:Vector3):CFrame
+ local x,y=a.Unit,b.Unit;local dot=math.clamp(x:Dot(y),-1,1);local cross=x:Cross(y)
+ if cross.Magnitude<1e-5 then
+  if dot>0 then return cf() end
+  local axis=x:Cross(if math.abs(x.Y)<.9 then V(0,1,0) else V(1,0,0));return CFrame.fromAxisAngle(axis.Unit,math.pi)
+ end
+ return CFrame.fromAxisAngle(cross.Unit,math.acos(dot))
+end
+-- Braços rígidos (padrão R6 clássico, sem cotovelo): cruza os braços somente pelo ombro.
+-- Cada braço fica quase horizontal à frente do peito, apontando para o lado oposto.
+-- O pivô avança o mínimo para a borda traseira do braço não atravessar o peito.
+-- O braço esquerdo fica uma espessura acima do direito para não se interpenetrarem.
+-- Calculado uma vez por clone; não depende do tempo. Valores candidatos: conferir no Studio.
+function N.rigidCross(joints:{[string]:Joint},h:number,torsoHalf:number,chestFront:number,t:number):{[string]:Cross}
+ local result:{[string]:Cross}={}
+ for _,side in ipairs({"Left","Right"}) do
+  local sign=if side=="Left" then 1 else -1
+  local u=joints[side.."UpperArm"];local l=joints[side.."LowerArm"]
+  local s=u.pivot
+  -- Uma mão separada (não antebraço) acompanha o braço e soma ao alcance.
+  local reach=math.max(.01,u.length+(if #l.pieces>0 then l.length*.5 else 0))
+  local tilt=math.rad(if side=="Left" then 4 else 9)
+  -- Seno do ângulo para dentro: a mão passa da linha média em 45% da meia largura do torso.
+  local sinT=math.clamp((math.abs(s.X)+torsoHalf*.45)/(reach*math.cos(tilt)),.45,.96)
+  local cosT=math.sqrt(1-sinT*sinT)
+  local dir=V(-sign*sinT*math.cos(tilt),-math.sin(tilt),cosT*math.cos(tilt))
+  -- Profundidade da borda traseira do braço onde ele entra na largura do torso.
+  local edge=math.max(0,math.abs(s.X)-torsoHalf)
+  local back=s.Z+edge*cosT/sinT-(t*.5)/sinT
+  local forward=math.clamp(chestFront+t*.08-back,0,t*1.6)+(if side=="Left" then t*.12 else 0)
+  local down=(if side=="Left" then t*.50 else t*1.54)+h*.01
+  -- Rotação com faces alinhadas (não a rotação mínima, que gira o braço "de quina"):
+  -- eixo do braço ao longo de dir, face frontal voltada para a frente, largura na vertical.
+  local front=if sign>0 then V(dir.Z,0,-dir.X) else V(-dir.Z,0,dir.X)
+  front=if front.Magnitude>1e-4 then front.Unit else V(0,0,1)
+  local up=-dir
+  local aligned=CFrame.fromMatrix(Vector3.zero,up:Cross(front),up,front)
+  -- O repouso do braço pode não ser exatamente vertical: leva-o primeiro para baixo.
+  result[side]={dir=dir,rot=aligned*aim(u.direction,V(0,-1,0)),offset=V(0,-down,forward)}
+ end
+ return result
 end
 function N.make(parent:Instance,source:Model?,name:string,scale:number):Rig
  local m=if source then source:Clone() else Instance.new("Model")
@@ -173,7 +217,20 @@ function N.make(parent:Instance,source:Model?,name:string,scale:number):Rig
   return #grouped[side.."LowerArm"]>0 and e~=nil and e:IsA("Attachment") and w~=nil and w:IsA("Attachment")
  end
  local articulated=#grouped.LeftUpperArm>0 and #grouped.RightUpperArm>0 and hasForearm("Left") and hasForearm("Right")
- local status=if not available then "MODELO AUSENTE" elseif #grouped.LeftUpperArm==0 or #grouped.RightUpperArm==0 then "MALHAS SEM BRAÇOS SEPARADOS" elseif not articulated then "ANTEBRAÇOS NÃO CONFIRMADOS: MAPEAR OU SEPARAR MALHAS" else "ARTICULADO: CONFERIR POSE"
+ -- Dois braços separados, porém sem antebraço confirmado: tratados como braços rígidos R6.
+ local rigid=available and not articulated and #grouped.LeftUpperArm>0 and #grouped.RightUpperArm>0
+ local cross:{[string]:Cross}={}
+ if rigid then
+  local torsoHalf=w*.25
+  if #chestParts>0 then local lo2,hi2=bounds(chestParts);torsoHalf=math.max(.05,(hi2.X-lo2.X)*.5) end
+  local thickness=h*.06
+  for _,side in ipairs({"Left","Right"}) do
+   local lo2,hi2=bounds(grouped[side.."UpperArm"]);local size2=hi2-lo2
+   thickness=math.max(thickness,math.max(size2.X,size2.Z))
+  end
+  cross=N.rigidCross(joints,h,torsoHalf,chestFront,math.min(thickness,h*.24))
+ end
+ local status=if not available then "MODELO AUSENTE" elseif #grouped.LeftUpperArm==0 or #grouped.RightUpperArm==0 then "MALHAS SEM BRAÇOS SEPARADOS" elseif rigid then "BRAÇOS RÍGIDOS: CRUZADOS PELO OMBRO, CONFERIR POSE"..(if #grouped.LeftLowerArm>0 or #grouped.RightLowerArm>0 then "; PEÇAS DE ANTEBRAÇO/MÃO SEM MAPEAMENTO: MAPEAR PARA IK" else "") else "ARTICULADO: CONFERIR POSE"
  for _,jointName in ipairs(jointNames) do m:SetAttribute("Joint_"..jointName,#grouped[jointName]) end
  m:SetAttribute("AnimeRigStatus",status)
  m:SetAttribute("AnimeArticulated",articulated)
@@ -191,16 +248,8 @@ function N.make(parent:Instance,source:Model?,name:string,scale:number):Rig
  local ac=Instance.new("AnimationController");ac.Name="NarutoSageAnimationController";ac.Parent=m;Instance.new("Animator").Parent=ac
  m.Parent=parent
  local grip=m:FindFirstChild("AnimeRightHand",true)
- local r:Rig={model=m,root=root,joints=joints,scale=scale,height=h,chestFront=chestFront,status=status,available=available,base=cf(),handPoint=V(-w*.25,h*.65,h*.15),handAttachment=if grip and grip:IsA("Attachment") then grip else nil,frontSource=frontSource,articulated=articulated}
+ local r:Rig={model=m,root=root,joints=joints,scale=scale,height=h,chestFront=chestFront,status=status,available=available,base=cf(),handPoint=V(-w*.25,h*.65,h*.15),handAttachment=if grip and grip:IsA("Attachment") then grip else nil,frontSource=frontSource,articulated=articulated,rigid=rigid,cross=cross}
  N.pose(r,cf(),0,nil,0);return r
-end
-local function aim(a:Vector3,b:Vector3):CFrame
- local x,y=a.Unit,b.Unit;local dot=math.clamp(x:Dot(y),-1,1);local cross=x:Cross(y)
- if cross.Magnitude<1e-5 then
-  if dot>0 then return cf() end
-  local axis=x:Cross(if math.abs(x.Y)<.9 then V(0,1,0) else V(1,0,0));return CFrame.fromAxisAngle(axis.Unit,math.pi)
- end
- return CFrame.fromAxisAngle(cross.Unit,math.acos(dot))
 end
 -- IK analítica de dois segmentos: cotovelo abaixo e à frente do peito,
 -- punho dirigido ao braço oposto, com sobreposição em altura e profundidade.
@@ -244,12 +293,17 @@ function N.pose(r:Rig,base:CFrame,t:number,age:number?,hurt:number)
   local sign=if side=="Left" then 1 else -1;local upper=j[side.."UpperArm"];local lower=j[side.."LowerArm"]
   local two=r.articulated and #lower.pieces>0
   -- Cotovelos à frente do peito, mãos dirigidas ao braço oposto.
-  -- Com braço rígido único mantém postura honesta: não simula uma dobra inexistente.
+  -- Braço rígido (sem antebraço): cruza só pelo ombro, sem simular dobra inexistente.
   local crossUpper,crossLower=crossed(r,side)
+  -- Braço rígido: usa a pose cruzada pelo ombro; o deslocamento some durante o ataque.
+  local shoulderOffset=Vector3.zero
+  local rigidPose=if r.rigid then r.cross[side] else nil
+  if rigidPose then shoulderOffset=rigidPose.offset*(1-attack) end
   local attackUpper=if side=="Right" then V(.28,-.37,.89):Lerp(V(.08,.02,1),thrust) else V(-.23,-.78,.54)
   local attackLower=if side=="Right" then V(.12,.34,.94):Lerp(V(0,0,1),thrust) else V(-.36,.2,.84)
-  local uRot=aim(upper.direction,crossUpper:Lerp(attackUpper,attack))*rot(breath*.012,0,0)
-  place(side.."UpperArm",uRot)
+  local armRot=if rigidPose then rigidPose.rot:Lerp(aim(upper.direction,attackUpper),attack) else aim(upper.direction,crossUpper:Lerp(attackUpper,attack))
+  local uRot=armRot*rot(breath*.012,0,0)
+  place(side.."UpperArm",uRot,shoulderOffset)
   -- Direção do antebraço em espaço do torso; pivô acompanha o cotovelo.
   local desired=aim(lower.direction,crossLower:Lerp(attackLower,attack))
   place(side.."LowerArm",if two then uRot:Inverse()*desired else cf())

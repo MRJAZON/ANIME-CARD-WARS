@@ -101,3 +101,40 @@ Não há checagem de tipos `--!strict` real: os validadores adaptam Luau para Lu
 2. **Roblox Studio:** toda pose, câmera e escala só pode ser homologada executando no Studio.
 3. **GitHub:** push e PR exigem `gh auth login` e permissão de escrita em `MRJAZON/ANIME-CARD-WARS` (ou um fork).
 4. **Propriedade intelectual:** Naruto é personagem de terceiros, e "Card Wars" é marca de terceiros. O próprio projeto exige assets autorizados para publicação. O pipeline deve ser genérico; o lote de novas tropas deve usar designs originais ou licenciados.
+
+## 9. Implementado: pose de braços cruzados para braços rígidos (candidata, não homologada)
+
+**Arquivos:** `Fonte/NarutoRig.luau`, `AnimeCarss-Arena3D-v111.rbxmx` (regenerado), `Testes/validar_pose_r6.py` (novo). Servidor, regras e contratos intactos.
+
+**Quando entra:** o modelo tem os dois braços separados do torso, mas nenhum antebraço confirmado (caso típico de R6: `Left Arm`/`Right Arm` inteiros). Antes, esse caso deixava os braços caídos. Agora o status do clone (`AnimeRigStatus`) passa a ser `BRAÇOS RÍGIDOS: CRUZADOS PELO OMBRO, CONFERIR POSE`. Modelos com antebraço confirmado continuam no IK de dois segmentos; modelos sem braços separados continuam como estavam.
+
+**Como funciona** (`N.rigidCross`, calculado uma vez por clone):
+
+- Cada braço gira só no ombro e fica quase horizontal à frente do peito, apontando para o lado oposto. A inclinação para baixo é de 4° no braço esquerdo e 9° no direito.
+- A rotação mantém as faces do bloco alinhadas: frente do braço para a frente, largura na vertical. A rotação mínima deixava o braço "de quina" e fazia ele atravessar o torso.
+- O pivô do ombro avança só o necessário para a borda de trás do braço ficar à frente do peito (`chestFront`), com limite de 1,6 espessura.
+- O braço esquerdo fica uma espessura acima do direito e um pouco à frente, para os dois não se atravessarem.
+- No Rasengan, a rotação interpola até a pose de ataque e o deslocamento do ombro vai a zero. No fim do ataque, a pose cruzada volta exatamente igual, porque o cálculo não depende do tempo.
+
+**Validação offline** (`python Testes/validar_pose_r6.py`): porta em NumPy da mesma matemática, com teste SAT entre caixas orientadas.
+
+- R6 padrão: PASS.
+- 729/729 proporções de corpo blocado sem interpenetração (braço×torso, braço×cabeça, braço×braço).
+- Aviso em 108 proporções (braço curto e torso largo): a mão não passa da linha média. É limite físico do comprimento do braço.
+- O ombro pode ficar até 0,75 unidade R6 à frente do peito. **Visto de lado, pode aparecer uma folga no ombro.** É o custo de cruzar braços rígidos sem atravessar o corpo, igual às poses R6 clássicas. A capa pode disfarçar.
+- **Transição do Rasengan** (R6 padrão, passos de 0,05 s): a pose de ataque em si, que já existia na v0.11.1, atravessa o ombro e o topo do torso em até ~0,4 unidade R6. Com braços caídos (v0.11.1), a medida dá até 0,42. Na ida da pose cruzada para o ataque (~0,6–0,9 s) e na volta (~3,9–4,1 s) acontece também:
+  - um braço atravessar o outro, em até 0,47 unidade;
+  - o torso atravessado em até 0,53 unidade.
+  Isso acontece durante a câmera cinematográfica. Corrigir exige reordenar a curva (primeiro recuar o braço, depois girar) ou mudar a pose de ataque; fica para depois da conferência visual.
+- Se o modelo tiver peças de antebraço/mão sem mapeamento, o status ganha o sufixo `PEÇAS DE ANTEBRAÇO/MÃO SEM MAPEAMENTO: MAPEAR PARA IK`. Mapeá-las (seção "Braços cruzados" de `CORRECOES_V111.md`) ativa o IK de dois segmentos no lugar desta pose.
+- O teste não executa o Luau: confere a matemática portada para Python sobre um corpo R6 ideal, não o código no motor.
+- **Não verificado:** parse e checagem de tipos `--!strict` do Luau novo (`export type Cross`, `CFrame.fromMatrix`, função pública com o tipo local `Joint`). `build_imports --check` só valida o XML. Falta o `luau-analyze`.
+- **Não verificado no asset real:** `torsoHalf` e `chestFront` vêm do grupo "Torso", que recebe toda peça não classificada (bolsas, cinto, pergaminho sem nome). Isso pode inflar o avanço do ombro até o limite de 1,6 espessura.
+
+**Para conferir no Studio** (Play, cliente):
+
+1. Na Saída, confira se o aviso do Naruto mostra o novo status. Se mostrar `MALHAS SEM BRAÇOS SEPARADOS`, os braços não estão separados no modelo e esta pose não se aplica.
+2. Olhe o Naruto de frente, de lado e de cima: braços cruzados, sem atravessar torso, capa ou pergaminho.
+3. Rode o Rasengan e confira se a pose cruzada volta no fim.
+4. Rode os testes `TestsOrientacao.run()` e `TestsCinematica.run()`. O retorno exato da pose depois do ataque continua sendo verificado.
+5. Se a frente ainda estiver errada, a pose fica cruzada **nas costas**. Calibre `AnimeFront` antes (seção 3.2) e apague a cópia antiga em `ReplicatedStorage` (seção 3.3).
