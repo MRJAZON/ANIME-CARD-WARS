@@ -35,7 +35,7 @@ def rigid_cross(sx, sy, sz, length, torso_half, chest_front, t, h):
         front = front / np.linalg.norm(front)
         up = -d
         R = np.column_stack([np.cross(up, front), up, front])
-        out[side] = (s, d, np.array([0, -down, forward]), R)
+        out[side] = (s, d, np.array([0, -down, forward]), R, np.array([sign * t * .3, 0, t * .3]))
     return out
 
 
@@ -112,6 +112,11 @@ def slerp(A, B, a):
     return matrix(q / np.linalg.norm(q))
 
 
+def arm_weight(side, arms):
+    """Porta do peso por braço do NarutoRig: direito sai primeiro, esquerdo depois."""
+    return smooth(arms / .5) if side == "Right" else smooth((arms - .5) / .5)
+
+
 def attack_dir(side, thrust):
     if side == "Right":
         a, b = np.array([.28, -.37, .89]), np.array([.08, .02, 1])
@@ -134,13 +139,14 @@ def check(arm_w, arm_d, arm_len, torso_w, torso_d, torso_h, age=None):
     t = min(max(aw, ad, H * .06), H * .24)
     poses = rigid_cross(sx, top, 0.0, al, torso_half, chest_front, t, H)
     arms = {}
-    for side, (s, d, off, R) in poses.items():
+    for side, (s, d, off, R, atk) in poses.items():
         assert np.allclose(R @ np.array([0, -1, 0]), d) and abs(np.linalg.det(R) - 1) < 1e-9
         if age is not None:
             # Transição do Rasengan: rotação por slerp, deslocamento do ombro some com "arms".
             arms_w, thrust = sample(age)
-            R = slerp(R, aim(np.array([0, -1, 0]), attack_dir(side, thrust)), arms_w)
-            off = off * (1 - arms_w)
+            w = arm_weight(side, arms_w)
+            R = slerp(R, aim(np.array([0, -1, 0]), attack_dir(side, thrust)), w)
+            off = off * (1 - w ** 4) + atk * w
         pivot = s + off
         center = pivot + R @ np.array([0, -al / 2, 0])
         tip = pivot + R @ np.array([0, -al, 0])
@@ -180,20 +186,22 @@ def penetration(c1, R1, e1, c2, R2, e2):
     return max(0.0, best)
 
 
-def transition_depths():
+def transition_depths(arm_w=1.0, arm_d=1.0, arm_len=2.0, torso_w=2.0, torso_d=1.0):
     k = H / 5
-    tw, td, th, aw, al = 2 * k, k, 2 * k, k, 2 * k
+    tw, td, th = torso_w * k, torso_d * k, 2 * k
+    aw, ad, al = arm_w * k, arm_d * k, arm_len * k
     I = np.eye(3)
     torso = (np.array([0, 2 * k + th / 2, 0]), I, np.array([tw / 2, th / 2, td / 2]))
     head = (np.array([0, 2 * k + th + k / 2, 0]), I, np.array([k, k / 2, k / 2]))
-    poses = rigid_cross(tw / 2 + aw / 2, 2 * k + th, 0.0, al, tw / 2, td / 2, min(max(aw, H * .06), H * .24), H)
+    poses = rigid_cross(tw / 2 + aw / 2, 2 * k + th, 0.0, al, tw / 2, td / 2, min(max(aw, ad, H * .06), H * .24), H)
     worst = {}
     for i in range(int(CINE["duration"] / .05) + 1):
         age = i * .05; arms_w, thrust = sample(age); boxes = {}
-        for side, (s, d, off, R) in poses.items():
-            Rm = slerp(R, aim(np.array([0, -1, 0]), attack_dir(side, thrust)), arms_w)
-            pivot = s + off * (1 - arms_w)
-            boxes[side] = (pivot + Rm @ np.array([0, -al / 2, 0]), Rm, np.array([aw / 2, al / 2, aw / 2]))
+        for side, (s, d, off, R, atk) in poses.items():
+            w = arm_weight(side, arms_w)
+            Rm = slerp(R, aim(np.array([0, -1, 0]), attack_dir(side, thrust)), w)
+            pivot = s + off * (1 - w ** 4) + atk * w
+            boxes[side] = (pivot + Rm @ np.array([0, -al / 2, 0]), Rm, np.array([aw / 2, al / 2, ad / 2]))
             for name, box in (("torso", torso), ("cabeça", head)):
                 dp = penetration(*boxes[side], *box) / k
                 if dp > worst.get(f"{side}×{name}", (0, 0))[0]:
@@ -235,8 +243,19 @@ def main():
     # interpenetração (aviso, não falha). A pose de ataque já existia na v0.11.1 e
     # atravessa o ombro por si só; aqui se mede também a ida e a volta da pose cruzada.
     worst = transition_depths()
-    for name, (dp, age) in sorted(worst.items()):
+    deep = {n: x for n, x in worst.items() if x[0] > 1e-3}
+    if not deep:
+        print(f"Transição do Rasengan (R6 padrão, {int(CINE['duration'] / .05) + 1} instantes): sem interpenetração.")
+    for name, (dp, age) in sorted(deep.items()):
         print(f"Aviso transição: {name} até {dp:.2f} unidades R6 (t={age:.2f}s)")
+    assert not deep, "transição do R6 padrão com interpenetração"
+    # Demais proporções: pior caso informado (aviso).
+    pior, caso = 0.0, None
+    for case in itertools.product((0.8, 1.0, 1.2), (0.8, 1.0, 1.2), (1.8, 2.0, 2.3), (1.8, 2.0, 2.4), (0.8, 1.0, 1.3)):
+        dp = max((x[0] for x in transition_depths(*case).values()), default=0.0)
+        if dp > pior:
+            pior, caso = dp, case
+    print(f"Aviso transição, 243 proporções: pior interpenetração {pior:.2f} unidades R6 em {caso}.")
     assert check(1, 1, 2, 2, 1, 2)[0] == [], "R6 padrão deve passar"
     print("R6 padrão (braço 1x2x1, torso 2x2x1): PASS")
 

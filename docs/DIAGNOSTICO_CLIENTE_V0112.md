@@ -122,10 +122,12 @@ Não há checagem de tipos `--!strict` real: os validadores adaptam Luau para Lu
 - 729/729 proporções de corpo blocado sem interpenetração (braço×torso, braço×cabeça, braço×braço).
 - Aviso em 108 proporções (braço curto e torso largo): a mão não passa da linha média. É limite físico do comprimento do braço.
 - O ombro pode ficar até 0,75 unidade R6 à frente do peito. **Visto de lado, pode aparecer uma folga no ombro.** É o custo de cruzar braços rígidos sem atravessar o corpo, igual às poses R6 clássicas. A capa pode disfarçar.
-- **Transição do Rasengan** (R6 padrão, passos de 0,05 s): a pose de ataque em si, que já existia na v0.11.1, atravessa o ombro e o topo do torso em até ~0,4 unidade R6. Com braços caídos (v0.11.1), a medida dá até 0,42. Na ida da pose cruzada para o ataque (~0,6–0,9 s) e na volta (~3,9–4,1 s) acontece também:
-  - um braço atravessar o outro, em até 0,47 unidade;
-  - o torso atravessado em até 0,53 unidade.
-  Isso acontece durante a câmera cinematográfica. Corrigir exige reordenar a curva (primeiro recuar o braço, depois girar) ou mudar a pose de ataque; fica para depois da conferência visual.
+- **Transição do Rasengan** (R6 padrão, 91 instantes de 0,05 s): **sem interpenetração** depois do ajuste. Antes do ajuste, a pose de ataque herdada da v0.11.1 já atravessava o ombro em ~0,4 unidade, e a ida e a volta da pose cruzada somavam um braço atravessando o outro (0,47).
+  O ajuste vale só para braços rígidos; o IK com antebraço não mudou:
+  - os braços descruzam em sequência: o direito (de baixo, que faz o Rasengan) sai primeiro e volta por último, e o esquerdo (de cima) sai depois e volta primeiro;
+  - o deslocamento do ombro da pose cruzada recua devagar (quarta potência);
+  - durante o ataque, o ombro fica 0,3 espessura para fora e 0,3 para a frente.
+  Nas outras 243 proporções testadas, o pior caso ainda atravessa 0,22 unidade (braço fino, profundo e longo, com torso estreito).
 - Se o modelo tiver peças de antebraço/mão sem mapeamento, o status ganha o sufixo `PEÇAS DE ANTEBRAÇO/MÃO SEM MAPEAMENTO: MAPEAR PARA IK`. Mapeá-las (seção "Braços cruzados" de `CORRECOES_V111.md`) ativa o IK de dois segmentos no lugar desta pose.
 - O teste não executa o Luau: confere a matemática portada para Python sobre um corpo R6 ideal, não o código no motor.
 - **Não verificado:** parse e checagem de tipos `--!strict` do Luau novo (`export type Cross`, `CFrame.fromMatrix`, função pública com o tipo local `Joint`). `build_imports --check` só valida o XML. Falta o `luau-analyze`.

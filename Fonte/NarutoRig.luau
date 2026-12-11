@@ -10,7 +10,7 @@ local rot=CFrame.Angles
 type Piece={part:BasePart,rest:CFrame}
 type Joint={name:string,pivot:Vector3,pieces:{Piece},parent:string?,direction:Vector3,length:number,world:CFrame}
 -- Pose cruzada de braço rígido: direção do braço e deslocamento do pivô do ombro, ambos no espaço do torso.
-export type Cross={dir:Vector3,rot:CFrame,offset:Vector3}
+export type Cross={dir:Vector3,rot:CFrame,offset:Vector3,attackOffset:Vector3}
 export type Rig={model:Model,root:BasePart,joints:{[string]:Joint},scale:number,height:number,chestFront:number,status:string,available:boolean,base:CFrame,handPoint:Vector3,handAttachment:Attachment?,frontSource:string,articulated:boolean,rigid:boolean,cross:{[string]:Cross}}
 local jointNames={"Torso","Head","LeftUpperArm","LeftLowerArm","RightUpperArm","RightLowerArm","LeftLeg","RightLeg","Cape","Root"}
 local recognized:{[string]:boolean}={}
@@ -115,7 +115,9 @@ function N.rigidCross(joints:{[string]:Joint},h:number,torsoHalf:number,chestFro
   local up=-dir
   local aligned=CFrame.fromMatrix(Vector3.zero,up:Cross(front),up,front)
   -- O repouso do braço pode não ser exatamente vertical: leva-o primeiro para baixo.
-  result[side]={dir=dir,rot=aligned*aim(u.direction,V(0,-1,0)),offset=V(0,-down,forward)}
+  -- No ataque o ombro fica um pouco para fora e para a frente: a pose de ataque gira o
+  -- braço rígido em torno do topo e, sem isso, a quina interna entra no torso.
+  result[side]={dir=dir,rot=aligned*aim(u.direction,V(0,-1,0)),offset=V(0,-down,forward),attackOffset=V(sign*t*.3,0,t*.3)}
  end
  return result
 end
@@ -295,13 +297,20 @@ function N.pose(r:Rig,base:CFrame,t:number,age:number?,hurt:number)
   -- Cotovelos à frente do peito, mãos dirigidas ao braço oposto.
   -- Braço rígido (sem antebraço): cruza só pelo ombro, sem simular dobra inexistente.
   local crossUpper,crossLower=crossed(r,side)
-  -- Braço rígido: usa a pose cruzada pelo ombro; o deslocamento some durante o ataque.
+  -- Braço rígido: usa a pose cruzada pelo ombro e um deslocamento próprio no ataque.
   local shoulderOffset=Vector3.zero
   local rigidPose=if r.rigid then r.cross[side] else nil
-  if rigidPose then shoulderOffset=rigidPose.offset*(1-attack) end
+  -- Peso do ataque por braço. Braço rígido descruza em sequência: o direito (de baixo)
+  -- sai primeiro e volta por último; o esquerdo (de cima) sai depois e volta primeiro.
+  -- O deslocamento cruzado recua devagar (quarta potência) para não atravessar o peito.
+  local armWeight=attack
+  if rigidPose then
+   armWeight=if side=="Right" then Cine.smooth(attack/.5) else Cine.smooth((attack-.5)/.5)
+   shoulderOffset=rigidPose.offset*(1-armWeight^4)+rigidPose.attackOffset*armWeight
+  end
   local attackUpper=if side=="Right" then V(.28,-.37,.89):Lerp(V(.08,.02,1),thrust) else V(-.23,-.78,.54)
   local attackLower=if side=="Right" then V(.12,.34,.94):Lerp(V(0,0,1),thrust) else V(-.36,.2,.84)
-  local armRot=if rigidPose then rigidPose.rot:Lerp(aim(upper.direction,attackUpper),attack) else aim(upper.direction,crossUpper:Lerp(attackUpper,attack))
+  local armRot=if rigidPose then rigidPose.rot:Lerp(aim(upper.direction,attackUpper),armWeight) else aim(upper.direction,crossUpper:Lerp(attackUpper,attack))
   local uRot=armRot*rot(breath*.012,0,0)
   place(side.."UpperArm",uRot,shoulderOffset)
   -- Direção do antebraço em espaço do torso; pivô acompanha o cotovelo.
