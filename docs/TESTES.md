@@ -85,3 +85,17 @@ No Play, com a mesa do duelo fechada, rode `TestsVisaoEstrategica` na barra de c
 local f = game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111
 print(table.concat(require(f.TestsVisaoEstrategica).run(), "\n"))
 ```
+
+## v0.12 (cliente, registro visual)
+
+`TestsCatalogoVisual` confere o registro visual (`CatalogoVisual`) e a fachada `TropasAnime`. Não precisa do asset do Naruto e não cria nada na cena; roda no modo Edição ou no cliente de um Play. Falha se:
+
+- uma carta com `visual` não tiver item no registro;
+- um item tiver problema: campo desconhecido ou do catálogo lógico, chave desconhecida (pose, retrato, rig, frente, cinemática, animação), efeito de ataque que não existe em `AtaquesAnime`, AssetId no lugar de uma chave de som ou valor fora dos limites;
+- o Naruto não tiver os valores de hoje (2,6 studs, braços cruzados, respiração de 3,6 s, retrato em busto, contorno);
+- o validador aceitar um dos itens ruins que o teste monta, ou a fachada não separar um item ruim de um válido.
+
+```lua
+local f = game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111
+print(table.concat(require(f.TestsCatalogoVisual).run(), "\n"))
+```

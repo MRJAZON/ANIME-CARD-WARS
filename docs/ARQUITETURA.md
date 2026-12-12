@@ -85,3 +85,8 @@ A lógica de partida continua em Regras e no servidor. Cinematica define os peso
 ## v0.11.1
 
 `OrientacaoPersonagem` resolve a frente importada antes de `NarutoRig` capturar as juntas. `Retrato3D` reutiliza a frente do rig com câmera dedicada. `Avatares` normaliza o corpo a 11,7 studs sem incluir acessórios na escala e `Mesa3D` recompõe a perspectiva. O servidor e o RPC da v0.11 permanecem os mesmos. Veja [calibração](CORRECOES_V111.md).
+
+
+## v0.12 (fase 1, registro visual)
+
+`CatalogoVisual` é o registro visual dos personagens: modelo, rig esperado, frente, pose, efeito de ataque, retrato, contorno, altura, respiração, sons (só chaves lógicas) e cinemática, sem nenhum campo de combate. Não depende de outros módulos. `TropasAnime` monta a fachada a partir dele, confere o efeito de ataque em `AtaquesAnime` e ignora, com aviso, um item inválido. Até a fase 3 o jogo lê só `asset` e `attack`; os outros campos registram os valores que o `NarutoRig`, o `Retrato3D` e a `CameraAtaque` ainda usam fixos. Veja [PLANO_V012.md](PLANO_V012.md).

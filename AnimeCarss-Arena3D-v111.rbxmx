@@ -5374,17 +5374,53 @@ return N
       <Properties>
         <string name="Name">TropasAnime</string>
         <ProtectedString name="Source">--!strict
--- Registro visual extensível; não altera regras ou resultados da partida.
+-- Fachada do registro visual para Figuras, Mao3D, Mesa3D e Retrato3D. Os itens vêm do CatalogoVisual;
+-- aqui entra só o que depende do cliente: o efeito de ataque (AtaquesAnime) e a linha de tempo
+-- (Cinematica). Não altera regras ou resultados da partida.
 local RS=game:GetService("ReplicatedStorage")
 local Cards=require(script.Parent.CardCatalog).cards
 local N=require(script.Parent.NarutoRig)
-local A={}
 local Cine=require(script.Parent.Cinematica)
+local Catalogo=require(script.Parent.CatalogoVisual)
+local Attacks=require(script.Parent.AtaquesAnime)
+local A={}
 export type Rig=N.Rig
-export type Visual={key:string,asset:string,attack:string,duration:number,impact:number}
-local catalog:{[string]:Visual}={
- NarutoSage={key="NarutoSage",asset="Naruto_Sage_R6",attack="Rasengan",duration=Cine.duration,impact=Cine.impact},
-}
+-- duration e impact vêm da linha de tempo compartilhada até existir uma cinemática por personagem.
+-- data é o item completo do registro; os outros campos dele só passam a ser lidos na fase 3.
+export type Visual={key:string,asset:string,attack:string,duration:number,impact:number,data:Catalogo.Personagem}
+-- Problemas de um item: os do registro e o efeito de ataque, que só o cliente conhece.
+function A.problems(key:string,entry:any):{string}
+ local list=Catalogo.problems(key,entry)
+ local attack=if typeof(entry)=="table" then entry.attack else nil
+ if typeof(attack)=="string" and attack~="" and not Attacks.supports(attack) then
+  table.insert(list,key..": o efeito de ataque '"..attack.."' não existe em AtaquesAnime")
+ end
+ return list
+end
+-- Monta a tabela da fachada. Um item com problema fica de fora, e as cartas dele usam a figura
+-- genérica, como uma carta sem registro; os problemas voltam na lista. Nada aqui interrompe o jogo.
+function A.build(entries:{[string]:any}):({[string]:Visual},{string})
+ local result:{[string]:Visual}={};local problems:{string}={}
+ for key,entry in pairs(entries) do
+  local list=A.problems(key,entry)
+  if #list==0 then
+   result[key]={key=key,asset=entry.asset,attack=entry.attack,duration=Cine.duration,impact=Cine.impact,data=entry}
+  else
+   for _,p in ipairs(list) do table.insert(problems,p) end
+   table.insert(problems,key..": item ignorado; as cartas dele usam a figura genérica")
+  end
+ end
+ return result,problems
+end
+local catalog,problems=A.build(Catalogo.entries)
+for _,p in ipairs(problems) do warn("[ANIME] Registro visual: "..p) end
+local reported:{[string]:boolean}={}
+for id,c in pairs(Cards) do
+ local v=c.visual
+ if v and not catalog[v] and not reported[v] then
+  reported[v]=true;warn("[ANIME] Registro visual: a carta "..id.." aponta para '"..v.."', que não está no registro; ela usa a figura genérica.")
+ end
+end
 function A.definition(id:string):Visual?
  local c=Cards[id];return if c and c.visual then catalog[c.visual] else nil
 end
@@ -6464,6 +6500,277 @@ function M.run():{string}
  return report
 end
 
+return M
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXCatalogoVisual">
+      <Properties>
+        <string name="Name">CatalogoVisual</string>
+        <ProtectedString name="Source">--!strict
+-- Registro visual dos personagens (v0.12, ETAPA 02): como cada tropa especial aparece, nunca como ela
+-- luta. Custo, ataque, vida e habilidades ficam no catálogo lógico (CardCatalog), que liga a carta a
+-- este registro pelo campo `visual`. O módulo não depende de nenhum outro, para poder ser
+-- compartilhado com o servidor se a fase 5 precisar da lista de modelos aprovados.
+--
+-- Fase 1 (atual): o registro é a fonte de `asset` e `attack` da fachada TropasAnime. Os outros campos
+-- já descrevem o personagem com os valores de hoje, mas só passam a ser lidos na fase 3; até lá, o
+-- NarutoRig, o Retrato3D e a CameraAtaque usam os mesmos valores fixos. Veja docs/PLANO_V012.md.
+local C={}
+
+export type Respiracao={amplitude:number,period:number}
+export type Personagem={
+ key:string,            -- ID visual; CardCatalog.cards[id].visual aponta para ele
+ asset:string,          -- nome do Model em ReplicatedStorage/Assets/Troops/&lt;key&gt;/Model
+ rig:string,            -- chave de C.rigs: como os braços do modelo se movem
+ front:string,          -- chave de C.fronts: como a frente vem marcada no modelo
+ idle:string,           -- chave de C.poses
+ attack:string,         -- chave do efeito em AtaquesAnime (texto), nunca um valor de dano
+ portrait:string,       -- chave de C.portraits
+ outline:boolean,       -- contorno preto (Highlight "AnimeCardsOutline")
+ height:number?,        -- altura-alvo em studs; nil usa C.defaults.height
+ breathing:Respiracao?, -- amplitude multiplica a respiração de hoje; nil usa C.defaults.breathing
+ summon:string?,        -- chaves de C.animations; nil usa a animação genérica da Mesa3D
+ hurt:string?,
+ death:string?,
+ sounds:{[string]:string}?, -- momento (C.soundMoments) para a chave lógica do som; nunca um AssetId
+ cinematic:string?,     -- chave de C.cinematics; nil usa C.defaults.cinematic
+}
+
+-- Chaves conhecidas. Cada uma descreve um comportamento que já existe no cliente; uma chave nova só
+-- entra aqui junto com o código que a implementa.
+local rigs:{[string]:string}={
+ rigidoR6="Braços rígidos R6, sem cotovelo: cruzam pelo ombro (NarutoRig)",
+ articulado="Braço e antebraço separados nos dois lados: IK de dois segmentos (NarutoRig)",
+ estatico="Sem braços separados: o corpo respira e inclina no ataque, os braços não se movem (NarutoRig)",
+}
+local fronts:{[string]:string}={
+ AnimeFront="Attachment AnimeFront com o LookVector saindo do peito (OrientacaoPersonagem, 1ª opção)",
+ AnimeYawDegrees="Atributo numérico AnimeYawDegrees no modelo (OrientacaoPersonagem, 2ª opção)",
+}
+local poses:{[string]:string}={
+ BracosCruzados="Braços cruzados à frente do peito (NarutoRig)",
+}
+local portraits:{[string]:string}={
+ Busto="Cabeça, torso e braços, giro de 12°, FOV 31 (Retrato3D)",
+}
+local cinematics:{[string]:string}={
+ Padrao="Linha de tempo da Cinematica (4,5 s, impacto em 3,2 s) e CameraAtaque com dois sujeitos",
+}
+-- Nenhuma animação de invocação, dano ou eliminação por personagem existe ainda.
+local animations:{[string]:string}={}
+local soundMoments:{[string]:string}={
+ invocacao="Invocação",ataque="Ataque",impacto="Impacto",dano="Dano recebido",eliminacao="Eliminação",
+}
+C.rigs=rigs;C.fronts=fronts;C.poses=poses;C.portraits=portraits;C.cinematics=cinematics
+C.animations=animations;C.soundMoments=soundMoments
+
+-- Valores de hoje, fixos no NarutoRig e na Cinematica até a fase 3.
+local defaultBreathing:Respiracao={amplitude=1,period=3.6}
+C.defaults={height=2.6,breathing=defaultBreathing,cinematic="Padrao"}
+-- Limites de sanidade, não artísticos: a calibração com o modelo real é da fase 4.
+C.limits={height={1.5,4},amplitude={0,2},period={1,10}}
+
+local entries:{[string]:Personagem}={
+ NarutoSage={
+  key="NarutoSage",asset="Naruto_Sage_R6",
+  -- rig e front dizem o que o modelo deve ter. O NarutoRig ainda detecta o rig pela geometria e o
+  -- OrientacaoPersonagem ainda aceita outros métodos; a confirmação com o asset é da fase 4.
+  rig="rigidoR6",front="AnimeFront",
+  idle="BracosCruzados",attack="Rasengan",portrait="Busto",outline=true,
+  height=2.6,breathing={amplitude=1,period=3.6},cinematic="Padrao",
+ },
+}
+C.entries=entries
+
+local fields:{[string]:boolean}={}
+for _,f in ipairs({"key","asset","rig","front","idle","attack","portrait","outline","height","breathing","summon","hurt","death","sounds","cinematic"}) do fields[f]=true end
+-- Nomes do catálogo lógico e do combate. Qualquer campo fora da lista acima já é recusado; esta lista
+-- só deixa a mensagem mais clara.
+local logic:{[string]:boolean}={}
+for _,f in ipairs({"atk","pv","cost","mana","power","health","hp","damage","dano","vida","custo","skill","habilidade","minRound","producer","category","role","world","from"}) do logic[f]=true end
+
+local function range(r:{number}):string return string.format("entre %g e %g",r[1],r[2]) end
+local function within(v:any,r:{number}):boolean
+ return typeof(v)=="number" and v==v and v&gt;=r[1] and v&lt;=r[2]
+end
+
+-- Problemas de um item, um texto por problema; lista vazia quando o item é válido. Não confere se o
+-- efeito de ataque existe: isso é do cliente (TropasAnime.problems, com AtaquesAnime).
+function C.problems(key:string,entry:any):{string}
+ local list:{string}={}
+ local function add(s:string) table.insert(list,key..": "..s) end
+ if typeof(entry)~="table" then add("o item não é uma tabela");return list end
+ for field in pairs(entry) do
+  if typeof(field)~="string" then add("campo com nome que não é texto")
+  elseif logic[field] then add("o campo '"..field.."' é do catálogo lógico ou do combate e não pertence ao registro visual (fica no CardCatalog)")
+  elseif not fields[field] then add("campo desconhecido '"..field.."'") end
+ end
+ local function text(field:string):string?
+  local v=entry[field]
+  if typeof(v)~="string" or v=="" then add("'"..field.."' precisa ser um texto não vazio");return nil end
+  return v
+ end
+ local own=text("key")
+ if own and own~=key then add("'key' ("..own..") difere da chave do item no registro") end
+ text("asset")
+ local function known(field:string,set:{[string]:string},optional:boolean)
+  local v=entry[field]
+  if v==nil and optional then return end
+  if typeof(v)~="string" then add("'"..field.."' precisa ser uma chave (texto)")
+  elseif not set[v] then add("'"..field.."' = '"..v.."' não é uma chave conhecida") end
+ end
+ known("rig",rigs,false);known("front",fronts,false);known("idle",poses,false);known("portrait",portraits,false)
+ known("cinematic",cinematics,true)
+ known("summon",animations,true);known("hurt",animations,true);known("death",animations,true)
+ local attack=entry.attack
+ if typeof(attack)~="string" or attack=="" then add("'attack' precisa ser a chave de um efeito (texto), nunca um valor de dano") end
+ if typeof(entry.outline)~="boolean" then add("'outline' precisa ser verdadeiro ou falso") end
+ local height=entry.height
+ if height~=nil and not within(height,C.limits.height) then add("'height' precisa ser um número "..range(C.limits.height).." (studs)") end
+ local breathing=entry.breathing
+ if breathing~=nil then
+  if typeof(breathing)~="table" then add("'breathing' precisa ser uma tabela {amplitude, period}")
+  else
+   for f in pairs(breathing) do
+    if f~="amplitude" and f~="period" then add("'breathing' tem o campo desconhecido '"..tostring(f).."'") end
+   end
+   if not within(breathing.amplitude,C.limits.amplitude) then add("'breathing.amplitude' precisa ser um número "..range(C.limits.amplitude)) end
+   if not within(breathing.period,C.limits.period) then add("'breathing.period' precisa ser um número "..range(C.limits.period).." (segundos)") end
+  end
+ end
+ local sounds=entry.sounds
+ if sounds~=nil then
+  if typeof(sounds)~="table" then add("'sounds' precisa ser uma tabela de momento para chave lógica")
+  else
+   for moment,value in pairs(sounds) do
+    if typeof(moment)~="string" or not soundMoments[moment] then add("'sounds' tem o momento desconhecido '"..tostring(moment).."'")
+    elseif typeof(value)~="string" or value=="" then add("'sounds."..moment.."' precisa ser uma chave lógica (texto)")
+    elseif string.find(value,"://",1,true) or string.match(value,"^%d+$") then
+     add("'sounds."..moment.."' parece um AssetId; use uma chave lógica (IDs reais só com aprovação do responsável)")
+    end
+   end
+  end
+ end
+ return list
+end
+return C
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXTestsCatalogoVisual">
+      <Properties>
+        <string name="Name">TestsCatalogoVisual</string>
+        <ProtectedString name="Source">--!strict
+-- Teste do registro visual (CatalogoVisual) e da fachada TropasAnime. Não depende do asset do Naruto
+-- e não cria nada na cena: roda no modo Edição (barra de comandos) ou no cliente de um Play.
+local Cards=require(script.Parent.CardCatalog).cards
+local C=require(script.Parent.CatalogoVisual)
+local A=require(script.Parent.TropasAnime)
+local Cine=require(script.Parent.Cinematica)
+local M={}
+local function has(list:{string},piece:string):boolean
+ for _,s in ipairs(list) do if string.find(s,piece,1,true) then return true end end
+ return false
+end
+local function copy(t:{[string]:any}):{[string]:any}
+ local r:{[string]:any}={}
+ for k,v in pairs(t) do r[k]=v end
+ return r
+end
+function M.run():{string}
+ local result:{string}={}
+ -- 1. Todo item do registro é válido, inclusive o efeito de ataque.
+ local count=0
+ for key,entry in pairs(C.entries) do
+  local list=A.problems(key,entry)
+  assert(#list==0,table.concat(list,"; "))
+  count+=1
+ end
+ assert(count&gt;0,"registro vazio")
+ table.insert(result,string.format("Registro: %d item(ns), todos válidos e com o efeito de ataque em AtaquesAnime",count))
+ -- 2. Toda carta com visual tem item, e a fachada devolve esse item com a linha de tempo compartilhada.
+ local used:{[string]:number}={};local total=0
+ for id,card in pairs(Cards) do
+  local visual=card.visual
+  if visual then
+   local d=A.definition(id)
+   assert(d,id.." aponta para o visual '"..visual.."', que não está no registro")
+   assert(d.key==visual and d.data==C.entries[visual],id..": a fachada devolveu outro item")
+   assert(d.asset==d.data.asset and d.attack==d.data.attack,id..": asset ou ataque diferentes do registro")
+   assert(d.duration==Cine.duration and d.impact==Cine.impact,id..": linha de tempo diferente da Cinematica")
+   used[visual]=(used[visual] or 0)+1;total+=1
+  else
+   assert(A.definition(id)==nil,id.." não tem visual, mas a fachada devolveu um item")
+  end
+ end
+ assert(total&gt;0,"nenhuma carta usa o registro")
+ local usage:{string}={}
+ for key in pairs(C.entries) do table.insert(usage,string.format("%s em %d carta(s)",key,used[key] or 0)) end
+ table.sort(usage)
+ table.insert(result,string.format("Cartas com visual: %d, todas com item (%s)",total,table.concat(usage,", ")))
+ -- 3. Nenhum campo do catálogo lógico no registro. Os nomes vêm das cartas reais, não de uma lista fixa.
+ local logic:{[string]:boolean}={};local names:{string}={}
+ for _,card in pairs(Cards) do
+  for field in pairs(card :: any) do
+   if not logic[field] then logic[field]=true;table.insert(names,field) end
+  end
+ end
+ table.sort(names)
+ for key,entry in pairs(C.entries) do
+  for _,field in ipairs(names) do assert((entry :: any)[field]==nil,key.." tem o campo lógico '"..field.."'") end
+ end
+ table.insert(result,string.format("Nenhum dos %d campos do catálogo lógico aparece no registro (%s)",#names,table.concat(names,", ")))
+ -- 4. Naruto migrado com os valores de hoje, que o NarutoRig, o Retrato3D e a CameraAtaque ainda usam fixos.
+ local n=assert(C.entries.NarutoSage,"NarutoSage fora do registro")
+ assert(n.key=="NarutoSage" and n.asset=="Naruto_Sage_R6" and n.attack=="Rasengan","Naruto: chave, asset ou ataque mudaram")
+ assert(n.idle=="BracosCruzados" and n.portrait=="Busto" and n.outline==true and n.cinematic=="Padrao","Naruto: pose, retrato, contorno ou cinemática mudaram")
+ local b=assert(n.breathing,"Naruto sem respiração")
+ assert(n.height==2.6 and b.amplitude==1 and b.period==3.6,"Naruto: altura ou respiração diferentes de hoje")
+ assert(n.summon==nil and n.hurt==nil and n.death==nil and n.sounds==nil,"Naruto: animação ou som específico sem implementação")
+ assert(n.height==C.defaults.height and b.period==C.defaults.breathing.period and n.cinematic==C.defaults.cinematic)
+ table.insert(result,"Naruto com os valores de hoje: 2,6 studs, braços cruzados, respiração de 3,6 s, retrato em busto, contorno, cinemática padrão")
+ -- 5. O validador recusa itens ruins; cada caso muda uma cópia do Naruto em um ponto.
+ local base=copy(n :: any)
+ assert(#A.problems("NarutoSage",base)==0,"a cópia do Naruto deveria ser válida")
+ local rejected=0
+ local function rejects(label:string,change:({[string]:any})-&gt;(),piece:string)
+  local t=copy(base);change(t)
+  local list=A.problems("NarutoSage",t)
+  assert(has(list,piece),"o validador aceitou "..label.." (esperava '"..piece.."'; recebeu: "..table.concat(list,"; ")..")")
+  rejected+=1
+ end
+ for _,field in ipairs(names) do rejects("o campo lógico "..field,function(t) t[field]=1 end,"'"..field.."'") end
+ rejects("ataque numérico",function(t) t.attack=5 end,"'attack' precisa ser a chave de um efeito")
+ rejects("ataque inexistente",function(t) t.attack="Chidori" end,"não existe em AtaquesAnime")
+ rejects("campo com erro de digitação",function(t) t.atack="Rasengan" end,"campo desconhecido 'atack'")
+ rejects("pose desconhecida",function(t) t.idle="BracoCruzado" end,"'idle' = 'BracoCruzado'")
+ rejects("retrato desconhecido",function(t) t.portrait="Rosto" end,"'portrait' = 'Rosto'")
+ rejects("rig desconhecido",function(t) t.rig="R15" end,"'rig' = 'R15'")
+ rejects("frente desconhecida",function(t) t.front="Palpite" end,"'front' = 'Palpite'")
+ rejects("cinemática desconhecida",function(t) t.cinematic="Lenta" end,"'cinematic' = 'Lenta'")
+ rejects("animação sem implementação",function(t) t.summon="Explosao" end,"'summon' = 'Explosao'")
+ rejects("item sem asset",function(t) t.asset=nil end,"'asset' precisa ser um texto")
+ rejects("chave trocada",function(t) t.key="Outro" end,"'key' (Outro)")
+ rejects("contorno em texto",function(t) t.outline="sim" end,"'outline'")
+ rejects("altura fora do limite",function(t) t.height=12 end,"'height'")
+ rejects("respiração sem período",function(t) t.breathing={amplitude=1,period=0} end,"'breathing.period'")
+ rejects("respiração com campo extra",function(t) t.breathing={amplitude=1,period=3.6,speed=2} end,"campo desconhecido 'speed'")
+ rejects("AssetId no som",function(t) t.sounds={ataque="rbxassetid://123"} end,"parece um AssetId")
+ rejects("número no som",function(t) t.sounds={ataque="12345"} end,"parece um AssetId")
+ rejects("momento de som desconhecido",function(t) t.sounds={grito="Rasengan.carga"} end,"momento desconhecido 'grito'")
+ assert(has(A.problems("NarutoSage","NarutoSage"),"não é uma tabela"),"o validador aceitou um item que não é tabela");rejected+=1
+ local withSound=copy(base);withSound.sounds={ataque="Rasengan.carga"}
+ assert(#A.problems("NarutoSage",withSound)==0,"o validador recusou uma chave lógica de som")
+ table.insert(result,string.format("Validador: recusa %d itens ruins (os %d campos lógicos, ataque numérico ou inexistente, chaves desconhecidas, AssetId no som, limites) e aceita uma chave lógica de som",rejected,#names))
+ -- 6. Na montagem da fachada, o item ruim fica de fora com aviso e o bom continua.
+ local bad=copy(base);bad.key="Ruim";bad.cost=2
+ local built,warnings=A.build({NarutoSage=n,Ruim=bad})
+ assert(built.NarutoSage and built.NarutoSage.data==n and built.Ruim==nil,"a montagem não separou o item ruim")
+ assert(has(warnings,"Ruim: item ignorado") and has(warnings,"'cost'"),"a montagem não avisou o motivo")
+ table.insert(result,"Montagem: item ruim fica de fora com aviso, o válido continua")
+ return result
+end
 return M
 </ProtectedString>
       </Properties>

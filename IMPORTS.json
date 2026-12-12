@@ -376,6 +376,16 @@
         "name": "TestsOrientacao",
         "class": "ModuleScript",
         "source": "TestsOrientacao.luau"
+      },
+      {
+        "name": "CatalogoVisual",
+        "class": "ModuleScript",
+        "source": "CatalogoVisual.luau"
+      },
+      {
+        "name": "TestsCatalogoVisual",
+        "class": "ModuleScript",
+        "source": "TestsCatalogoVisual.luau"
       }
     ]
   }
