@@ -321,12 +321,13 @@ O avatar real com o código anterior não foi medido em 591 px. Nas outras duas 
 - `TestsVisaoEstrategica`: os 224 casos matemáticos (em 159 a câmera fica mais perto que no ajuste centrado, até 21%) e a cena local com o bot e com o avatar real. O topo do rival ficou entre y 0,166 e 0,169 em 411 px (linha dos retratos em 0,151) e entre 0,083 e 0,084 em HD 1080 (linha em 0,065), em repouso, na derrota, na vitória e com foco. Nenhum ponto caiu sob os blocos do HUD.
 - `TestsVisuais`, `TestsInspecao` e `TestsPoseR6`: `true` nas duas janelas.
 - Análise de script: 0 erros e os mesmos 8 avisos.
-- Capturas em `ferramentas-studio/capturas`: `estrategica-placar-*` (bot e avatar real, em 411 e 591 px) e `estrategica-placar-tres-etapas.jpg`, com o avatar real em 411 px no código anterior, no `d9d0218` e agora.
+- Texto do placar: desenhado na vitrine com o mesmo componente do jogo (`AnimeUI.tile`, mesma posição e tamanho), pela barra de comandos. Em 1068×411, "Rodada 3 · Você" fica legível, e o caso mais longo, "Rodada 12 · Rival online", cabe com letras menores.
+- Capturas em `ferramentas-studio/capturas`: `estrategica-placar-*` (bot e avatar real, em 411 e 591 px; a do avatar real em 411 px tem o texto do placar) e `estrategica-placar-tres-etapas.jpg`, com o avatar real em 411 px no código anterior, no `d9d0218` e agora.
 
 **Não testado:**
 
-- O `Duelo.client` real: a vitrine desenha o placar só como bloco, e o texto de uma linha não foi visto.
+- O `Duelo.client` real: no Studio, os cliques do controle do computador não chegam aos botões do jogo, então o duelo não foi aberto. O placar foi visto só na vitrine, como descrito acima.
 - A reação a dano do rival e a recomposição da câmera quando o avatar do rival termina de carregar (como na seção 12).
 - Celulares.
 
-**Observado, sem mudança:** no Studio, a lista de jogadores do Roblox (`PlayerList`, aberta por padrão no canto superior direito) cobre o retrato do rival e "Aproximar", antes e depois desta mudança. O placar novo fica quase todo à esquerda dela; na janela de 1068 px de largura, ela cobre só a ponta direita do bloco, não o texto. O jogo não desliga essa lista hoje; fica para o HUD definitivo (ETAPA 05).
+**Observado, sem mudança:** no Studio, a lista de jogadores do Roblox (`PlayerList`, aberta por padrão no canto superior direito) cobre o retrato do rival e "Aproximar", antes e depois desta mudança. O placar novo fica quase todo à esquerda dela; na janela de 1068 px de largura, ela cobre a ponta direita do bloco e encosta no fim do texto. O jogo não desliga essa lista hoje; fica para o HUD definitivo (ETAPA 05).
