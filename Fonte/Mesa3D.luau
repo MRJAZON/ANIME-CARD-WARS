@@ -458,7 +458,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
     -- Contorno real do rival (cabelo, chapéu e cartas) na base dele em formação (rivalBase, abaixo).
     local outline:{Vector3}={}
     for _,p in ipairs(rivalOutline) do table.insert(outline,V(0,.05,-P.halfDepth-rival.gap)+p) end
-    -- Mesa e rival entre o placar do topo e a barra de ações, em todos os tamanhos de tela.
+    -- Mesa e rival entre a linha dos retratos e a barra de ações, em todos os tamanhos de tela.
     strategicPose,strategicCenter=Framing.strategic(origin+V(aimX,0,0),half,P.halfDepth,rival,cam.ViewportSize,inset,outline)
     strategicSize=cam.ViewportSize;strategicInset=inset;strategicLanes=g.lanes;strategicFocus=focus;strategicRivalHeight=rival.height;strategicRivalWidth=rival.width
    end

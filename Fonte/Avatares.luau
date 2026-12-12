@@ -10,7 +10,7 @@ local rgb=Color3.fromRGB
 local TARGET_HEIGHT=11.7 -- 4,5 vezes a tropa de 2,6 studs
 local FLOOR_DEPTH=6.30
 -- Folga para cabelo e chapéu em volta da cabeça, em studs (um quarto da altura do duelista). O contorno usado
--- pela câmera não passa disso: um acessório maior pode encostar no placar, mas não afasta a câmera da mesa.
+-- pela câmera não passa disso: um acessório maior pode sair da área livre, mas não afasta a câmera da mesa.
 A.HEADWEAR=2.9
 export type Joint={motor:Motor6D,rest:CFrame,key:string}
 export type Card={model:Model,angle:number,index:number}

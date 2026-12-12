@@ -3,9 +3,9 @@
 -- Play, com a mesa do duelo fechada:
 --   require(game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111.TestsVisaoEstrategica).run()
 -- Parte 1 (só matemática): telas comuns, de um a quatro mundos, dois tamanhos de rival, com e sem contorno
--- de cabelo e cartas, e duas alturas da barra do Roblox. Tudo dentro da área livre, nada sob o placar nem sob
--- a barra de ações, uma das direções justa e a câmera nunca mais longe que no ajuste centrado (E.fit) com a
--- mesma área.
+-- de cabelo e cartas, e duas alturas da barra do Roblox. Tudo dentro da área livre: nada acima da linha dos
+-- retratos, sob os blocos do HUD nos cantos (retratos, botões e placar da rodada) ou sob a barra de ações,
+-- uma das direções justa e a câmera nunca mais longe que no ajuste centrado (E.fit) com a mesma área.
 -- Parte 2 (cena local, nada é enviado ao servidor): a mesa real, medida pela câmera do Roblox, primeiro com o
 -- rival bot e depois com o avatar do próprio jogador no lugar do rival (cabelo e acessórios reais). O rival é
 -- medido em repouso, quadro a quadro nas poses de derrota e de vitória e com foco na primeira faixa.
@@ -23,6 +23,30 @@ local M={}
 
 local FRONT=V(0,.64,1)
 local FILL=.97
+
+-- Blocos do HUD nos cantos (frações da ScreenGui, mesmas posições do duelHUD()). Nenhum ponto da mesa ou do
+-- rival pode ficar embaixo deles.
+type Block={name:string,x0:number,y0:number,x1:number,y1:number}
+local BLOCKS:{Block}={
+ {name="retrato do jogador",x0=.012,y0=.012,x1=.272,y1=.088},
+ {name="retrato do rival",x0=.728,y0=.012,x1=.988,y1=.088},
+ {name="botões da esquerda",x0=.012,y0=.098,x1=.162,y1=.37},
+ {name="placar da rodada",x0=.728,y0=.098,x1=.852,y1=.144},
+ {name="Aproximar",x0=.862,y0=.098,x1=.987,y1=.144},
+}
+
+-- Fração da ScreenGui (abaixo da barra do Roblox) para fração da janela.
+local function windowY(y:number,height:number,inset:number):number
+ return (inset+y*(height-inset))/height
+end
+
+-- Bloco do HUD que a caixa (frações da janela) cobre, se houver.
+local function blockUnder(x0:number,x1:number,y0:number,y1:number,height:number,inset:number):string?
+ for _,b in ipairs(BLOCKS) do
+  if x1>b.x0 and x0<b.x1 and y1>windowY(b.y0,height,inset) and y0<windowY(b.y1,height,inset) then return b.name end
+ end
+ return nil
+end
 
 -- Ponto em frações da janela (x para a direita, y para baixo) e profundidade, pela pose e FOV vertical de 42°.
 local function project(pose:CFrame,point:Vector3,viewport:Vector2):(number,number,number)
@@ -78,8 +102,8 @@ local function mathCases():string
   for _,inset in ipairs({58,36}) do
    local area=E.strategicArea(viewport,inset)
    local left,right,top,bottom=limits(area)
-   local counter=(inset+E.hud.top*(viewport.Y-inset))/viewport.Y
-   local actions=(inset+E.hud.bottom*(viewport.Y-inset))/viewport.Y
+   local roof=windowY(E.hud.top,viewport.Y,inset)
+   local actions=windowY(E.hud.bottom,viewport.Y,inset)
    for bands=1,4 do
     for index,rival in ipairs(rivals) do
      for _,hair in ipairs({false,true}) do
@@ -95,8 +119,13 @@ local function mathCases():string
       if x0<left-eps or x1>right+eps or y0<top-eps or y1>bottom+eps then
        table.insert(failures,string.format("%s: fora da área (x %.3f..%.3f, y %.3f..%.3f)",tag,x0,x1,y0,y1))
       end
-      if y0<counter then table.insert(failures,tag..": rival sob o placar") end
+      if y0<roof then table.insert(failures,tag..": rival acima da linha dos retratos") end
       if y1>actions then table.insert(failures,tag..": mesa sob a barra de ações") end
+      for _,point in ipairs(points) do
+       local x,y=project(pose,point,viewport)
+       local block=blockUnder(x,x,y,y,viewport.Y,inset)
+       if block then table.insert(failures,string.format("%s: ponto sob %s (%.3f, %.3f)",tag,block,x,y));break end
+      end
       local vertical=math.abs(y0-top)<2e-3 and math.abs(y1-bottom)<2e-3
       local horizontal=math.abs(x0-left)<2e-3 and math.abs(x1-right)<2e-3
       if not vertical and not horizontal then
@@ -127,7 +156,7 @@ local function mathCases():string
  end
  assert(#failures==0,table.concat(failures," | "))
  -- A comparação é com o ajuste centrado na mesma área nova, não com o código anterior.
- return string.format("Matemática: %d casos dentro da área, sem invadir placar nem barra de ações; distância da câmera menor que a do ajuste centrado na mesma área em %d casos (até %.0f%%), nunca maior",
+ return string.format("Matemática: %d casos dentro da área, abaixo da linha dos retratos, fora dos blocos do HUD e acima da barra de ações; distância da câmera menor que a do ajuste centrado na mesma área em %d casos (até %.0f%%), nunca maior",
   total,closer,gain*100)
 end
 
@@ -144,9 +173,10 @@ local function shown(p:Instance):boolean
 end
 
 -- Topo, na tela (pixels), das peças que a câmera enquadra: corpo, cartas e acessórios da cabeça dentro da
--- folga A.HEADWEAR, pela mesma regra do Avatares.envelope. Também devolve o topo de todas as peças visíveis e
--- o nome da mais alta. O rival olha para +Z; as costas dele ficam para -Z.
-local function rivalTops(camera:Camera,model:Model):(number,number,string)
+-- folga A.HEADWEAR, pela mesma regra do Avatares.envelope. Também devolve o topo de todas as peças visíveis,
+-- o nome da mais alta e as laterais (pixels) das peças enquadradas. O rival olha para +Z; as costas dele
+-- ficam para -Z.
+local function rivalTops(camera:Camera,model:Model):(number,number,string,number,number)
  local chin,crown,back,left,right=math.huge,-math.huge,math.huge,math.huge,-math.huge
  local head=model:FindFirstChild("Head")
  if head and head:IsA("BasePart") then
@@ -155,21 +185,21 @@ local function rivalTops(camera:Camera,model:Model):(number,number,string)
   end
  end
  local slack=A.HEADWEAR+1e-3
- local framed,all,name=math.huge,math.huge,""
+ local framed,all,name,x0,x1=math.huge,math.huge,"",math.huge,-math.huge
  for _,p in ipairs(model:GetDescendants()) do
   if shown(p) then
    local part=p :: BasePart
    local worn=part:FindFirstAncestorOfClass("Accessory")~=nil
    local counts=not worn or part.Position.Y>chin
    for _,c in ipairs(cornersOf(part)) do
-    local y=camera:WorldToViewportPoint(c).Y
-    if y<all then all=y;name=part.Name end
+    local v=camera:WorldToViewportPoint(c)
+    if v.Y<all then all=v.Y;name=part.Name end
     local inside=not worn or (c.Y<=crown+slack and c.Z>=back-slack and c.X>=left-slack and c.X<=right+slack)
-    if counts and inside then framed=math.min(framed,y) end
+    if counts and inside then framed=math.min(framed,v.Y);x0=math.min(x0,v.X);x1=math.max(x1,v.X) end
    end
   end
  end
- return framed,all,name
+ return framed,all,name,x0,x1
 end
 
 -- Base do rival na tela (pixels), para a altura dele.
@@ -204,7 +234,7 @@ local function scenario(label:string,userIds:{number}?):{string}
   local rival=found :: Model
   local size=camera.ViewportSize
   local inset=GuiService:GetGuiInset().Y
-  local counter=inset+E.hud.top*(size.Y-inset)
+  local roof=inset+E.hud.top*(size.Y-inset)
   local actions=inset+E.hud.bottom*(size.Y-inset)
   local failures:{string}={}
   -- Topo mais alto do rival na tela ao longo do intervalo, quadro a quadro.
@@ -214,33 +244,39 @@ local function scenario(label:string,userIds:{number}?):{string}
     top=math.min(top,(rivalTops(camera,rival)))
     Run.RenderStepped:Wait()
    until os.clock()>=finish
-   if top<counter then
-    table.insert(failures,string.format("%s, %s: rival sob o placar (topo %.0f px, placar até %.0f px)",label,tag,top,counter))
+   if top<roof then
+    table.insert(failures,string.format("%s, %s: rival acima da linha dos retratos (topo %.0f px, linha em %.0f px)",label,tag,top,roof))
    end
    return top/size.Y
   end
   local rest=highest("em repouso",.3)
-  local _,all,name=rivalTops(camera,rival)
-  local height=(rivalBottom(camera,rival)-all)/size.Y
+  local framed,all,name,rx0,rx1=rivalTops(camera,rival)
+  local bottom=rivalBottom(camera,rival)
+  local height=(bottom-all)/size.Y
+  local rivalBlock=blockUnder(rx0/size.X,rx1/size.X,framed/size.Y,bottom/size.Y,size.Y,inset)
+  if rivalBlock then table.insert(failures,string.format("%s: rival sob %s",label,rivalBlock)) end
   local x0,x1,y0,y1=math.huge,-math.huge,math.huge,-math.huge
+  local padBlock:string?=nil
   for _,p in ipairs(mesa:GetDescendants()) do
    if p:IsA("BasePart") and p:GetAttribute("SlotArena")==true then
     local v=camera:WorldToViewportPoint(p.Position)
     x0=math.min(x0,v.X);x1=math.max(x1,v.X);y0=math.min(y0,v.Y);y1=math.max(y1,v.Y)
+    padBlock=padBlock or blockUnder(v.X/size.X,v.X/size.X,v.Y/size.Y,v.Y/size.Y,size.Y,inset)
    end
   end
   if y1>actions then table.insert(failures,string.format("%s: posições sob a barra de ações (%.0f px > %.0f px)",label,y1,actions)) end
   if x0<size.X*.06 or x1>size.X*.94 then table.insert(failures,label..": posições fora das laterais") end
+  if padBlock then table.insert(failures,string.format("%s: posição sob %s",label,padBlock)) end
   -- Seat 1 vence: o rival perde e recua. Depois o rival vence e gesticula.
   scene.ending(1);local defeat=highest("na derrota",1.2)
   scene.ending(2);local victory=highest("na vitória",1.2)
   scene.ending(0)
   scene.frame(1);task.wait(1.5)
   local focused=highest("com foco na primeira faixa",.3)
-  table.insert(report,string.format("%s (%s), janela %.0fx%.0f, barra %.0f px: topo do rival em y %.3f em repouso, %.3f na derrota, %.3f na vitória e %.3f com foco (placar até %.3f); rival com %.3f da altura da janela; posições y %.3f..%.3f (barra de ações em %.3f)",
-   label,if rival.Name=="Rival_Avatar" then "avatar carregado" else "boneco provisório",size.X,size.Y,inset,rest,defeat,victory,focused,counter/size.Y,height,y0/size.Y,y1/size.Y,actions/size.Y))
-  if all<counter then
-   table.insert(report,string.format("  Fora do contorno (acessório do corpo ou além da folga): %s chega a y %.3f, sob o placar",name,all/size.Y))
+  table.insert(report,string.format("%s (%s), janela %.0fx%.0f, barra %.0f px: topo do rival em y %.3f em repouso, %.3f na derrota, %.3f na vitória e %.3f com foco (linha dos retratos em %.3f); rival com %.3f da altura da janela, x %.3f..%.3f; posições x %.3f..%.3f, y %.3f..%.3f (barra de ações em %.3f)",
+   label,if rival.Name=="Rival_Avatar" then "avatar carregado" else "boneco provisório",size.X,size.Y,inset,rest,defeat,victory,focused,roof/size.Y,height,rx0/size.X,rx1/size.X,x0/size.X,x1/size.X,y0/size.Y,y1/size.Y,actions/size.Y))
+  if all<roof then
+   table.insert(report,string.format("  Fora do contorno (acessório do corpo ou além da folga): %s chega a y %.3f, acima da linha dos retratos",name,all/size.Y))
   end
   assert(#failures==0,table.concat(failures," | "))
  end)

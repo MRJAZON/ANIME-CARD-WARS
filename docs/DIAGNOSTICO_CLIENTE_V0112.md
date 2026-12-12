@@ -278,6 +278,55 @@ O avatar real com o código anterior não foi medido em 591 px. Nas outras duas 
 
 **Pendente:**
 
-1. **Placar no centro do topo (decisão de HUD).** É ele que limita o tamanho do rival e agora também o da mesa, quando o rival tem cabelo alto. Pelo modelo matemático do teste, com o rival bot e sem contorno, tirar o placar do centro do topo deixaria o rival cerca de 19% maior em 768 px e cerca de 23% maior em 1080 px (estimativa, não medida). Com o avatar real, o espaço livre em cima deixaria o cabelo caber sem a mesa encolher. Mudar o HUD é decisão do responsável; o HUD definitivo é a ETAPA 05 do briefing.
+1. **Placar no centro do topo (decisão de HUD).** É ele que limitava o tamanho do rival e, com o contorno, também o da mesa. O responsável aprovou tirá-lo do centro do topo: ver a seção 13.
 2. **Celulares:** no emulador do Studio, o iPhone 13 tem 390 px lógicos de altura, perto da janela de 411 px. O rival fica abaixo do placar, mas menor. Não medido; fica para a etapa de compatibilidade mobile.
 3. **Homologar no duelo real:** igual à seção 11.
+
+## 13. Placar da rodada fora do centro do topo (ajustado, não homologado)
+
+**Decisão (11/12/2026):** o responsável aprovou tirar o placar da rodada do centro do topo (pendência 1 da seção 12).
+
+**Mudança:**
+
+- `Duelo.client`: o placar saiu do centro do topo (x 0,405, y 0,012, 0,19 × 0,075) e foi para baixo do retrato do rival, ao lado de "Aproximar" (x 0,728, y 0,098, 0,124 × 0,046), na mesma linha de "Mapa" e "Aproximar". O bloco ficou mais baixo, então o texto passou de duas linhas para uma ("Rodada 3 · Você"). Ele termina acima do painel de inspeção, que começa em y 0,16, e não fica coberto por ele.
+- `EnquadramentoCamera.hud.top`: de 0,087 (fim do placar) para 0,012 (linha dos retratos). O centro do topo não tem mais nada do HUD.
+- `TestsVisaoEstrategica`: o topo conferido passou a ser a linha dos retratos. Os casos matemáticos e a cena local também conferem que nenhum ponto da mesa, do rival ou das posições cai sob os blocos do HUD nos cantos: retratos, botões da esquerda, placar e "Aproximar".
+- A posição foi escolhida antes num modelo do enquadramento, fora do Studio. Em nenhuma das oito telas, com as duas alturas da barra do Roblox, algum ponto da cena caía sob esses blocos. A largura da mesa crescia de 18% a 21% nas telas 16:9 e mais largas. Em 4:3 as laterais limitam, e nada muda.
+
+**Medido** (mesma vitrine e mesma régua da seção 12; `d9d0218` é o placar no centro, já com o contorno do rival; valores arredondados em duas casas, então as porcentagens têm alguns pontos de imprecisão):
+
+| Janela | Rival | Código | Rival (y) | Altura do rival | Posições (x) | Largura das posições |
+|---|---|---|---|---|---|---|
+| 1068×411 | bot | `d9d0218` | 0,23–0,50 | 0,27 | 0,37–0,63 | 0,26 |
+| 1068×411 | bot | placar movido | 0,17–0,47 | 0,30 | 0,35–0,65 | 0,30 (+15%) |
+| 1068×411 | avatar real | `d9d0218` | 0,23–0,53 | 0,30 | 0,39–0,61 | 0,22 |
+| 1068×411 | avatar real | placar movido | 0,17–0,50 | 0,33 | 0,37–0,63 | 0,26 (+18%) |
+| 1068×591 | bot | `d9d0218` | 0,19–0,48 | 0,28 | 0,30–0,70 | 0,40 |
+| 1068×591 | bot | placar movido | 0,13–0,45 | 0,32 | 0,26–0,74 | 0,48 (+20%) |
+| 1068×591 | avatar real | `d9d0218` | 0,19–0,51 | 0,32 | 0,33–0,67 | 0,34 |
+| 1068×591 | avatar real | placar movido | 0,13–0,48 | 0,35 | 0,30–0,70 | 0,40 (+18%) |
+| 1919×1079 | bot | `d9d0218` | 0,15–0,45 | 0,30 | 0,28–0,72 | 0,44 |
+| 1919×1079 | bot | placar movido | 0,08–0,42 | 0,34 | 0,24–0,76 | 0,52 (+18%) |
+| 1919×1079 | avatar real | `d9d0218` | 0,15–0,49 | 0,34 | 0,32–0,68 | 0,36 |
+| 1919×1079 | avatar real | placar movido | 0,08–0,46 | 0,38 | 0,28–0,72 | 0,44 (+22%) |
+
+**Leitura:**
+
+- Contra o `d9d0218`, o rival fica de 9% a 14% mais alto na tela, e a faixa das posições, de 15% a 22% mais larga.
+- Contra o código anterior à seção 12 (placar no centro, sem contorno), com o bot: faixa das posições 7% mais larga em 411 px, 14% em 591 px e 24% em HD 1080; rival 3%, 10% e 17% mais alto. Com o avatar real: faixa 7% mais estreita em 411 px e 5% mais larga em HD 1080. A diferença é que agora nada fica sob o HUD; antes, o cabelo entrava sob o placar.
+- O topo do cabelo e do chapéu fica na altura do topo dos retratos.
+
+**Verificado no Studio (11/12/2026), Play, cliente, em 1069×411 e em HD 1080 (1919×1079):**
+
+- `TestsVisaoEstrategica`: os 224 casos matemáticos (em 159 a câmera fica mais perto que no ajuste centrado, até 21%) e a cena local com o bot e com o avatar real. O topo do rival ficou entre y 0,166 e 0,169 em 411 px (linha dos retratos em 0,151) e entre 0,083 e 0,084 em HD 1080 (linha em 0,065), em repouso, na derrota, na vitória e com foco. Nenhum ponto caiu sob os blocos do HUD.
+- `TestsVisuais`, `TestsInspecao` e `TestsPoseR6`: `true` nas duas janelas.
+- Análise de script: 0 erros e os mesmos 8 avisos.
+- Capturas em `ferramentas-studio/capturas`: `estrategica-placar-*` (bot e avatar real, em 411 e 591 px) e `estrategica-placar-tres-etapas.jpg`, com o avatar real em 411 px no código anterior, no `d9d0218` e agora.
+
+**Não testado:**
+
+- O `Duelo.client` real: a vitrine desenha o placar só como bloco, e o texto de uma linha não foi visto.
+- A reação a dano do rival e a recomposição da câmera quando o avatar do rival termina de carregar (como na seção 12).
+- Celulares.
+
+**Observado, sem mudança:** no Studio, a lista de jogadores do Roblox (`PlayerList`, aberta por padrão no canto superior direito) cobre o retrato do rival e "Aproximar", antes e depois desta mudança. O placar novo fica quase todo à esquerda dela; na janela de 1068 px de largura, ela cobre só a ponta direita do bloco, não o texto. O jogo não desliga essa lista hoje; fica para o HUD definitivo (ETAPA 05).

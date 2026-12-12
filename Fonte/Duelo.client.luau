@@ -156,7 +156,7 @@ update=function(newAt:number?,freezeHP:boolean?)
   local def=Powers.catalog[me.power]
   if def then local waitRounds=if me.powerRound==0 then 0 else math.max(0,def.cooldown-(g.round-me.powerRound));pb.Text=def.name.." · "..def.cost.." mana"..(if waitRounds>0 then "\nRecarga "..waitRounds else "") end
  end
- local rd=round;if rd then rd.Text="Rodada "..g.round.."\n"..name(g.turn) end
+ local rd=round;if rd then rd.Text="Rodada "..g.round.." · "..name(g.turn) end
  local h=hint;if h then h.Text=notice end
  local zoom=nav;if zoom then
   zoom.Visible=g.lanes>4
@@ -244,8 +244,10 @@ local function duelHUD()
   local boundary=UI.frame(bars[pos],1,0,.017,1,Color3.fromRGB(240,255,215));boundary.AnchorPoint=Vector2.new(1,0)
 
  end
- -- A visão estratégica (EnquadramentoCamera.hud) reserva o placar (até .087) e a barra de ações (desde .73).
- round=UI.tile(root,"",.405,.012,.19,.075,UI.panel,nil)
+ -- O centro do topo fica livre para o rival: o placar da rodada fica embaixo do retrato do rival, ao lado de
+ -- "Aproximar". A visão estratégica (EnquadramentoCamera.hud) usa a linha dos retratos (.012) como topo e
+ -- reserva a barra de ações (desde .73).
+ round=UI.tile(root,"",.728,.098,.124,.046,UI.panel,nil)
  meter=UI.tile(root,"",.012,.73,.14,.055,UI.ally,nil)
  hint=UI.tile(root,notice,.162,.73,.562,.055,UI.panel,nil)
  UI.tile(root,"Encerrar turno",.735,.73,.252,.055,UI.gold,function() if allowed() then submit({kind="endTurn"} :: T.Action) end end)

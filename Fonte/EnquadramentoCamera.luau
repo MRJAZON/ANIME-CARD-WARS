@@ -89,9 +89,10 @@ function E.fitEdges(points:{Vector3},front:Vector3,viewport:Vector2,fov:number,a
  return CFrame.fromMatrix(cameraPos,basis.RightVector,basis.UpVector,basis.ZVector),center
 end
 export type Duelist={height:number,width:number,gap:number}
--- Faixas do HUD do duelo (Duelo.client), em frações da ScreenGui: o placar da rodada, no centro do topo,
--- termina em .087 e a barra de ações começa em .73. Se o HUD mudar, atualize aqui.
-E.hud={top=.087,bottom=.73}
+-- Faixas do HUD do duelo (Duelo.client), em frações da ScreenGui: no centro do topo não há nada desde a linha
+-- dos retratos (.012), porque o placar da rodada fica embaixo do retrato do rival; a barra de ações começa em
+-- .73. Se o HUD mudar, atualize aqui.
+E.hud={top=.012,bottom=.73}
 -- Área livre da visão estratégica em frações da janela, que é a referência da câmera. A ScreenGui do HUD
 -- respeita a barra do Roblox (inset no topo), então as frações dela são convertidas para a janela inteira.
 function E.strategicArea(viewport:Vector2,inset:number):Area
@@ -100,7 +101,7 @@ function E.strategicArea(viewport:Vector2,inset:number):Area
 end
 -- Pontos da visão estratégica: cantos da mesa (ou da faixa em foco), com folga para as tropas, e o topo
 -- mínimo do rival atrás dela. O contorno, opcional, são pontos do rival já sentado em relação ao centro
--- (Avatares.envelope): cabelo, chapéu e cartas que passem desse topo mínimo também ficam abaixo do placar.
+-- (Avatares.envelope): cabelo, chapéu e cartas que passem desse topo mínimo também ficam dentro da área.
 function E.strategicPoints(center:Vector3,half:number,halfDepth:number,rival:Duelist,outline:{Vector3}?):{Vector3}
  local points:{Vector3}={}
  for _,x in ipairs({-half,half}) do for _,z in ipairs({-halfDepth,halfDepth}) do
@@ -112,7 +113,7 @@ function E.strategicPoints(center:Vector3,half:number,halfDepth:number,rival:Due
  for _,p in ipairs(outline or {}) do table.insert(points,center+p) end
  return points
 end
--- Visão estratégica: mesa e rival entre o placar do topo e a barra de ações, ajustados pelas duas bordas.
+-- Visão estratégica: mesa e rival entre a linha dos retratos e a barra de ações, ajustados pelas duas bordas.
 function E.strategic(center:Vector3,half:number,halfDepth:number,rival:Duelist,viewport:Vector2,inset:number,outline:{Vector3}?):(CFrame,Vector3)
  return E.fitEdges(E.strategicPoints(center,half,halfDepth,rival,outline),V(0,.64,1),viewport,42,E.strategicArea(viewport,inset),.97)
 end
