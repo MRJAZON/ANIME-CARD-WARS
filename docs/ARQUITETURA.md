@@ -25,7 +25,7 @@ flowchart TD
 | `CardCatalog`, `Fusao` | Catálogo e mutação validada de mão |
 | `Regras`, `Suporte`, `PoderBase` | Validação e execução de ações, combate, cura, poder e vitória |
 | `LuckAndSkills`, `BotAI` | Eventos, cálculo de dano, IA heurística que usa Regras.check |
-| `Servidor.server` | Sessões, pareamento local ao servidor, RPC, snapshots e proteção de ações |
+| `Servidor.server`, `MatchRPC` | Adaptador Roblox, sessões, pareamento local, RPC, snapshots e validação |
 | `Duelo.client`, `Selection`, `Alvos` | Controlador da sessão, seleção e confirmação de ações |
 | `AnimeUI`, `Mao3D`, `Inspecao` | HUD, mão 3D, arraste e detalhes da tropa |
 | `Mesa3D`, `PosicoesArena`, `SlotFeedback`, `Marcadores` | Arena, coordenadas, hitboxes, feedback, seleção e animações |
@@ -37,28 +37,18 @@ flowchart TD
 
 ## Instâncias Roblox
 
-- `ServerScriptService/AnimeCarssServidorV09/Servidor` (Script).
-- `StarterPlayer/StarterPlayerScripts/AnimeCarssArenaV09/Duelo` (LocalScript), com módulos irmãos.
-- `ReplicatedStorage/AnimeCarssV09RPC` (RemoteFunction criada pelo servidor).
+- `ServerScriptService/AnimeCarssServidorV111/Servidor` (Script).
+- `StarterPlayer/StarterPlayerScripts/AnimeCarssArenaV111/Duelo` (LocalScript), com módulos irmãos.
+- `ReplicatedStorage/AnimeCarssV11RPC` (RemoteFunction criada pelo servidor).
 - `ReplicatedStorage/AnimeCarssModelosV09` (pasta opcional de modelos importados).
 - `PlayerGui/AnimeCarssHUD` (ScreenGui criada pelo cliente).
 
 Não rode versões diferentes juntas. Cliente e servidor precisam usar o mesmo identificador de RPC e os mesmos módulos compartilhados.
 
-## Protocolo RPC (v0.9)
+## Protocolo RPC
 
-`InvokeServer(cmd, args)` retorna `ok, mensagem, snapshot?, assento?`. Comandos:
-
-| Comando | Parâmetros |
-|---|---|
-| start | mode: bot/local/online; profile; luck |
-| select | actor, rev, a (id de mundo), b (segundo inicial), power (inicial) |
-| action | rev, action: kind, lane?, target?, card?, second? |
-| bot | rev (turno do bot, ação escolhida no servidor) |
-| state | tabela vazia, consulta de estado |
-| leave | tabela vazia, encerra vínculo |
-
-Ações: `summon`, `swap`, `evolve` (legado), `attack`, `support`, `fusion`, `power`, `endTurn`. Índices base 1. O servidor valida propriedade da sessão, assento, turno, fase, revisão, índices e regras antes de aplicar mutações. Rate limit de 55 ms para consultas e ações em buckets separados. Não enviar saldo, dano ou atributos calculados pelo cliente. O snapshot serializa o campo esparso como lista de unidades com `lane`; o cliente reconstrói o mapa. Mão/deck e escolhas do rival recebem filtragem no online; logs de fusão do rival são ocultos. Não tratar isso como auditoria de segurança completa.
+Consulte o [contrato vigente](CONTRATO_CLIENTE_SERVIDOR.md) para comandos,
+retornos, campos privados, revisão e sincronização visual.
 
 ## Estado de partida
 
@@ -85,3 +75,10 @@ A lógica de partida continua em Regras e no servidor. Cinematica define os peso
 ## v0.11.1
 
 `OrientacaoPersonagem` resolve a frente importada antes de `NarutoRig` capturar as juntas. `Retrato3D` reutiliza a frente do rig com câmera dedicada. `Avatares` normaliza o corpo a 11,7 studs sem incluir acessórios na escala e `Mesa3D` recompõe a perspectiva. O servidor e o RPC da v0.11 permanecem os mesmos. Veja [calibração](CORRECOES_V111.md).
+
+## Contrato v0.11.2
+
+O adaptador Roblox delega sessões, transporte e projeções privadas ao
+`MatchRPC`; o núcleo de regras não mudou. Consulte o
+[contrato atual](CONTRATO_CLIENTE_SERVIDOR.md) e a
+[auditoria da v0.11.2](AUDITORIA_SERVIDOR_V112.md).

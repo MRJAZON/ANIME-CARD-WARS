@@ -1,12 +1,18 @@
-# ANIME CARSS
+# ANIME CARD WARS
 
 Jogo de cartas estratégico 3D para Roblox, inspirado na linguagem visual de Card Wars, com personagens e recursos originais. Cada jogador escolhe mundos, administra mana, invoca tropas, funde cartas e disputa fileiras até derrotar o adversário.
 
-**Versão de referência: v0.11.1 — orientação, retrato e escala dos duelistas (desenvolvimento).** O pacote preserva a implementação entregue nesta versão. A qualidade visual, a execução Luau no Studio e o multiplayer real ainda exigem homologação; testes offline não substituem esses testes.
+**Versão desta branch: servidor v0.11.2 + cliente v0.11.1.** O código foi publicado no [PR #2](https://github.com/MRJAZON/ANIME-CARD-WARS/pull/2) e aguarda homologação no Roblox Studio. A `main` só será atualizada pelo fluxo de revisão.
 
 ![Prévia offline dos modelos 3D](Previa_Modelos_v09.png)
 
 *Renderização offline da geometria exportada, não uma captura do Roblox Studio.*
+
+## Atualização de servidor v0.11.2
+
+- [Auditoria, testes e limites](docs/AUDITORIA_SERVIDOR_V112.md)
+- [Contrato do protocolo `AnimeCarssV11RPC`](docs/CONTRATO_CLIENTE_SERVIDOR.md)
+- [Instalação para quem já usa a v0.11.1](GUIA.md#atualizar-uma-cópia-que-já-usa-o-cliente-v0111)
 
 ## Correções v0.11.1
 
@@ -26,10 +32,12 @@ Jogo de cartas estratégico 3D para Roblox, inspirado na linguagem visual de Car
 | [Direção artística](docs/ARTE.md) | Identidade visual, composição e critérios de qualidade |
 | [Testes](docs/TESTES.md) | Reproduzir testes e homologar a versão |
 | [Contribuir](CONTRIBUTING.md) | Branches, PRs, responsabilidades e padrões |
-| [Histórico](CHANGELOG.md) | Evolução do projeto e alterações da v0.11 |
+| [Histórico](CHANGELOG.md) | Histórico das versões, incluindo a v0.11.2 |
 | [Roadmap](docs/ROADMAP.md) | Pendências e propostas de divisão de trabalho |
 
-## Executar no Roblox Studio
+## Instalação completa no Roblox Studio
+
+Se sua cópia já usa o cliente v0.11.1, [atualize só o servidor](GUIA.md#atualizar-uma-cópia-que-já-usa-o-cliente-v0111).
 
 1. Obtenha uma cópia do mapa original com o responsável pelo projeto. **O mapa editável atual não está neste repositório**: os arquivos fornecidos são módulos de importação, não o lugar completo.
 2. Com o Play encerrado, faça backup do lugar e desabilite/remova os scripts Duelo e Servidor das versões antigas.

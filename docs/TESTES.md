@@ -53,3 +53,18 @@ Execute `python Testes/validar_v011.py` para a linha de tempo real adaptada para
 ## v0.11.1
 
 Execute `python Testes/validar_v0111.py` para verificar orientação, geometria de IK, enquadramentos e preservação das regras contra o ZIP v0.11 (necessário para a comparação). `TestsOrientacao.run()` deve ser executado no cliente do Roblox Studio. Veja [calibração](CORRECOES_V111.md).
+
+## v0.11.2: regras e adaptador do servidor
+
+Em uma máquina com o CLI oficial do Luau e Python 3:
+
+```sh
+python Testes/build_imports.py --check
+python Testes/validar_servidor.py --luau luau
+```
+
+O runner resolve apenas a sintaxe de import para arquivos locais e executa
+os módulos reais, incluindo o fluxo online em memória até vitória por HP,
+privacidade, revisão, fusão, turno, limitações de RPC, W.O. e ressincronização.
+Não executa duas instâncias Roblox; a validação real em Studio segue
+[pendente](AUDITORIA_SERVIDOR_V112.md#entrega-e-integração).
