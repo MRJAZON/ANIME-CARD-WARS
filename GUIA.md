@@ -1,15 +1,35 @@
-# Instalação v0.11.1 — orientação, retrato e escala
+# Instalação e homologação no Roblox Studio
 
-Leia primeiro [o guia específico da v0.11.1](docs/CORRECOES_V111.md). As instruções abaixo são a base histórica v0.9; use os imports V111 na atualização, desative todas as versões anteriores e mantenha o mapa original.
+**Este pacote combina servidor v0.11.2 e cliente v0.11.1.** O import do servidor
+mantém o nome `AnimeCarss-Servidor-v111.rbxmx` por compatibilidade. Use o
+arquivo desta branch ou do [PR #2](https://github.com/MRJAZON/ANIME-CARD-WARS/pull/2),
+não o arquivo de mesmo nome que está na branch visual do PR #1.
 
-# ANIME CARSS — v0.9 | Instalação e validação
+## Atualizar uma cópia que já usa o cliente v0.11.1
 
-## Instalação
+1. Faça backup do lugar e encerre o Play.
+2. Em `ServerScriptService`, remova ou desabilite a pasta antiga
+   `AnimeCarssServidorV111` antes de importar o
+   [pacote de servidor](AnimeCarss-Servidor-v111.rbxmx) desta branch. Deve
+   ficar somente uma cópia ativa do servidor de duelo.
+3. Mantenha `AnimeCarssArenaV111` em `StarterPlayerScripts`, os modelos
+   e o mapa como estão. O remote continua sendo `AnimeCarssV11RPC`.
+4. Inicie o teste com **Servidor + 2 clientes**. Confira o pareamento,
+   seleção inicial, turno, mão privada, ataque, vitória e saída de um jogador.
+   Os testes offline passaram, mas não substituem essa homologação.
+5. Registre o resultado no [PR #2](https://github.com/MRJAZON/ANIME-CARD-WARS/pull/2).
+   Não publique a experiência só para fazer o teste.
+
+Para preparar uma cópia do mapa que ainda não tem os scripts, siga a
+instalação completa abaixo. Para ajustes de orientação e pose, consulte
+[o guia visual da v0.11.1](docs/CORRECOES_V111.md).
+
+## Instalação completa
 1. Faça backup do lugar original e encerre o Play. Não é necessário substituir o mapa.
 2. Desabilite ou remova **todos** os LocalScripts `Duelo` e Scripts `Servidor` de versões anteriores.
 3. Importe `AnimeCarss-Servidor-v111.rbxmx` em `ServerScriptService`, usando **Inserir de arquivo...**.
 4. Importe `AnimeCarss-Arena3D-v111.rbxmx` em `StarterPlayer > StarterPlayerScripts`.
-5. Confirme as pastas `AnimeCarssServidorV111`, `AnimeCarssArenaV111` e a comunicação `AnimeCarssV11RPC`. O servidor inclui buffer visual online por participante; as regras permanecem idênticas.
+5. Confirme as pastas `AnimeCarssServidorV111`, `AnimeCarssArenaV111` e a comunicação `AnimeCarssV11RPC`. Os modos de jogo preservam as regras da v0.11.1; o servidor mantém histórico por participante.
 6. Pressione F5, abra Cartas, selecione Arena e treino contra bot. Escolha os mundos.
 
 ## Reconstrução visual
@@ -45,6 +65,7 @@ Na Command Bar do **servidor**:
 local p=game.ServerScriptService.AnimeCarssServidorV111
 print(table.concat(require(p.TestsArena).run(),"\n"))
 print(table.concat(require(p.TestsFusao).run(),"\n"))
+print(table.concat(require(p.TestsMatchRPC).run(),"\n"))
 ```
 Teste manualmente seleção das seis casas livres de cada bioma, ocupação de 1/2/5/6, mundos incompatíveis, troca, clique nos marcadores traseiros, tela pequena/celular, expansão 5/9 e dois jogadores reais. Confira estética, efeito holográfico, proporções e desempenho com 48 tropas, inspeção, ataque, fusão e saída. O teste de integração do cliente inclui os oito biomas, duas perspectivas, estados de ocupação, raycast real e expansão; ele precisa ser executado para confirmar a correção. A compilação/Script Analysis estrita também é pendente.
 
