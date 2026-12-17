@@ -1,5 +1,12 @@
 # v0.11.1 — Orientação, retrato e escala (desenvolvimento)
 
+## v0.11.2 — estabilização autoritativa (proposta)
+
+- Preserva regras e cliente v0.11.1; corrige reinício indevido e isolamento das revisões entre duelos.
+- Introduz identidade de sessão e de eventos, proteção opcional por ID de ação e projeção online explícita.
+- Adiciona teste executável do fluxo online e [contrato de integração](docs/CONTRATO_CLIENTE_SERVIDOR.md).
+- Homologação com dois clientes no Roblox Studio pendente.
+
 - Referência frontal única +Z, calibração AnimeFront e correção inicial explícita.
 - Diagnóstico de antebraços, pivôs calibráveis, ajustes IK, retrato frontal estável e chakra vinculado à mão.
 - Duelistas com altura corporal-alvo de 11,7 studs, cadeiras/cartas ampliadas e câmera recomposta.
