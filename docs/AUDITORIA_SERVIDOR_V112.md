@@ -18,7 +18,7 @@ O trabalho v0.11.1 do Programador 01 fica como pré-requisito, sem merge nesta e
 | `BotAI` | Heurística de nível único com validação por `Regras.check`; não consulta a mão humana. |
 | `HistoricoVisual` | Buffer de snapshots filtrados; camadas de câmera/efeito no cliente não comandam o dano. |
 | `Alvos`, `Selection`, `PosicoesArena` | Prévia e interação local, mapeamento/geométrico visual. A posição válida para o servidor vem de `Mundos` e `Regras`. |
-| `Duelo.client`, `PrepararTropas`, `Mesa.server` | Consumidor do RPC, preparação de assets existentes e entrada da experiência. Mantidos. |
+| `Duelo.client`, `PrepararTropas`, `Mesa.server` | Consumidor do RPC, preparação de assets existentes e script opcional de avatar (não empacotado), respectivamente. Mantidos. |
 
 O estado canônico nasce em `MatchState`. `MatchRPC` liga duas pessoas a um
 mesmo estado online ou uma pessoa aos dois lados de modos locais. O fluxo
