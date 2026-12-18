@@ -287,7 +287,8 @@ return {make=make,defaultProfile="Arena"}
       <Properties>
         <string name="Name">Duelo</string>
         <ProtectedString name="Source">--!strict
--- Controlador da v0.11.1; protocolo v0.11 preservado. Regras valida a ação antes de a mesa apresentar o resultado.
+-- Controlador do duelo. Protocolo v0.11 com os campos opcionais da v0.11.2 (matchId, actionId e eventId, em
+-- ProtocoloDuelo). Regras valida a ação antes de a mesa apresentar o resultado; o servidor continua autoritativo.
 local T=require(script.Parent.Types)
 local Worlds=require(script.Parent.Mundos)
 local R=require(script.Parent.Regras)
@@ -303,6 +304,10 @@ local FX=require(script.Parent.AudioVFX)
 local Scene=require(script.Parent.Mesa3D)
 local Hand=require(script.Parent.Mao3D)
 local Tween=game:GetService("TweenService")
+local HttpService=game:GetService("HttpService")
+local Proto=require(script.Parent.ProtocoloDuelo)
+-- Sessão (matchId), actionId por intenção e eventos já encenados. O servidor exige actionId sem chaves.
+local proto=Proto.new(function() return HttpService:GenerateGUID(false) end)
 local gui=Instance.new("ScreenGui");gui.Name="AnimeCarssHUD";gui.DisplayOrder=12;gui.ResetOnSpawn=false
 gui.Parent=(game:GetService("Players").LocalPlayer :: Player):WaitForChild("PlayerGui")
 local root=UI.frame(gui,0,0,1,1,UI.bg)
@@ -313,6 +318,8 @@ local g:T.Match=R.new(Config.make(profile,luck))
 local solo=true
 local online=false
 local userIds:{number}={}
+-- Motivo do desfecho vindo do servidor: "rules" ou "left" (W.O.).
+local endReason:string?=nil
 local chosenPower="Meteoro"
 local Alvos=require(script.Parent.Alvos)
 local Inspect=require(script.Parent.Inspecao)
@@ -321,11 +328,14 @@ local targetPick=Alvos.new()
 local inspectedOwner,inspectedLane=0,0
 local inspection:Frame?=nil
 local supportMode=false
-local function rpc(cmd:string,args:any):(boolean,string,any,number?)
- if not remote then return false,"Instale o módulo servidor em ServerScriptService.",nil,nil end
- local success,ok,msg,data,assigned=pcall(function() return (remote :: RemoteFunction):InvokeServer(cmd,args) end)
- if not success then return false,"Falha de comunicação com o servidor.",nil,nil end
- return ok,msg,data,assigned
+-- Todo pedido passa pelo protocolo (matchId e actionId). O quinto valor indica falha de transporte: o pedido
+-- pode ou não ter sido aplicado, então quem chamou ressincroniza com "state" em vez de reenviar.
+local function rpc(cmd:string,args:any):(boolean,string,any,number?,boolean)
+ if not remote then return false,"Instale o módulo servidor em ServerScriptService.",nil,nil,false end
+ local request=Proto.request(proto,cmd,args)
+ local success,ok,msg,data,assigned=pcall(function() return (remote :: RemoteFunction):InvokeServer(cmd,request) end)
+ if not success then return false,"Falha de comunicação com o servidor.",nil,nil,true end
+ return ok,msg,data,assigned,false
 end
 local function hydrate(data:any)
  if not data then return end
@@ -342,6 +352,9 @@ local function hydrate(data:any)
   q.field=field
  end
  for _,key in ipairs({"choosing","players","turn","round","lanes","winner","rev","log","cfg"}) do (g :: any)[key]=data[key] end
+ endReason=data.endReason
+ -- Um evento recebido, encenado ou não, nunca é encenado depois: ressincronizar não repete animações.
+ if data.last then Proto.remember(proto,data.last.eventId) end
 end
 local page="menu"
 local guard=0
@@ -402,17 +415,48 @@ end
 local function start(v:boolean,net:boolean?)
  online=net==true;solo=v;seat=1;chosenPower="Meteoro"
  if online then profile="Arena" end
+ -- Uma partida nova (ou a fila) começa sem sessão conhecida; o primeiro snapshot define o matchId.
+ Proto.reset(proto);endReason=nil
  local ok,msg,data,assigned=rpc("start",{mode=if online then "online" elseif solo then "bot" else "local",profile=profile,luck=luck})
  if not ok then notice=msg;render();return end
  if not data then page="queue";render();return end
+ Proto.adopt(proto,data)
  g=R.new(Config.make(profile,luck));hydrate(data);seat=assigned or 1
  reset();guard+=1;busy=false;worldPicks={};page=if g.choosing~=0 then "worlds" else "duel";notice="Escolha uma carta e toque em uma posição iluminada."
  prevMana=-1;table.clear(prevHP);render()
+end
+-- Snapshot de outra sessão (partida trocada no servidor ou "Partida expirada."): recomeça a mesa do zero,
+-- com estado e cena novos, em vez de misturar unidades e cena da partida anterior.
+local function switchMatch(data:any,assigned:number?)
+ guard+=1;busy=false;release();Proto.adopt(proto,data)
+ g=R.new(Config.make(profile,luck));hydrate(data);seat=assigned or seat
+ reset();worldPicks={};prevMana=-1;table.clear(prevHP)
+ page=if g.winner~=0 then "result" elseif g.choosing~=0 then "worlds" else "duel"
+ notice="A partida foi trocada pelo servidor.";render()
 end
 local function allowed():boolean return not busy and page=="duel" and g.winner==0 and (if online then g.turn==seat elseif solo then g.turn==1 else true) end
 local function setNotice(msg:string)
  notice=msg
  local h=hint;if h then h.Text=msg end
+end
+-- Desistir (contrato v0.11.2): leave com o matchId encerra a sessão; no online o rival vence por W.O.
+-- O leave não devolve snapshot, então a tela volta ao menu com um aviso local.
+local function forfeit()
+ if busy or page~="duel" then return end
+ busy=true;guard+=1
+ local ok,msg,data,assigned=rpc("leave",{})
+ busy=false
+ if not ok then
+  if Proto.classify(proto,data)=="other" then switchMatch(data,assigned);return end
+  setNotice(msg)
+  -- O guard novo cancelou a jogada agendada do bot; agenda de novo.
+  if solo and g.turn==2 then botTurn() end
+  return
+ end
+ local wasOnline=online
+ release();Proto.reset(proto);online=false;endReason=nil
+ notice=if wasOnline then "Você desistiu. O rival venceu por W.O." else "Você desistiu do duelo."
+ page="menu";render()
 end
 update=function(newAt:number?,freezeHP:boolean?)
  local stageNow=stage;local r=rack
@@ -540,6 +584,20 @@ local function duelHUD()
  hint=UI.tile(root,notice,.162,.73,.562,.055,UI.panel,nil)
  UI.tile(root,"Encerrar turno",.735,.73,.252,.055,UI.gold,function() if allowed() then submit({kind="endTurn"} :: T.Action) end end)
  UI.tile(root,"Mapa",.012,.098,.097,.046,UI.panel,leave)
+ -- "Mapa" só fecha a tela: o duelo segue no servidor e reabre em "Cartas". "Desistir" encerra o duelo no
+ -- servidor (leave; no online o rival vence por W.O.) e pede um segundo toque em até 3 s.
+ local quit:TextButton?=nil
+ local armedUntil=0
+ quit=UI.tile(root,"Desistir",.115,.098,.097,.046,UI.enemy,function()
+  local q=quit
+  if busy or not q then return end
+  if os.clock()&gt;armedUntil then
+   armedUntil=os.clock()+3;q.Text="Confirmar?"
+   task.delay(3.05,function() if q.Parent and os.clock()&gt;=armedUntil then q.Text="Desistir" end end)
+   return
+  end
+  armedUntil=0;forfeit()
+ end)
  nav=UI.tile(root,"Aproximar ▸",.862,.098,.125,.046,UI.panel,function()
   local s=stage;if s then s.frame(1);update(nil) end
  end)
@@ -596,8 +654,18 @@ submit=function(a:T.Action)
  local actor=g.turn;local oldRound=g.round
  local oldCount=#g.players[seat].hand
  busy=true
- local ok,msg,data=rpc(if solo and actor==2 then "bot" else "action",{rev=g.rev,action=a})
- if not ok then busy=false;if data then hydrate(data);if stage then stage.sync(seat) end end;reset();notice=msg;update(nil);return end
+ local ok,msg,data,assigned,failed=rpc(if solo and actor==2 then "bot" else "action",{rev=g.rev,action=a})
+ if not ok then
+  busy=false
+  -- Sem resposta, a ação pode ter sido aplicada: consulta o estado em vez de reenviar.
+  if failed then
+   local reached,_,now,where=rpc("state",{})
+   if reached then data,assigned=now,where;msg="Sem resposta do servidor; a mesa foi ressincronizada." end
+  end
+  if Proto.classify(proto,data)=="other" then switchMatch(data,assigned);return end
+  if data then hydrate(data);if stage then stage.sync(seat) end end
+  reset();notice=msg;update(nil);return
+ end
  if a.kind=="fusion" and actor==seat and rack then rack.evolve(a.card or 0,a.second or 0) end
  hydrate(data)
  if data and data.last then a=data.last.action end
@@ -683,8 +751,11 @@ render=function()
   end
   UI.tile(root,"Confirmar "..#worldPicks.."/"..required,.27,.82,.46,.10,if #worldPicks==required then UI.ally else UI.panel,function()
    if #worldPicks~=required then return end
-   local ok,msg,data=rpc("select",{actor=actor,rev=revision,a=worldPicks[1],b=worldPicks[2],power=chosenPower})
-   if not ok then notice=msg;render();return end
+   local ok,msg,data,assigned=rpc("select",{actor=actor,rev=revision,a=worldPicks[1],b=worldPicks[2],power=chosenPower})
+   if not ok then
+    if Proto.classify(proto,data)=="other" then switchMatch(data,assigned);return end
+    notice=msg;render();return
+   end
    hydrate(data);worldPicks={}
    passTo=if g.choosing~=0 then g.choosing else g.turn
    if online then page=if g.choosing~=0 then "worlds" else "duel" elseif solo then seat=1;page="duel" else page="handoff" end
@@ -703,6 +774,7 @@ render=function()
   local title=if g.winner==3 then "Empate" elseif solo then (if g.winner==1 then "Vitória" else "Derrota") else name(g.winner).." venceu"
   UI.tile(root,title,.15,.19,.70,.17,UI.gold,nil)
   UI.tile(root,"Rodada "..g.round.."  ·  "..name(1).." "..g.players[1].hpAtual.." HP  /  "..name(2).." "..g.players[2].hpAtual.." HP",.11,.41,.78,.11,UI.panel,nil)
+  if endReason=="left" and (g.winner==1 or g.winner==2) then UI.tile(root,"W.O. · "..name(3-g.winner).." saiu do duelo.",.11,.525,.78,.05,UI.panel,nil) end
   UI.tile(root,"Novo duelo",.18,.58,.31,.13,UI.ally,function() page="menu";render() end)
   UI.tile(root,"Voltar ao mapa",.51,.58,.31,.13,UI.panel,function() page="menu";leave() end);return
  end
@@ -728,26 +800,36 @@ task.spawn(function()
  while gui.Parent do
   task.wait(.55)
   if online and root.Visible and not busy and (page=="queue" or page=="worlds" or page=="duel") then
+   local ticket=guard
    local ok,_,data,assigned=rpc("state",if page=="duel" then {since=g.rev} else {})
-   if ok and data and not busy and (page=="queue" or data.rev&gt;g.rev) then
+   -- Desistência, troca de sessão ou novo início durante a consulta invalidam a resposta.
+   if ticket~=guard or busy then continue end
+   if data and Proto.classify(proto,data)=="other" then switchMatch(data,assigned);continue end
+   if ok and data and (page=="queue" or data.rev&gt;g.rev) then
+    -- Rival encontrado na fila: a partida começa com estado novo.
+    if page=="queue" then Proto.adopt(proto,data);g=R.new(Config.make(profile,luck)) end
     local previous=g.rev;local oldPage=page;local oldRound=g.round;local oldCount=#g.players[seat].hand
+    -- Só o próximo snapshot contíguo, com evento ainda não visto, é encenado; uma lacuna ressincroniza.
+    local last=data.last
+    local fresh=oldPage=="duel" and Proto.fresh(proto,previous,data)
     seat=assigned or seat;hydrate(data);reset();worldPicks={}
     if g.winner~=0 then
      local st=stage
-     if oldPage=="duel" and st and data.last and data.last.rev&gt;previous and data.last.actor~=seat and data.last.action.kind=="attack" then
-      busy=true;local ticket=guard;local duration=present(st,data.last.actor,data.last.action,data.last.event,nil,nil)
-      task.delay(duration,function() if guard==ticket and stage==st then busy=false;page="result";release();render() end end)
+     if st and fresh and last.actor~=seat and last.action.kind=="attack" then
+      busy=true;local shown=guard;local duration=present(st,last.actor,last.action,last.event,nil,nil)
+      task.delay(duration,function() if guard==shown and stage==st then busy=false;page="result";release();render() end end)
      else page="result";release();render() end
     elseif g.choosing~=0 then page="worlds";render()
     elseif oldPage~="duel" then page="duel";render()
     else
      local st=stage
-     if st and data.last and data.last.rev&gt;previous and data.last.actor~=seat and oldRound==g.round then
-      local duration=present(st,data.last.actor,data.last.action,data.last.event,nil,if data.last.action.kind=="support" then tonumber(string.match(data.last.message or "","%+(%d+)")) else nil)
-      local currentRev=g.rev;local ticket=guard;busy=true
-      task.delay(duration,function() if guard==ticket and stage==st and g.rev==currentRev then busy=false;st.sync(seat);st.cancelAnimation();update(nil) end end)
+     if st and fresh and last.actor~=seat and oldRound==g.round then
+      local duration=present(st,last.actor,last.action,last.event,nil,if last.action.kind=="support" then tonumber(string.match(last.message or "","%+(%d+)")) else nil)
+      local currentRev=g.rev;local shown=guard;busy=true
+      task.delay(duration,function() if guard==shown and stage==st and g.rev==currentRev then busy=false;st.sync(seat);st.cancelAnimation();update(nil) end end)
      elseif st then st.sync(seat) end
-     notice=if data.last then data.last.message else "Partida atualizada.";update(if g.round&gt;oldRound then oldCount+1 else nil,busy and data.last and data.last.action.kind=="attack")
+     notice=if fresh then last.message elseif data.rev&gt;previous+1 then "Partida ressincronizada." elseif last then last.message else "Partida atualizada."
+     update(if g.round&gt;oldRound then oldCount+1 else nil,busy and fresh and last.action.kind=="attack")
     end
    end
   end
@@ -6231,6 +6313,7 @@ local BLOCKS:{Block}={
  {name="retrato do jogador",x0=.012,y0=.012,x1=.272,y1=.088},
  {name="retrato do rival",x0=.728,y0=.012,x1=.988,y1=.088},
  {name="botões da esquerda",x0=.012,y0=.098,x1=.162,y1=.37},
+ {name="Desistir",x0=.115,y0=.098,x1=.212,y1=.144},
  {name="placar da rodada",x0=.728,y0=.098,x1=.852,y1=.144},
  {name="Aproximar",x0=.862,y0=.098,x1=.987,y1=.144},
 }
@@ -6772,6 +6855,271 @@ function M.run():{string}
  return result
 end
 return M
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXProtocoloDuelo">
+      <Properties>
+        <string name="Name">ProtocoloDuelo</string>
+        <ProtectedString name="Source">--!strict
+-- Protocolo do cliente com o servidor v0.11.2 (docs/CONTRATO_CLIENTE_SERVIDOR.md): sessão (matchId),
+-- identificador por intenção (actionId) e eventos já apresentados (eventId).
+-- Não usa Services nem regras: o servidor continua autoritativo. Este módulo só decide o que acompanha
+-- cada pedido, quando um snapshot é de outra sessão e se o "last" de um snapshot pode ser encenado.
+local P={window=64}
+
+export type State={match:string?,seen:{[string]:boolean},order:{string},newId:()-&gt;string}
+
+-- newId gera um actionId: 1 a 64 caracteres alfanuméricos, hífen ou sublinhado (no jogo,
+-- HttpService:GenerateGUID(false), sem chaves).
+function P.new(newId:()-&gt;string):State
+ return {match=nil,seen={},order={},newId=newId}
+end
+
+-- Comandos que representam uma intenção do jogador; cada pedido leva um actionId novo.
+local intents:{[string]:boolean}={select=true,action=true,bot=true}
+
+-- Acrescenta o matchId da sessão conhecida e, nas intenções, um actionId novo. Sem sessão conhecida
+-- (fila, ou servidor sem matchId), o pedido sai como no cliente v0.11.1: o servidor rejeita matchId
+-- sem sessão ("Partida inexistente") e actionId sem matchId.
+function P.request(s:State,cmd:string,args:{[string]:any}):{[string]:any}
+ local match=s.match
+ if cmd=="start" or match==nil then return args end
+ args.matchId=match
+ if intents[cmd] then args.actionId=s.newId() end
+ return args
+end
+
+local function matchOf(data:any):string?
+ if type(data)~="table" then return nil end
+ local id=data.matchId
+ return if type(id)=="string" then id else nil
+end
+
+-- "first": primeira sessão conhecida (início ou fila pareada); "other": outra sessão, e a mesa
+-- precisa recomeçar do zero; "same": mesma sessão, ou snapshot sem matchId (servidor legado).
+function P.classify(s:State,data:any):string
+ local id=matchOf(data)
+ if id==nil then return "same" end
+ if s.match==nil then return "first" end
+ return if id==s.match then "same" else "other"
+end
+
+-- Esquece a sessão e os eventos (início, fila ou desistência).
+function P.reset(s:State)
+ s.match=nil;table.clear(s.seen);table.clear(s.order)
+end
+
+-- Adota a sessão do snapshot; trocar de sessão esquece os eventos da anterior.
+function P.adopt(s:State,data:any)
+ local id=matchOf(data)
+ if id~=nil and id~=s.match then P.reset(s);s.match=id end
+end
+
+-- Registra um evento já apresentado ou já recebido; guarda os últimos P.window.
+function P.remember(s:State,id:any)
+ if type(id)~="string" or s.seen[id] then return end
+ s.seen[id]=true;table.insert(s.order,id)
+ if #s.order&gt;P.window then
+  local old=table.remove(s.order,1)
+  if old then s.seen[old]=nil end
+ end
+end
+
+-- O "last" só é encenado se o snapshot for o próximo contíguo (rev = previous + 1), se for o evento
+-- que produziu essa revisão e se o eventId ainda não tiver sido visto. Numa lacuna (histórico do
+-- servidor perdido) o cliente ressincroniza sem encenar as ações omitidas.
+function P.fresh(s:State,previous:number,data:any):boolean
+ if type(data)~="table" then return false end
+ local last=data.last
+ if type(last)~="table" or data.rev~=previous+1 or last.rev~=data.rev then return false end
+ local id=last.eventId
+ return type(id)~="string" or not s.seen[id]
+end
+
+return P
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXTestsProtocoloDuelo">
+      <Properties>
+        <string name="Name">TestsProtocoloDuelo</string>
+        <ProtectedString name="Source">--!strict
+-- Testa o ProtocoloDuelo. run() usa o MatchRPC real do servidor, recebido como argumento (o pacote do
+-- cliente não exige módulo do servidor); remote(), mais abaixo, usa o RemoteFunction no Play.
+-- run() roda no modo Edição, pela barra de comandos:
+--   local s=game.ServerScriptService.AnimeCarssServidorV111
+--   local c=game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111
+--   print(table.concat(require(c.TestsProtocoloDuelo).run(require(s.MatchRPC)),"\n"))
+-- Usa dois jogadores fictícios e um relógio falso (o servidor aceita uma chamada a cada 55 ms).
+local P=require(script.Parent.ProtocoloDuelo)
+
+local function run(RPC:any):{string}
+ assert(type(RPC)=="table" and type(RPC.new)=="function","Passe o módulo do servidor: run(require(&lt;servidor&gt;.MatchRPC))")
+ local passed:{string}={}
+ local clock,ids,acts=0,0,0
+ local server=RPC.new(function() return clock end,function() ids+=1;return "partida-"..ids end)
+ local function newId():string acts+=1;return "acao-"..acts end
+ local function call(user:number,cmd:string,args:any):(boolean,string,any,number?)
+  clock+=.1
+  return server.invoke(user,cmd,args)
+ end
+ -- Pedido como o Duelo.client faz: o protocolo acrescenta matchId e actionId.
+ local function must(s:P.State,user:number,cmd:string,args:{[string]:any}):any
+  local ok,msg,data=call(user,cmd,P.request(s,cmd,args))
+  assert(ok,cmd..": "..msg)
+  return data
+ end
+
+ -- 1. Pedidos antes e depois de existir sessão.
+ local A,B=P.new(newId),P.new(newId)
+ for _,cmd in ipairs({"start","state","leave","action"}) do
+  local args=P.request(A,cmd,{})
+  assert(args.matchId==nil and args.actionId==nil,cmd.." sem sessão não leva matchId nem actionId")
+ end
+ assert(must(A,11,"start",{mode="online"})==nil,"o primeiro jogador fica na fila")
+ local b=must(B,22,"start",{mode="online"})
+ assert(P.classify(B,b)=="first");P.adopt(B,b)
+ local a=must(A,11,"state",{})
+ assert(P.classify(A,a)=="first");P.adopt(A,a)
+ assert(A.match==b.matchId and B.match==b.matchId)
+ local act=P.request(A,"action",{rev=1})
+ local poll=P.request(A,"state",{since=1})
+ local quit=P.request(A,"leave",{})
+ assert(act.matchId==A.match and type(act.actionId)=="string" and string.match(act.actionId,"^[%w_%-]+$")~=nil and #act.actionId&lt;=64)
+ assert(P.request(A,"select",{}).actionId~=act.actionId,"cada intenção tem um actionId novo")
+ assert(poll.matchId==A.match and poll.actionId==nil and quit.matchId==A.match and quit.actionId==nil)
+ assert(P.request(A,"start",{mode="online"}).matchId==nil)
+ table.insert(passed,"Pedidos: sem sessão saem como no v0.11.1; com sessão levam matchId, e só as intenções levam um actionId novo")
+
+ -- 2. Reenvio da mesma intenção: o servidor rejeita sem reaplicar e devolve o estado atual.
+ local pick=P.request(A,"select",{actor=1,rev=a.rev,a=1,b=2,power="Ruptura"})
+ local ok,_,after=call(11,"select",pick)
+ assert(ok and after.rev==a.rev+1)
+ local again,_,dup=call(11,"select",pick)
+ assert(not again and dup and dup.rev==after.rev and P.classify(A,dup)=="same","duplicata rejeitada sem nova revisão")
+ b=must(B,22,"select",{actor=2,rev=after.rev,a=1,b=2,power="Aurora"})
+ assert(b.choosing==0)
+ table.insert(passed,"Reenvio do mesmo actionId: rejeitado sem reaplicar, com o estado atual da mesma sessão")
+
+ -- 3. Evento contíguo do rival: encenado uma vez.
+ a=must(A,11,"state",{})
+ local fusionArgs=P.request(A,"action",{rev=a.rev,action={kind="fusion",card=1,second=4}})
+ local fused,why,fusion=call(11,"action",fusionArgs)
+ assert(fused,why)
+ -- O mesmo actionId com a revisão atual e outra ação válida (a invocação da etapa 4): não é aplicado.
+ local replay={rev=fusion.rev,matchId=A.match,actionId=fusionArgs.actionId,action={kind="summon",card=3,lane=1}}
+ local replayed,_,kept=call(11,"action",replay)
+ assert(not replayed and kept and kept.rev==fusion.rev,"actionId repetido não aplica outra ação")
+ P.remember(A,fusion.last.eventId)
+ assert(not P.fresh(A,a.rev,fusion),"o próprio evento, já registrado, não é encenado de novo")
+ local seenRev=b.rev
+ local view=must(B,22,"state",{since=seenRev})
+ assert(view.rev==seenRev+1 and view.last.eventId==fusion.last.eventId)
+ assert(P.fresh(B,seenRev,view),"evento contíguo inédito é encenado")
+ P.remember(B,view.last.eventId)
+ local repeated=must(B,22,"state",{since=seenRev})
+ assert(not P.fresh(B,seenRev,repeated),"o mesmo evento não é encenado duas vezes")
+ seenRev=view.rev
+ table.insert(passed,"actionId repetido não aplica outra ação; evento contíguo do rival encenado uma vez; repetição e evento próprio não animam")
+
+ -- 4. Lacuna: duas ações do rival e um estado não contíguo ressincronizam sem animação. A invocação,
+ -- agora com actionId novo, é aceita: a recusa da etapa 3 veio do actionId repetido.
+ local summon=must(A,11,"action",{rev=fusion.rev,action={kind="summon",card=3,lane=1}})
+ local ended=must(A,11,"action",{rev=summon.rev,action={kind="endTurn"}})
+ local jump=must(B,22,"state",{})
+ assert(jump.rev==seenRev+2 and jump.rev==ended.rev)
+ assert(not P.fresh(B,seenRev,jump),"lacuna: sem animação")
+ local following=must(B,22,"state",{since=seenRev})
+ assert(following.rev==seenRev+1 and P.fresh(B,seenRev,following),"o próximo contíguo continua encenável")
+ table.insert(passed,"Lacuna de revisões: ressincroniza sem encenar ações omitidas")
+
+ -- 5. Sessão diferente: "Partida expirada." traz o snapshot atual, que o cliente adota do zero.
+ local stale=P.new(newId);stale.match="partida-antiga"
+ local accepted,_,current=call(22,"action",P.request(stale,"action",{rev=ended.rev,action={kind="endTurn"}}))
+ assert(not accepted and current and current.rev==ended.rev,"matchId antigo não aplica a ação")
+ assert(P.classify(stale,current)=="other")
+ P.remember(stale,"evento-antigo");P.adopt(stale,current)
+ assert(stale.match==B.match and not stale.seen["evento-antigo"],"trocar de sessão esquece os eventos")
+ table.insert(passed,"matchId antigo: ação não aplicada; o snapshot da sessão atual é tratado como troca de sessão")
+
+ -- 6. Desistência: leave com matchId; o rival recebe W.O. sem evento para encenar.
+ must(A,11,"leave",{})
+ P.reset(A)
+ local wo=must(B,22,"state",{since=jump.rev})
+ assert(wo.winner==2 and wo.endReason=="left" and wo.last==nil and not P.fresh(B,jump.rev,wo))
+ assert(not call(11,"state",P.request(A,"state",{})),"quem desistiu não tem mais sessão")
+ table.insert(passed,"Desistir: leave com matchId dá W.O. (endReason left) ao rival, sem animação")
+
+ -- 7. Fila: Cancelar sai sem matchId; com o matchId de uma sessão inexistente, o servidor recusa.
+ assert(must(A,11,"start",{mode="online"})==nil)
+ assert(P.request(A,"leave",{}).matchId==nil)
+ assert(not call(11,"leave",{matchId="partida-antiga"}),"leave com matchId sem sessão é recusado")
+ must(A,11,"leave",{})
+ table.insert(passed,"Fila: Cancelar sai sem matchId (com matchId o servidor recusaria)")
+
+ -- 8. Casos sintéticos: legado sem eventId, revisão do evento e janela de eventos.
+ local legacy={rev=10,last={rev=10}}
+ assert(P.fresh(P.new(newId),9,legacy) and not P.fresh(P.new(newId),8,legacy))
+ assert(not P.fresh(P.new(newId),9,{rev=10,last={rev=9,eventId="x"}}))
+ assert(P.classify(P.new(newId),{rev=1})=="same","snapshot sem matchId (servidor legado) é a mesma sessão")
+ local w=P.new(newId)
+ for i=1,P.window+1 do P.remember(w,"e"..i) end
+ assert(not w.seen["e1"] and w.seen["e"..(P.window+1)] and #w.order==P.window)
+ table.insert(passed,"Legado sem eventId, revisão do evento e janela de "..P.window.." eventos")
+ return passed
+end
+
+-- No Play, na barra de comandos do cliente, antes de abrir o duelo:
+--   print(table.concat(require(game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111.TestsProtocoloDuelo).remote(),"\n"))
+-- Ida e volta pelo RemoteFunction real, com actionId de HttpService:GenerateGUID(false). Encerra a sessão
+-- que o jogador local tiver e cria e encerra um treino contra bot.
+local function remote():{string}
+ local passed:{string}={}
+ local found=game:GetService("ReplicatedStorage"):WaitForChild("AnimeCarssV11RPC",10)
+ assert(found and found:IsA("RemoteFunction"),"RemoteFunction AnimeCarssV11RPC ausente")
+ local rf=found :: RemoteFunction
+ local HttpService=game:GetService("HttpService")
+ local s=P.new(function() return HttpService:GenerateGUID(false) end)
+ -- O servidor aceita uma chamada a cada 55 ms por jogador.
+ local function send(cmd:string,args:{[string]:any}):(boolean,string,any,number?)
+  task.wait(.08)
+  return rf:InvokeServer(cmd,args)
+ end
+ local function call(cmd:string,args:{[string]:any}):(boolean,string,any,number?)
+  return send(cmd,P.request(s,cmd,args))
+ end
+
+ call("leave",{})
+ local ok,msg,data=call("start",{mode="bot",profile="Arena",luck="Desativada"})
+ assert(ok and data,"start: "..msg)
+ assert(P.classify(s,data)=="first");P.adopt(s,data)
+ local offered=data.players[1].offered
+ ok,msg,data=call("select",{actor=1,rev=data.rev,a=offered[1],b=offered[2],power="Meteoro"})
+ assert(ok and data and data.choosing==0 and data.turn==1,"select: "..msg)
+ table.insert(passed,"Treino contra bot pelo RemoteFunction: matchId adotado do primeiro snapshot; seleção com actionId aceita")
+
+ local request=P.request(s,"action",{rev=data.rev,action={kind="endTurn"}})
+ local id=request.actionId
+ assert(type(id)=="string" and #id&lt;=64 and string.match(id,"^[%w_%-]+$")~=nil,"GUID fora do formato aceito pelo servidor")
+ local before=data.rev
+ ok,msg,data=send("action",request)
+ assert(ok and data.rev==before+1 and data.last and type(data.last.eventId)=="string","endTurn: "..msg)
+ local again,_,same=send("action",request)
+ assert(not again and same and same.rev==data.rev,"reenvio do mesmo actionId não pode aplicar")
+ table.insert(passed,"actionId com GUID real ("..#id.." caracteres) aceito uma vez; o reenvio é recusado sem nova revisão")
+
+ local fine,_,current=send("state",{matchId="partida-antiga"})
+ assert(not fine and current and P.classify(s,current)=="same","matchId antigo recusado com o snapshot da sessão atual")
+ ok,msg=call("leave",{})
+ assert(ok,"leave: "..msg)
+ P.reset(s)
+ assert(not call("state",{}),"depois de desistir não há sessão")
+ table.insert(passed,"matchId antigo recusado com o snapshot atual; leave com matchId encerra a sessão")
+ return passed
+end
+
+return {run=run,remote=remote}
 </ProtectedString>
       </Properties>
     </Item>

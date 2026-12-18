@@ -83,6 +83,10 @@ O adaptador Roblox delega sessões, transporte e projeções privadas ao
 [contrato atual](CONTRATO_CLIENTE_SERVIDOR.md) e a
 [auditoria da v0.11.2](AUDITORIA_SERVIDOR_V112.md).
 
+## Contrato v0.11.2 no cliente
+
+`ProtocoloDuelo` acrescenta o `matchId` da sessão a todo pedido e um `actionId` novo a cada intenção (`select`, `action`, `bot`). Não decide regras nem usa serviços. O `Duelo.client` só encena o `last` de um snapshot contíguo (revisão anterior + 1) cujo `eventId` ainda não viu. Numa lacuna, ressincroniza sem animar. Um snapshot de outra sessão, como a resposta "Partida expirada.", recomeça a mesa do zero. Sem resposta do servidor, o cliente consulta o estado em vez de reenviar. **Desistir** chama `leave` com o `matchId` e pede um segundo toque em até 3 s; no online, o rival vence por W.O. e vê isso no resultado. **Mapa** só fecha a tela.
+
 ## v0.12 (fase 1, registro visual)
 
 `CatalogoVisual` é o registro visual dos personagens: modelo, rig esperado, frente, pose, efeito de ataque, retrato, contorno, altura, respiração, sons (só chaves lógicas) e cinemática, sem nenhum campo de combate. Não depende de outros módulos. `TropasAnime` monta a fachada a partir dele, confere o efeito de ataque em `AtaquesAnime` e ignora, com aviso, um item inválido. Até a fase 3 o jogo lê só `asset` e `attack`; os outros campos registram os valores que o `NarutoRig`, o `Retrato3D` e a `CameraAtaque` ainda usam fixos. Veja [PLANO_V012.md](PLANO_V012.md).

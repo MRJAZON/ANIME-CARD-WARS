@@ -114,3 +114,36 @@ Não executa duas instâncias Roblox; a validação real em Studio segue
 local f = game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111
 print(table.concat(require(f.TestsCatalogoVisual).run(), "\n"))
 ```
+
+## Contrato v0.11.2 no cliente
+
+`TestsProtocoloDuelo.run` confere o `ProtocoloDuelo` contra o `MatchRPC` real, com dois jogadores fictícios e relógio falso. Roda no modo Edição; o módulo do servidor entra como argumento:
+
+```lua
+local s = game.ServerScriptService.AnimeCarssServidorV111
+local c = game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111
+print(table.concat(require(c.TestsProtocoloDuelo).run(require(s.MatchRPC)), "\n"))
+```
+
+Cobre:
+
+- pedidos sem e com sessão;
+- `actionId` repetido recusado sem reaplicar;
+- evento contíguo do rival encenado uma vez;
+- lacuna de revisões sem animação;
+- `matchId` antigo;
+- desistência com W.O. para o rival;
+- Cancelar da fila sem `matchId`;
+- a janela de 64 eventos.
+
+`TestsProtocoloDuelo.remote` faz a ida e volta pelo `RemoteFunction` real, com GUIDs do `HttpService`, num treino contra bot. Rode no cliente de um Play, antes de abrir o duelo: o teste encerra a sessão que o jogador tiver.
+
+```lua
+local c = game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111
+print(table.concat(require(c.TestsProtocoloDuelo).remote(), "\n"))
+```
+
+Falta validar à mão:
+
+- o toque duplo em **Desistir** no treino e no duelo local;
+- com dois clientes no mesmo servidor, o W.O. na tela do rival e a troca de sessão.

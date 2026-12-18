@@ -396,6 +396,16 @@
         "name": "TestsCatalogoVisual",
         "class": "ModuleScript",
         "source": "TestsCatalogoVisual.luau"
+      },
+      {
+        "name": "ProtocoloDuelo",
+        "class": "ModuleScript",
+        "source": "ProtocoloDuelo.luau"
+      },
+      {
+        "name": "TestsProtocoloDuelo",
+        "class": "ModuleScript",
+        "source": "TestsProtocoloDuelo.luau"
       }
     ]
   }

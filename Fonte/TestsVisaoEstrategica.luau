@@ -31,6 +31,7 @@ local BLOCKS:{Block}={
  {name="retrato do jogador",x0=.012,y0=.012,x1=.272,y1=.088},
  {name="retrato do rival",x0=.728,y0=.012,x1=.988,y1=.088},
  {name="botões da esquerda",x0=.012,y0=.098,x1=.162,y1=.37},
+ {name="Desistir",x0=.115,y0=.098,x1=.212,y1=.144},
  {name="placar da rodada",x0=.728,y0=.098,x1=.852,y1=.144},
  {name="Aproximar",x0=.862,y0=.098,x1=.987,y1=.144},
 }
