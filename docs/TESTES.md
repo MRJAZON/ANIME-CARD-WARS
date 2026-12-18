@@ -145,5 +145,6 @@ print(table.concat(require(c.TestsProtocoloDuelo).remote(), "\n"))
 
 Falta validar à mão:
 
+- um treino contra bot completo pela tela: jogadas, animações do rival e fim do duelo;
 - o toque duplo em **Desistir** no treino e no duelo local;
 - com dois clientes no mesmo servidor, o W.O. na tela do rival e a troca de sessão.
