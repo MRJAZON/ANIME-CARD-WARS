@@ -3,6 +3,11 @@
     "folder": "AnimeCarssServidorV111",
     "scripts": [
       {
+        "name": "MatchRPC",
+        "class": "ModuleScript",
+        "source": "MatchRPC.luau"
+      },
+      {
         "name": "Types",
         "class": "ModuleScript",
         "source": "Types.luau"
@@ -106,6 +111,11 @@
         "name": "HistoricoVisual",
         "class": "ModuleScript",
         "source": "HistoricoVisual.luau"
+      },
+      {
+        "name": "TestsMatchRPC",
+        "class": "ModuleScript",
+        "source": "TestsMatchRPC.luau"
       }
     ]
   },

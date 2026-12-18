@@ -86,6 +86,21 @@ local f = game.StarterPlayer.StarterPlayerScripts.AnimeCarssArenaV111
 print(table.concat(require(f.TestsVisaoEstrategica).run(), "\n"))
 ```
 
+## v0.11.2: regras e adaptador do servidor
+
+Em uma máquina com o CLI oficial do Luau e Python 3:
+
+```sh
+python Testes/build_imports.py --check
+python Testes/validar_servidor.py --luau luau
+```
+
+O runner resolve apenas a sintaxe de import para arquivos locais e executa
+os módulos reais, incluindo o fluxo online em memória até vitória por HP,
+privacidade, revisão, fusão, turno, limitações de RPC, W.O. e ressincronização.
+Não executa duas instâncias Roblox; a validação real em Studio segue
+[pendente](AUDITORIA_SERVIDOR_V112.md#entrega-e-integração).
+
 ## v0.12 (cliente, registro visual)
 
 `TestsCatalogoVisual` confere o registro visual (`CatalogoVisual`) e a fachada `TropasAnime`. Não precisa do asset do Naruto e não cria nada na cena; roda no modo Edição ou no cliente de um Play. Falha se:

@@ -914,117 +914,26 @@ return {run=run}
       <Properties>
         <string name="Name">Servidor</string>
         <ProtectedString name="Source">--!strict
--- Autoridade de partida: nenhum saldo, dano ou carta é aceito do cliente.
+-- Único adaptador Roblox. A sessão e as transições não dependem do cliente.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
-local R=require(script.Parent.Regras)
-local T=require(script.Parent.Types)
-local Config=require(script.Parent.Config)
-local Bot=require(script.Parent.BotAI)
-local History=require(script.Parent.HistoricoVisual)
+local HttpService=game:GetService("HttpService")
+local MatchRPC=require(script.Parent.MatchRPC)
+local name="AnimeCarssV11RPC"
+if RS:FindFirstChild(name) then
+ warn("[Anime Card Wars] Já existe um servidor de duelo instalado. Remova a cópia antiga.")
+ return
+end
 require(script.Parent.PrepararTropas).prepare()
-local remote=Instance.new("RemoteFunction");remote.Name="AnimeCarssV11RPC";remote.Parent=RS
-type Session={g:T.Match,mode:string,users:{Player},last:any,history:{[Player]:History.Queue}}
-local sessions:{[Player]:Session}={}
-local waiting:Player?=nil
-local lastCall:{[Player]:number}={}
-local lastState:{[Player]:number}={}
-local function new(mode:string,users:{Player},profile:string,luck:string):Session
- local s:Session={g=R.new(Config.make(profile,luck)),mode=mode,users=users,last=nil,history={}}
- for _,p in ipairs(users) do sessions[p]=s;s.history[p]={} end
- return s
-end
-local function seat(s:Session,p:Player):number return table.find(s.users,p) or 1 end
-local function snapshot(s:Session,p:Player):any
- local g=s.g
- local data:any={choosing=g.choosing,players={},turn=g.turn,round=g.round,lanes=g.lanes,winner=g.winner,rev=g.rev,log={},cfg=table.clone(g.cfg),users={},last=s.last}
- -- Somente dados serializáveis; campos esparsos são transmitidos como listas.
- data.cfg.cap=if g.cfg.cap==math.huge then 1e15 else g.cfg.cap
- if s.mode=="online" and s.last and s.last.actor~=seat(s,p) and s.last.action.kind=="fusion" then data.last={actor=s.last.actor,action={kind="fusion"},rev=s.last.rev,message="O rival fundiu duas cartas."} end
- for i,side in ipairs(g.players) do
-  local q:any=table.clone(side);q.field={};q.deck={}
-  for lane,u in pairs(side.field) do table.insert(q.field,table.clone(u)) end
-  if s.mode=="online" and i~=seat(s,p) then q.hand={};q.picks={} end
-  data.players[i]=q
- end
- for _,u in ipairs(s.users) do table.insert(data.users,u.UserId) end
- for i=math.max(1,#g.log-35),#g.log do
-  local e=g.log[i]
-  if s.mode~="online" or e.name~="onFusion" or e.actor==seat(s,p) then table.insert(data.log,e) end
- end
- return data
-end
-local function detach(p:Player)
- if waiting==p then waiting=nil end
- local s=sessions[p];sessions[p]=nil
- if s and s.mode=="online" and s.g.winner==0 then s.g.winner=3-seat(s,p);s.g.rev+=1;table.clear(s.history) end
-end
-Players.PlayerRemoving:Connect(function(p) detach(p);lastCall[p]=nil;lastState[p]=nil end)
-local function integer(v:any,lo:number,hi:number):boolean return type(v)=="number" and v%1==0 and v&gt;=lo and v&lt;=hi end
+local service=MatchRPC.new(os.clock,function() return HttpService:GenerateGUID(false) end)
+Players.PlayerRemoving:Connect(function(p) service.disconnect(p.UserId) end)
+local remote=Instance.new("RemoteFunction")
+remote.Name=name
 remote.OnServerInvoke=function(p:Player,cmd:any,args:any)
- if type(cmd)~="string" or type(args)~="table" then return false,"Pedido inválido." end
- local now=os.clock()
- local limit=if cmd=="state" then lastState else lastCall
- if now-(limit[p] or -10)&lt;.055 then return false,"Aguarde um instante." end;limit[p]=now
- if cmd=="start" then
-  detach(p)
-  local mode=args.mode
-  if mode~="bot" and mode~="local" and mode~="online" then return false,"Modo inválido." end
-  local profile=if args.profile=="Referência" or args.profile=="Progressão" then args.profile else "Arena"
-  local luck=if args.luck=="Semente" or args.luck=="Aleatória" then args.luck else "Desativada"
-  if mode=="online" then
-   if waiting and waiting~=p and waiting.Parent==Players then local other=waiting;waiting=nil;new(mode,{other,p},"Arena","Desativada")
-   else waiting=p;return true,"Aguardando rival." end
-  else new(mode,{p},profile,luck) end
- elseif cmd=="leave" then detach(p);return true,"Saiu do duelo."
- end
- local s=sessions[p]
- if not s then return false,"Aguardando rival ou partida inexistente." end
- local g=s.g;local assigned=seat(s,p);local ok,msg=true,""
- if cmd=="select" then
-  local actor=args.actor
-  if not integer(actor,1,2) or not integer(args.rev,0,1e12) or not integer(args.a,1,8) or (args.b~=nil and not integer(args.b,1,8)) or (args.power~=nil and type(args.power)~="string") then return false,"Seleção inválida." end
-  if s.mode=="online" and actor~=assigned then return false,"Não é sua seleção." end
-  if s.mode=="bot" and actor==2 then return false,"Seleção do bot é automática." end
-  ok,msg=R.selectWorlds(g,actor,args.rev,args.a,args.b,args.power)
-  if ok and s.mode=="bot" and g.choosing==2 then
-   local o=g.players[2].offered
-   R.selectWorlds(g,2,g.rev,o[#o],if g.round==1 then o[#o-1] else nil,"Meteoro")
-  end
- elseif cmd=="action" or cmd=="bot" then
-  if not integer(args.rev,0,1e12) then return false,"Revisão inválida." end
-  local actor=if s.mode=="online" then assigned else g.turn
-  local a:T.Action
-  if cmd=="bot" then
-   if s.mode~="bot" or g.turn~=2 or args.rev~=g.rev then return false,"Bot indisponível." end
-   a=Bot.choose(g)
-  else
-   if s.mode=="bot" and g.turn~=1 then return false,"Turno do bot." end
-   local raw=args.action
-   if type(raw)~="table" or type(raw.kind)~="string" then return false,"Ação inválida." end
-   for _,key in ipairs({"lane","target","card","second"}) do if raw[key]~=nil and not integer(raw[key],1,1e9) then return false,"Índice inválido." end end
-   a={kind=raw.kind,lane=raw.lane,target=raw.target,card=raw.card,second=raw.second}
-  end
-  local first=#g.log+1
-  ok,msg=R.apply(g,actor,args.rev,a)
-  if ok then
-   local event:T.Event?=nil
-   for i=first,#g.log do if g.log[i].name=="onAfterDamage" then event=g.log[i];break end end
-   s.last={actor=actor,action=a,event=event,rev=g.rev,message=msg}
-  end
-  if #g.log&gt;300 then local retained={} for i=#g.log-199,#g.log do table.insert(retained,g.log[i]) end;g.log=retained end
- elseif cmd~="start" and cmd~="state" then return false,"Comando desconhecido."
- end
- -- O cliente recebe revisões contíguas durante o duelo: um ataque por vez, mesmo após latência.
- if s.mode=="online" and ok and (cmd=="select" or cmd=="action") then
-  for _,viewer in ipairs(s.users) do local queue=s.history[viewer];if queue then History.push(queue,snapshot(s,viewer)) end end
- end
- local latest=snapshot(s,p)
- if cmd=="state" and s.mode=="online" and integer(args.since,0,g.rev) then
-  local queue=s.history[p];if queue then latest=History.next(queue,args.since,latest) end
- end
- return ok,msg,latest,assigned
+ if p.Parent~=Players then return false,"Jogador desconectado." end
+ return service.invoke(p.UserId,cmd,args)
 end
+remote.Parent=RS
 </ProtectedString>
         <bool name="Disabled">false</bool>
       </Properties>
@@ -1179,6 +1088,372 @@ function H.next(queue:Queue,since:number,latest:any):any
  return latest
 end
 return H
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXMatchRPC">
+      <Properties>
+        <string name="Name">MatchRPC</string>
+        <ProtectedString name="Source">--!strict
+-- Adaptador autoritativo do duelo; sem dependências de Services/Player.
+local R=require(script.Parent.Regras)
+local T=require(script.Parent.Types)
+local Config=require(script.Parent.Config)
+local Bot=require(script.Parent.BotAI)
+local History=require(script.Parent.HistoricoVisual)
+
+type ReceiptCache={order:{string},seen:{[string]:boolean}}
+type Last={actor:number,action:T.Action,event:T.Event?,rev:number,message:string,eventId:string}
+type Session={id:string,g:T.Match,mode:string,users:{number},last:Last?,history:{[number]:History.Queue},receipts:{[number]:ReceiptCache},left:boolean}
+local WINDOW=64
+local PERIOD=.055
+local commands:{[string]:boolean}={start=true,leave=true,state=true,select=true,action=true,bot=true}
+local kinds:{[string]:boolean}={endTurn=true,fusion=true,power=true,support=true,attack=true,summon=true,swap=true,evolve=true}
+local function integer(v:any,lo:number,hi:number):boolean
+ return type(v)=="number" and v&gt;=lo and v&lt;=hi and v%1==0
+end
+local function identifier(v:any):boolean
+ return type(v)=="string" and #v&gt;0 and #v&lt;=64 and string.match(v,"^[%w_%-]+$")~=nil
+end
+local function seat(s:Session,userId:number):number
+ return assert(table.find(s.users,userId),"Usuário fora da sessão")
+end
+
+local function snapshot(s:Session,userId:number):any
+ local g=s.g
+ local assigned=seat(s,userId)
+ local last=s.last
+ local data:any={
+  matchId=s.id,choosing=g.choosing,players={},turn=g.turn,round=g.round,
+  lanes=g.lanes,winner=g.winner,rev=g.rev,log={},cfg=table.clone(g.cfg),users=table.clone(s.users),
+  last=last,endReason=if g.winner==0 then nil elseif s.left then "left" else "rules",
+ }
+ data.cfg.cap=if g.cfg.cap==math.huge then 1e15 else g.cfg.cap
+ if s.mode=="online" and last and last.actor~=assigned and last.action.kind=="fusion" then
+  data.last={actor=last.actor,action={kind="fusion"},rev=last.rev,eventId=last.eventId,message="O rival fundiu duas cartas."}
+ end
+ for i,side in ipairs(g.players) do
+  local own=s.mode~="online" or i==assigned
+  local field:{T.Unit}={}
+  for lane=1,g.lanes do local u=side.field[lane];if u then table.insert(field,table.clone(u)) end end
+  data.players[i]={
+   worlds=table.clone(side.worlds),offered=if own then table.clone(side.offered) else {},
+   unseen=if own then table.clone(side.unseen) else {},picks=if own then table.clone(side.picks) else {},
+   hpAtual=side.hpAtual,hpMaximo=side.hpMaximo,mana=side.mana,granted=side.granted,
+   entries=side.entries,spent=side.spent,
+   power=if own or g.round&gt;1 or g.choosing==0 then side.power else "",powerRound=side.powerRound,
+   hand=if own then table.clone(side.hand) else {},deck={},field=field,
+  }
+ end
+ for i=math.max(1,#g.log-35),#g.log do
+  local e=g.log[i]
+  if s.mode~="online" or e.name~="onFusion" or e.actor==assigned then table.insert(data.log,e) end
+ end
+ return data
+end
+
+local function newService(clock:()-&gt;number,newId:()-&gt;string)
+ local sessions:{[number]:Session}={}
+ local waiting:number?=nil
+ -- Uma partida nova não reaproveita revisões já emitidas pelo servidor.
+ local highRevision=0
+ local lastCall:{[number]:number}={}
+ local lastState:{[number]:number}={}
+ local function make(mode:string,users:{number},profile:string,luck:string):Session
+  local s:Session={id=newId(),g=R.new(Config.make(profile,luck)),mode=mode,users=users,last=nil,history={},receipts={},left=false}
+  highRevision+=1
+  s.g.rev=highRevision
+  for _,id in ipairs(users) do
+   sessions[id]=s;s.history[id]={};s.receipts[id]={order={},seen={}}
+  end
+  return s
+ end
+ local function detach(userId:number)
+  if waiting==userId then waiting=nil end
+  local s=sessions[userId]
+  sessions[userId]=nil
+  if not s then return end
+  if s.mode=="online" and s.g.winner==0 then
+   s.g.winner=3-seat(s,userId);s.g.rev+=1;s.left=true;s.last=nil
+   highRevision=math.max(highRevision,s.g.rev)
+   table.clear(s.history)
+  end
+  s.history[userId]=nil;s.receipts[userId]=nil
+ end
+ local function disconnect(userId:number)
+  detach(userId);lastCall[userId]=nil;lastState[userId]=nil
+ end
+ local function reply(s:Session,userId:number,ok:boolean,msg:string):(boolean,string,any,number?)
+  return ok,msg,snapshot(s,userId),seat(s,userId)
+ end
+ local function remember(cache:ReceiptCache,id:string)
+  if #cache.order==WINDOW then
+   local expired=table.remove(cache.order,1)
+   if expired then cache.seen[expired]=nil end
+  end
+  table.insert(cache.order,id);cache.seen[id]=true
+ end
+ local function invoke(userId:number,cmd:any,args:any):(boolean,string,any?,number?)
+  if type(cmd)~="string" or #cmd&gt;12 or not commands[cmd] or type(args)~="table" then
+   return false,"Pedido inválido."
+  end
+  local now=clock()
+  local limit=if cmd=="state" then lastState else lastCall
+  if now-(limit[userId] or -10)&lt;PERIOD then return false,"Aguarde um instante." end
+  limit[userId]=now
+  local s=sessions[userId]
+  if cmd~="start" and args.matchId~=nil then
+   if not identifier(args.matchId) then return false,"Partida inválida." end
+   if not s then return false,"Partida inexistente." end
+   if args.matchId~=s.id then return reply(s,userId,false,"Partida expirada.") end
+  end
+  if cmd=="start" then
+   local mode=args.mode
+   if mode~="bot" and mode~="local" and mode~="online" then return false,"Modo inválido." end
+   if s and s.g.winner==0 then
+    if s.mode==mode then return reply(s,userId,true,"Partida já iniciada.") end
+    return false,"Saia da partida atual antes de trocar de modo."
+   end
+   if s then detach(userId) end
+   local profile=if args.profile=="Referência" or args.profile=="Progressão" then args.profile else "Arena"
+   local luck=if args.luck=="Semente" or args.luck=="Aleatória" then args.luck else "Desativada"
+   if mode=="online" then
+    if waiting and waiting~=userId then
+     local other=waiting;waiting=nil;s=make(mode,{other,userId},"Arena","Desativada")
+    else
+     waiting=userId;return true,"Aguardando rival."
+    end
+   else
+    if waiting==userId then waiting=nil end
+    s=make(mode,{userId},profile,luck)
+   end
+   return reply(s,userId,true,"")
+  elseif cmd=="leave" then
+   detach(userId);return true,"Saiu do duelo."
+  end
+  if not s then return false,"Aguardando rival ou partida inexistente." end
+  local g=s.g;local assigned=seat(s,userId)
+  if cmd=="state" then
+   local latest=snapshot(s,userId)
+   local queue=s.history[userId]
+   if s.mode=="online" and queue and integer(args.since,0,g.rev) then
+    latest=History.next(queue,args.since,latest)
+   end
+   return true,"",latest,assigned
+  end
+
+  local actionId=args.actionId
+  local cache=s.receipts[userId]
+  if actionId~=nil then
+   if not identifier(actionId) or args.matchId==nil then return false,"Identificador de ação inválido." end
+   if cache.seen[actionId] then return reply(s,userId,false,"Ação já processada.") end
+  end
+  if not integer(args.rev,0,1e12) then return false,"Revisão inválida." end
+  if args.rev~=g.rev then return reply(s,userId,false,"A seleção expirou.") end
+
+  local ok:boolean,msg:string
+  if cmd=="select" then
+   local actor=args.actor
+   if not integer(actor,1,2) or not integer(args.a,1,8) or (args.b~=nil and not integer(args.b,1,8)) or (args.power~=nil and (type(args.power)~="string" or #args.power&gt;32)) then
+    return false,"Seleção inválida."
+   end
+   if s.mode=="online" and actor~=assigned then return false,"Não é sua seleção." end
+   if s.mode=="bot" and actor==2 then return false,"Seleção do bot é automática." end
+   ok,msg=R.selectWorlds(g,actor,args.rev,args.a,args.b,args.power)
+   if ok then
+    s.last=nil
+    if s.mode=="bot" and g.choosing==2 then
+     local o=g.players[2].offered
+     R.selectWorlds(g,2,g.rev,o[#o],if g.round==1 then o[#o-1] else nil,"Meteoro")
+    end
+   end
+  else
+   local actor=if s.mode=="online" then assigned else g.turn
+   local a:T.Action
+   if cmd=="bot" then
+    if s.mode~="bot" or g.turn~=2 or g.winner~=0 or g.choosing~=0 then return false,"Bot indisponível." end
+    a=Bot.choose(g)
+   else
+    if s.mode=="bot" and g.turn~=1 then return false,"Turno do bot." end
+    local raw=args.action
+    if type(raw)~="table" or type(raw.kind)~="string" or #raw.kind&gt;12 or not kinds[raw.kind] then return false,"Ação inválida." end
+    local slots=#g.players[actor].hand
+    if (raw.lane~=nil and not integer(raw.lane,1,g.lanes)) or (raw.target~=nil and not integer(raw.target,1,g.lanes))
+    or (raw.card~=nil and not integer(raw.card,1,slots)) or (raw.second~=nil and not integer(raw.second,1,slots)) then
+     return false,"Índice inválido."
+    end
+    a={kind=raw.kind,lane=raw.lane,target=raw.target,card=raw.card,second=raw.second}
+   end
+   local first=#g.log+1
+   ok,msg=R.apply(g,actor,args.rev,a)
+   if ok then
+    local event:T.Event?=nil
+    for i=first,#g.log do if g.log[i].name=="onAfterDamage" then event=g.log[i];break end end
+    s.last={actor=actor,action=a,event=event,rev=g.rev,message=msg,eventId=s.id..":"..g.rev}
+   end
+  end
+  if ok then
+   highRevision=math.max(highRevision,g.rev)
+   if actionId~=nil then remember(cache,actionId) end
+   if #g.log&gt;300 then
+    local retained:{T.Event}={}
+    for i=#g.log-199,#g.log do table.insert(retained,g.log[i]) end
+    g.log=retained
+   end
+   if s.mode=="online" then
+    for _,viewer in ipairs(s.users) do local queue=s.history[viewer];if queue then History.push(queue,snapshot(s,viewer)) end end
+   end
+  end
+  return reply(s,userId,ok,msg)
+ end
+ return {invoke=invoke,disconnect=disconnect}
+end
+return {new=newService}
+</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXTestsMatchRPC">
+      <Properties>
+        <string name="Name">TestsMatchRPC</string>
+        <ProtectedString name="Source">--!strict
+local RPC=require(script.Parent.MatchRPC)
+local C=require(script.Parent.CardCatalog).cards
+local function run():{string}
+ local passed:{string}={}
+ local time,ids=0,0
+ local rpc=RPC.new(function() return time end,function() ids+=1;return "match-"..ids end)
+ local function call(user:number,cmd:string,args:any):(boolean,string,any,number?)
+  time+=0.1
+  return rpc.invoke(user,cmd,args)
+ end
+ local function ok(user:number,cmd:string,args:any):any
+  local accepted,msg,data=call(user,cmd,args)
+  assert(accepted,msg)
+  return data
+ end
+ local function action(user:number,data:any,what:any,id:string?):any
+  return ok(user,"action",{rev=data.rev,action=what,matchId=if id then data.matchId else nil,actionId=id})
+ end
+ local function pair(a:number,b:number):(any,any)
+  assert(ok(a,"start",{mode="online"})==nil)
+  local second=ok(b,"start",{mode="online"})
+  return ok(a,"state",{}),second
+ end
+
+ local first,second=pair(11,22)
+ assert(first.matchId==second.matchId and first.rev==second.rev and first.choosing==1)
+ assert(not call(33,"state",{}))
+ assert(not call(11,"start",{mode="outro"}))
+ assert(not call(11,"start",{mode="local"}))
+ local same=ok(11,"start",{mode="online"})
+ assert(same.matchId==first.matchId and same.rev==first.rev)
+ assert(not rpc.invoke(11,"start",{mode="online"}))
+ assert(not call(22,"select",{actor=1,rev=first.rev,a=1,b=2,power="Meteoro"}))
+ first=ok(11,"select",{actor=1,rev=first.rev,a=1,b=2,power="Ruptura"})
+ local afterPick=ok(22,"state",{since=first.rev-1})
+ assert(#afterPick.players[1].picks==0 and afterPick.players[1].power=="")
+ second=ok(22,"select",{actor=2,rev=first.rev,a=1,b=2,power="Aurora"})
+ first=ok(11,"state",{})
+ assert(first.players[1].mana==3 and #first.players[1].hand==4 and #first.players[2].hand==0)
+ assert(#second.players[2].hand==4 and #second.players[1].hand==0 and #second.players[1].offered==0)
+ assert(first.players[1].power=="Ruptura" and first.players[2].power=="Aurora")
+ assert(not call(22,"action",{rev=first.rev,action={kind="endTurn"}}))
+ assert(not call(11,"action",{rev=first.rev,action={kind="summon",lane=math.huge,card=1}}))
+ local initial=first.rev
+ table.insert(passed,"Fila e assentos, início idempotente, validação, privacidade e limite de chamadas")
+
+ -- Dunas oferece Akari/Goro; Pradaria oferece Goro/Rei: Akari e Rei fundem.
+ first=action(11,first,{kind="fusion",card=1,second=4},"act-fusion")
+ assert(#first.players[1].hand==3 and first.players[1].mana==3)
+ local rival=ok(22,"state",{since=initial})
+ assert(rival.rev==initial+1 and rival.last.eventId==first.last.eventId)
+ assert(rival.last.action.kind=="fusion" and rival.last.action.card==nil and rival.last.action.second==nil)
+ for _,e in ipairs(rival.log :: {any}) do assert(e.name~="onFusion") end
+ assert(not call(11,"action",{rev=first.rev,matchId=first.matchId,actionId="act-fusion",action={kind="endTurn"}}))
+ assert(not call(11,"action",{rev=initial,action={kind="fusion",card=1,second=4}}))
+ assert(not call(11,"action",{rev=first.rev,matchId="old-match",action={kind="endTurn"}}))
+ assert(not call(11,"action",{rev=first.rev,action={kind="summon",card=3,lane=7}}))
+ local damage=C[first.players[1].hand[3]].atk
+ first=action(11,first,{kind="summon",card=3,lane=1})
+ assert(first.players[1].mana==1 and #first.players[1].hand==2)
+ assert(not call(11,"action",{rev=first.rev,action={kind="summon",card=1,lane=1}}))
+ assert(not call(11,"action",{rev=first.rev,action={kind="attack",lane=1,target=1}}))
+ table.insert(passed,"Fusão atômica e privada, duplicatas rejeitadas, afinidade e ação no turno correto")
+
+ local hp=12
+ for round=2,4 do
+  first=action(11,first,{kind="endTurn"})
+  first=action(22,first,{kind="endTurn"})
+  assert(first.round==round)
+  first=action(11,first,{kind="attack",lane=1,target=1})
+  hp=math.max(0,hp-damage)
+  assert(first.players[2].hpAtual==hp and first.last.event.final==damage and first.last.event.after==hp)
+  assert(not call(11,"action",{rev=first.rev,action={kind="attack",lane=1,target=1}}))
+ end
+ assert(first.winner==1 and first.endReason=="rules" and first.players[2].hpAtual==0)
+ assert(first.rev==ok(22,"state",{}).rev)
+ assert(not call(11,"action",{rev=first.rev,action={kind="endTurn"}}))
+ table.insert(passed,"Partida online lógica completa: seleção, invocação, turnos, dano, vitória e estado terminal")
+
+ local final=first
+ first,second=pair(11,22)
+ assert(first.matchId~=final.matchId and first.rev&gt;final.rev and first.rev==second.rev)
+ assert(not call(11,"select",{actor=1,rev=final.rev,a=1,b=2,power="Meteoro"}))
+ rpc.disconnect(22)
+ first=ok(11,"state",{since=first.rev})
+ assert(first.winner==1 and first.endReason=="left" and first.last==nil)
+ assert(not call(22,"state",{}))
+ ok(11,"leave",{matchId=first.matchId})
+ assert(not call(11,"state",{}))
+
+ assert(ok(44,"start",{mode="online"})==nil)
+ rpc.disconnect(44)
+ assert(ok(55,"start",{mode="online"})==nil)
+ ok(55,"leave",{})
+ assert(ok(66,"start",{mode="online"})==nil)
+ rpc.disconnect(66)
+ table.insert(passed,"Sessões sem revisão reaproveitada, W.O., desconexão e remoção da fila")
+
+ local x,_=pair(101,102)
+ x=ok(101,"select",{actor=1,rev=x.rev,a=1,b=2,power="Meteoro"})
+ x=ok(102,"select",{actor=2,rev=x.rev,a=1,b=2,power="Meteoro"})
+ local originalRevision=x.rev
+ local lastEventId=""
+ for _=1,30 do
+  if x.choosing~=0 then
+   for actor=1,2 do
+    local who=100+actor
+    local view=ok(who,"state",{})
+    x=ok(who,"select",{actor=actor,rev=view.rev,a=view.players[actor].offered[1]})
+   end
+  end
+  x=action(100+x.turn,x,{kind="endTurn"})
+  assert(x.last.eventId~=lastEventId)
+  lastEventId=x.last.eventId
+ end
+ local resumed=ok(101,"state",{since=originalRevision})
+ assert(resumed.rev==x.rev and resumed.matchId==x.matchId and #resumed.players[2].hand==0)
+ assert(ok(101,"state",{since=x.rev-2}).rev==x.rev-1)
+ table.insert(passed,"Histórico contíguo e ressincronização após expirar a janela de 24 revisões")
+
+ local bot=ok(88,"start",{mode="bot"})
+ bot=ok(88,"select",{actor=1,rev=bot.rev,a=1,b=2,power="Meteoro"})
+ assert(bot.choosing==0 and #bot.players[1].hand==4)
+ assert(not call(88,"bot",{rev=bot.rev}))
+ bot=action(88,bot,{kind="endTurn"})
+ assert(not call(88,"action",{rev=bot.rev,action={kind="endTurn"}}))
+ bot=ok(88,"bot",{rev=bot.rev})
+ assert(bot.last.actor==2)
+ local localGame=ok(99,"start",{mode="local"})
+ localGame=ok(99,"select",{actor=1,rev=localGame.rev,a=1,b=2,power="Meteoro"})
+ localGame=ok(99,"select",{actor=2,rev=localGame.rev,a=1,b=2,power="Meteoro"})
+ localGame=action(99,localGame,{kind="endTurn"})
+ localGame=action(99,localGame,{kind="endTurn"})
+ assert(localGame.round==2 and localGame.turn==1)
+ table.insert(passed,"Compatibilidade de entrada com treino contra bot e duelo local")
+ return passed
+end
+return {run=run}
 </ProtectedString>
       </Properties>
     </Item>
