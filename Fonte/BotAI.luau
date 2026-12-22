@@ -2,6 +2,7 @@
 local T=require(script.Parent.Types)
 local R=require(script.Parent.Regras)
 local C=require(script.Parent.CardCatalog).cards
+local H=require(script.Parent.Habilidades)
 local function choose(g:T.Match):T.Action
  local p=g.players[g.turn]
  local rival=g.players[3-g.turn]
@@ -22,18 +23,42 @@ local function choose(g:T.Match):T.Action
   local own=p.field[i]
   local target=R.defender(g,3-g.turn,i) or i
   local enemy=rival.field[target]
-  if g.cfg.profile=="Arena" and own and C[own.id].category=="Suporte" then
-   for lane,ally in pairs(p.field) do
-    consider({kind="support",lane=i,target=lane},if ally.pv<C[ally.id].pv then 40+C[ally.id].atk else 0)
+  if own and R.ready(g,own) then
+   local function picked(kind:string,d:T.Target,b:T.Target?,score:number)
+    consider({kind=kind,lane=i,uid=own.uid,target=d.lane,targetOwner=d.owner,targetUid=d.uid,
+     target2=if b then b.lane else nil,uid2=if b then b.uid else nil},score)
    end
-  end
-  if own then
-   local dmg=C[own.id].atk
-   local score=80+dmg
-   if not enemy and dmg>=rival.hpAtual then score=1000
-   elseif enemy and dmg>=enemy.pv then score=120+C[enemy.id].atk
-   elseif not enemy then score=100+dmg end
-   consider({kind="attack",lane=i,target=target},score)
+   local function rank(d:T.Target):number
+    if d.direct then return if C[own.id].atk>=rival.hpAtual then 1000 else 100+C[own.id].atk end
+    local victim=rival.field[d.lane]
+    return if C[own.id].atk>=victim.pv then 120+C[victim.id].atk else 80+C[own.id].atk
+   end
+   local options,need=R.options(g,g.turn,i,"attack")
+   if #options>0 then
+    table.sort(options,function(a:T.Target,b:T.Target)
+     local x,y=rank(a),rank(b)
+     return if x==y then a.lane<b.lane else x>y
+    end)
+    picked("attack",options[1],if need==2 then options[2] else nil,rank(options[1])+(if need==2 then 32 else 0))
+   end
+   if own.id==H.beast then
+    consider({kind="transform",lane=i,uid=own.uid},148)
+   elseif own.id==H.baryon then
+    local targets=R.options(g,g.turn,i,"banish")
+    for _,d in ipairs(targets) do
+     if d.owner~=g.turn then
+      local victim=rival.field[d.lane]
+      picked("banish",d,nil,116+3*C[victim.id].atk+victim.pv)
+     end
+    end
+   elseif C[own.id].heal and g.cfg.profile=="Arena" then
+    local targets=R.options(g,g.turn,i,"support")
+    for _,d in ipairs(targets) do
+     local ally=p.field[d.lane]
+     local restored=math.min(C[ally.id].pv-ally.pv,C[own.id].heal or 0)
+     picked("support",d,nil,77+restored*10+C[ally.id].atk)
+    end
+   end
   end
   for slot,id in ipairs(p.hand) do
    local card=C[id]
@@ -49,7 +74,7 @@ local function choose(g:T.Match):T.Action
     else score-=25+own.pv end
    end
    if g.cfg.profile=="Referência" and p.entries==2 and not enemy then score-=15 end
-   consider({kind=kind,lane=i,card=slot},score)
+   consider({kind=kind,lane=i,card=slot,uid=if own then own.uid else nil},score)
   end
  end
  if g.cfg.profile=="Arena" and #p.hand>=5 then

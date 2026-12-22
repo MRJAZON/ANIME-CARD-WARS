@@ -12,7 +12,9 @@ type Session={id:string,g:T.Match,mode:string,users:{number},last:Last?,history:
 local WINDOW=64
 local PERIOD=.055
 local commands:{[string]:boolean}={start=true,leave=true,state=true,select=true,action=true,bot=true}
-local kinds:{[string]:boolean}={endTurn=true,fusion=true,power=true,support=true,attack=true,summon=true,swap=true,evolve=true}
+local kinds:{[string]:boolean}={endTurn=true,fusion=true,power=true,support=true,banish=true,transform=true,attack=true,summon=true,swap=true,evolve=true}
+local actionFields:{[string]:boolean}={kind=true,card=true,second=true,lane=true,uid=true,targetOwner=true,
+ target=true,targetUid=true,target2=true,uid2=true,ally=true}
 local function integer(v:any,lo:number,hi:number):boolean
  return type(v)=="number" and v>=lo and v<=hi and v%1==0
 end
@@ -40,7 +42,10 @@ local function snapshot(s:Session,userId:number):any
   local own=s.mode~="online" or i==assigned
   local field:{T.Unit}={}
   for lane=1,g.lanes do local u=side.field[lane];if u then table.insert(field,table.clone(u)) end end
+  local away:{T.Unit}={}
+  for _,u in pairs(side.away) do table.insert(away,table.clone(u)) end
   data.players[i]={
+   away=away,
    worlds=table.clone(side.worlds),offered=if own then table.clone(side.offered) else {},
    unseen=if own then table.clone(side.unseen) else {},picks=if own then table.clone(side.picks) else {},
    hpAtual=side.hpAtual,hpMaximo=side.hpMaximo,mana=side.mana,granted=side.granted,
@@ -56,7 +61,7 @@ local function snapshot(s:Session,userId:number):any
  return data
 end
 
-local function newService(clock:()->number,newId:()->string)
+local function newService(clock:()->number,newId:()->string,localScenario:((T.Match)->())?)
  local sessions:{[number]:Session}={}
  local waiting:number?=nil
  -- Uma partida nova não reaproveita revisões já emitidas pelo servidor.
@@ -65,6 +70,7 @@ local function newService(clock:()->number,newId:()->string)
  local lastState:{[number]:number}={}
  local function make(mode:string,users:{number},profile:string,luck:string):Session
   local s:Session={id=newId(),g=R.new(Config.make(profile,luck)),mode=mode,users=users,last=nil,history={},receipts={},left=false}
+  if localScenario and mode=="local" and profile=="Arena" then localScenario(s.g) end
   highRevision+=1
   s.g.rev=highRevision
   for _,id in ipairs(users) do
@@ -181,18 +187,28 @@ local function newService(clock:()->number,newId:()->string)
     if s.mode=="bot" and g.turn~=1 then return false,"Turno do bot." end
     local raw=args.action
     if type(raw)~="table" or type(raw.kind)~="string" or #raw.kind>12 or not kinds[raw.kind] then return false,"Ação inválida." end
+    for key in pairs(raw) do if type(key)~="string" or not actionFields[key] then return false,"Campo de ação inválido." end end
     local slots=#g.players[actor].hand
     if (raw.lane~=nil and not integer(raw.lane,1,g.lanes)) or (raw.target~=nil and not integer(raw.target,1,g.lanes))
     or (raw.card~=nil and not integer(raw.card,1,slots)) or (raw.second~=nil and not integer(raw.second,1,slots)) then
      return false,"Índice inválido."
     end
-    a={kind=raw.kind,lane=raw.lane,target=raw.target,card=raw.card,second=raw.second}
+    for _,k in ipairs({"uid","targetUid","uid2"}) do
+     if raw[k]~=nil and not integer(raw[k],0,1e12) then return false,"Identidade inválida." end
+    end
+    if (raw.target2~=nil and not integer(raw.target2,1,g.lanes)) or (raw.targetOwner~=nil and not integer(raw.targetOwner,1,2))
+     or (raw.ally~=nil and type(raw.ally)~="boolean") then return false,"Destino inválido." end
+    local aimed=raw.kind=="attack" or raw.kind=="banish" or raw.kind=="support"
+    if (aimed or raw.kind=="transform" or raw.kind=="swap" or raw.kind=="evolve") and not raw.uid then return false,"Identifique a origem." end
+    if aimed and (not raw.targetOwner or not raw.targetUid or (raw.target2 and not raw.uid2)) then return false,"Identifique o destino." end
+    if not aimed and (raw.target or raw.target2 or raw.targetUid or raw.uid2 or raw.targetOwner or raw.ally) then return false,"Destino inesperado." end
+    a={kind=raw.kind,lane=raw.lane,target=raw.target,card=raw.card,second=raw.second,uid=raw.uid,
+     targetOwner=raw.targetOwner,targetUid=raw.targetUid,target2=raw.target2,uid2=raw.uid2,ally=raw.ally}
    end
-   local first=#g.log+1
    ok,msg=R.apply(g,actor,args.rev,a)
    if ok then
-    local event:T.Event?=nil
-    for i=first,#g.log do if g.log[i].name=="onAfterDamage" then event=g.log[i];break end end
+    local event=assert(g.lastEvent)
+    event.eventId=s.id..":"..g.rev
     s.last={actor=actor,action=a,event=event,rev=g.rev,message=msg,eventId=s.id..":"..g.rev}
    end
   end

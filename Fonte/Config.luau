@@ -1,6 +1,6 @@
 --!strict
 local T=require(script.Parent.Types)
--- Referência é o padrão do menu. Os valores de progressão são de teste.
+-- Arena é o padrão do menu. Referência e Progressão conservam as configurações anteriores.
 local function make(profile:string, luck:string?):T.Config
  local c:T.Config={drawOffset=0,profile=profile,hp=12,hpMax=12,luck=luck or "Desativada",seed=71,dodge=0.10,
  critical=0.15,multiplier=2,variation=0.15,cap=10,carry=true,grants={3,3,5},

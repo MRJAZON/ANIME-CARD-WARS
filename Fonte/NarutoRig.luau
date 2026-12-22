@@ -11,7 +11,7 @@ type Piece={part:BasePart,rest:CFrame}
 type Joint={name:string,pivot:Vector3,pieces:{Piece},parent:string?,direction:Vector3,length:number,world:CFrame}
 -- Pose cruzada de braço rígido: direção do braço e deslocamento do pivô do ombro, ambos no espaço do torso.
 export type Cross={dir:Vector3,rot:CFrame,offset:Vector3,attackOffset:Vector3}
-export type Rig={model:Model,root:BasePart,joints:{[string]:Joint},scale:number,height:number,chestFront:number,status:string,available:boolean,base:CFrame,handPoint:Vector3,handAttachment:Attachment?,frontSource:string,articulated:boolean,rigid:boolean,cross:{[string]:Cross}}
+export type Rig={capeInhale:number?,model:Model,root:BasePart,joints:{[string]:Joint},scale:number,height:number,chestFront:number,status:string,available:boolean,base:CFrame,handPoint:Vector3,handAttachment:Attachment?,frontSource:string,articulated:boolean,rigid:boolean,cross:{[string]:Cross}}
 local jointNames={"Torso","Head","LeftUpperArm","LeftLowerArm","RightUpperArm","RightLowerArm","LeftLeg","RightLeg","Cape","Root"}
 local recognized:{[string]:boolean}={}
 for _,name in ipairs(jointNames) do recognized[name]=true end
@@ -128,6 +128,10 @@ function N.make(parent:Instance,source:Model?,name:string,scale:number):Rig
  local parts:{BasePart}={}
  for _,obj in ipairs(m:GetDescendants()) do
   if obj:IsA("BaseScript") or obj:IsA("ModuleScript") or obj:IsA("JointInstance") or obj:IsA("Constraint") or obj:IsA("Humanoid") or obj:IsA("AnimationController") then obj:Destroy()
+  elseif (obj:IsA("Decal") or obj:IsA("Texture")) and obj.Parent and obj.Parent:IsA("BasePart") and
+    (cleanName(obj.Name)=="face" or cleanName(obj.Name)=="rosto") and tagged(obj.Parent,m)=="Head" then
+   -- Não modifica o GLB ou o Model original. Remove só decalques faciais da réplica.
+   obj:Destroy()
   elseif obj:IsA("BasePart") then
    obj.Anchored=true;obj.CanCollide=false;obj.CanTouch=false;obj.CanQuery=false;obj.Massless=true
    if obj.Transparency<.95 and obj:GetAttribute("Auxiliar")~=true then table.insert(parts,obj) else obj:SetAttribute("Auxiliar",true) end
@@ -141,7 +145,7 @@ function N.make(parent:Instance,source:Model?,name:string,scale:number):Rig
   m:SetAttribute("AnimeFrontSource",method)
   if string.find(method,"provisórios") then warnOnce(method,"Frente do Naruto provisória; calibre AnimeFront no Studio.") end
   local lo,hi=bounds(parts);local size=hi-lo
-  local factor=math.min(h/math.max(.01,size.Y),2.48/math.max(.01,size.X),2.30/math.max(.01,size.Z))
+  local factor=math.min(h/math.max(.01,size.Y),2.48*scale/math.max(.01,size.X),2.30*scale/math.max(.01,size.Z))
   m:ScaleTo(m:GetScale()*factor)
   lo,hi=bounds(parts);local center=V((lo.X+hi.X)/2,lo.Y,(lo.Z+hi.Z)/2)
   m:PivotTo(m:GetPivot()-center);lo,hi=bounds(parts);h=hi.Y-lo.Y;w=hi.X-lo.X
@@ -251,6 +255,8 @@ function N.make(parent:Instance,source:Model?,name:string,scale:number):Rig
  m.Parent=parent
  local grip=m:FindFirstChild("AnimeRightHand",true)
  local r:Rig={model=m,root=root,joints=joints,scale=scale,height=h,chestFront=chestFront,status=status,available=available,base=cf(),handPoint=V(-w*.25,h*.65,h*.15),handAttachment=if grip and grip:IsA("Attachment") then grip else nil,frontSource=frontSource,articulated=articulated,rigid=rigid,cross=cross}
+ -- O GLB de 12 malhas tem uma dobra próxima ao punho. Outros rigs mantêm o curso original.
+ if m:GetAttribute("AnimeCapeClearance")==true then r.capeInhale=.28 end
  N.pose(r,cf(),0,nil,0);return r
 end
 -- IK analítica de dois segmentos: cotovelo abaixo e à frente do peito,
@@ -289,10 +295,12 @@ function N.pose(r:Rig,base:CFrame,t:number,age:number?,hurt:number)
   for _,piece in ipairs(q.pieces) do if piece.part.Parent then piece.part.CFrame=frame*piece.rest end end
  end
  place("Root",cf());place("Torso",rot(-attack*.08+hurt*.08,0,breath*.009),V(0,.032*r.scale*breath,0))
- place("Head",rot(breath*.012,0,-breath*.009));place("Cape",rot(breath*.030+thrust*.10,0,0))
+ place("Head",rot(breath*.012,0,-breath*.009))
+ local cloth=if breath<0 then breath*(r.capeInhale or 1) else breath
+ place("Cape",rot(cloth*.030+thrust*.10,0,0))
  place("LeftLeg",cf());place("RightLeg",cf())
  for _,side in ipairs({"Left","Right"}) do
-  local sign=if side=="Left" then 1 else -1;local upper=j[side.."UpperArm"];local lower=j[side.."LowerArm"]
+  local upper=j[side.."UpperArm"];local lower=j[side.."LowerArm"]
   local two=r.articulated and #lower.pieces>0
   -- Cotovelos à frente do peito, mãos dirigidas ao braço oposto.
   -- Braço rígido (sem antebraço): cruza só pelo ombro, sem simular dobra inexistente.

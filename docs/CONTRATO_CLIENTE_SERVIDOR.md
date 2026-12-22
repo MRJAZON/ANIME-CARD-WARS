@@ -1,3 +1,5 @@
+> Referência anterior à entrega de Arena. Para a versão atual, consulte o [guia](../GUIA.md), as [regras e o protocolo atuais](PARTIDA.md) e o [relatório de validação](RELATORIO.md).
+
 # Contrato cliente–servidor | v0.11.2
 
 ## Compatibilidade

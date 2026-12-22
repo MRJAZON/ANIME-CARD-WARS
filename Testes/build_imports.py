@@ -32,5 +32,5 @@ for file, spec in json.loads((root/'IMPORTS.json').read_text()).items():
         if args.check:assert p.text==source,(file,n,'fonte divergente')
         p.text=source
     if not args.check:
-        E.indent(doc,space='  ');doc.write(path,encoding='utf-8',xml_declaration=True)
+        E.indent(doc,space='  ');doc.write(path,encoding='utf-8',xml_declaration=False)
     print(f'{file}: {len(names)} scripts verificados')

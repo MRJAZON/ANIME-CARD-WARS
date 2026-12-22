@@ -2,6 +2,7 @@
 -- Réplicas locais sentadas. Não toca no Character real nem no mapa.
 local Players=game:GetService("Players")
 local F=require(script.Parent.Figuras)
+local Art=require(script.Parent.ArteHUD)
 local A={}
 local V=Vector3.new
 local cf=CFrame.new
@@ -31,16 +32,14 @@ local function makeCards(parent:Instance):{Card}
  local result:{Card}={}
  for i=-1,1 do
   local m=Instance.new("Model");m.Name="Leque "..(i+2);m.WorldPivot=cf();m.Parent=parent
-  F.part(m,"Carta física "..(i+2),V(.50,.76,.055),cf(),rgb(228,190,114))
-  F.part(m,"Verso",V(.44,.68,.016),cf(0,0,.036),rgb(80,42,65))
-  F.part(m,"Moldura interna",V(.33,.52,.018),cf(0,0,.048),rgb(52,63,90))
-  F.part(m,"Emblema",V(.17,.17,.021),cf(0,0,.064)*rot(0,0,math.pi/4),rgb(240,196,102))
+  local card=F.part(m,"Carta física "..(i+2),V(.54,.756,.055),cf(),rgb(23,53,120))
+  Art.back(card)
   table.insert(result,{model=m,angle=-i*math.rad(19),index=i})
  end
  return result
 end
 local function setHidden(m:Model,value:boolean)
- for _,o in ipairs(m:GetDescendants()) do if o:IsA("BasePart") then o.LocalTransparencyModifier=if value then 1 else 0 end end
+ for _,o in ipairs(m:GetDescendants()) do if o:IsA("BasePart") then o.LocalTransparencyModifier=if value then 1 else 0 elseif o:IsA("SurfaceGui") then o.Enabled=not value end end
 end
 function A.visible(a:Avatar,visible:boolean)
  local hidden=not visible;if hidden==a.hidden then return end;a.hidden=hidden
@@ -87,9 +86,10 @@ function A.make(parent:Instance,id:number?,name:string):Avatar
    elseif obj:IsA("Motor6D") then obj.Transform=CFrame.identity;table.insert(result.joints,{motor=obj,rest=obj.C0,key=normalize(obj.Name)})
    elseif obj:IsA("AnimationConstraint") then
     -- Avatares R15 atualizados podem usar AnimationConstraint. Converte apenas a réplica.
-    local p0,p1=obj.Part0,obj.Part1
-    if p0 and p1 then
-     local joint=Instance.new("Motor6D");joint.Name=obj.Name;joint.Part0=p0;joint.Part1=p1;joint.C0=obj.C0;joint.C1=obj.C1;joint.Parent=p0
+    local a0,a1=obj.Attachment0,obj.Attachment1
+    local p0,p1=a0 and a0.Parent,a1 and a1.Parent
+    if a0 and a1 and p0 and p1 and p0:IsA("BasePart") and p1:IsA("BasePart") then
+     local joint=Instance.new("Motor6D");joint.Name=obj.Name;joint.Part0=p0;joint.Part1=p1;joint.C0=a0.CFrame;joint.C1=a1.CFrame;joint.Parent=p0
      table.insert(result.joints,{motor=joint,rest=joint.C0,key=normalize(joint.Name)})
     end
     obj:Destroy()
@@ -181,7 +181,7 @@ function A.envelope(a:Avatar):{Vector3}?
  local function corners(part:BasePart):{Vector3}
   local h=part.Size*.5;local out:{Vector3}={}
   for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
-   table.insert(out,a.base:PointToObjectSpace(part.CFrame:PointToWorldSpace(V(x*h.X,y*h.Y,z*h.Z))))
+   table.insert(out,(a.base:PointToObjectSpace((part.CFrame:PointToWorldSpace(V(x*h.X,y*h.Y,z*h.Z))))))
   end end end
   return out
  end

@@ -21,7 +21,6 @@ local GuiService=game:GetService("GuiService")
 local V=Vector3.new
 local M={}
 
-local FRONT=V(0,.64,1)
 local FILL=.97
 
 -- Blocos do HUD nos cantos (frações da ScreenGui, mesmas posições do duelHUD()). Nenhum ponto da mesa ou do
@@ -30,10 +29,10 @@ type Block={name:string,x0:number,y0:number,x1:number,y1:number}
 local BLOCKS:{Block}={
  {name="retrato do jogador",x0=.012,y0=.012,x1=.272,y1=.088},
  {name="retrato do rival",x0=.728,y0=.012,x1=.988,y1=.088},
- {name="botões da esquerda",x0=.012,y0=.098,x1=.162,y1=.37},
+ {name="botões da esquerda",x0=.012,y0=.098,x1=.127,y1=.293},
  {name="Desistir",x0=.115,y0=.098,x1=.212,y1=.144},
- {name="placar da rodada",x0=.728,y0=.098,x1=.852,y1=.144},
- {name="Aproximar",x0=.862,y0=.098,x1=.987,y1=.144},
+ {name="placar da rodada",x0=.381,y0=.006,x1=.619,y1=.086},
+ {name="Aproximar",x0=.892,y0=.098,x1=.988,y1=.247},
 }
 
 -- Fração da ScreenGui (abaixo da barra do Roblox) para fração da janela.
@@ -97,7 +96,7 @@ local function mathCases():string
  local failures:{string}={}
  local total,closer,gain=0,0,0
  local rivals:{E.Duelist}={{height=6.6,width=6.8,gap=1.8},{height=5.2,width=4.4,gap=1.3}}
- local screens={Vector2.new(1068,411),Vector2.new(1280,720),Vector2.new(1366,768),Vector2.new(1920,1080),
+ local screens={Vector2.new(844,390),Vector2.new(390,844),Vector2.new(1068,411),Vector2.new(1280,720),Vector2.new(1366,768),Vector2.new(1920,1080),
   Vector2.new(1024,768),Vector2.new(2340,1080),Vector2.new(2732,2048)}
  for _,viewport in ipairs(screens) do
   for _,inset in ipairs({58,36}) do
@@ -134,7 +133,7 @@ local function mathCases():string
       end
       -- Mesma área no ajuste centrado: a nova câmera nunca fica mais longe e, se só as laterais limitavam
       -- o ajuste centrado (folga em cima e embaixo), a pose é a mesma.
-      local old=E.fit(points,FRONT,viewport,42,area,FILL)
+      local old=E.fit(points,E.strategyFront(half,viewport),viewport,42,area,FILL)
       local _,_,newDepth=project(pose,points[#points],viewport)
       local _,_,oldDepth=project(old,points[#points],viewport)
       if newDepth>oldDepth+1e-3 then
@@ -164,7 +163,7 @@ end
 local function cornersOf(part:BasePart):{Vector3}
  local h=part.Size*.5;local out:{Vector3}={}
  for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
-  table.insert(out,part.CFrame:PointToWorldSpace(V(x*h.X,y*h.Y,z*h.Z)))
+  table.insert(out,(part.CFrame:PointToWorldSpace(V(x*h.X,y*h.Y,z*h.Z))))
  end end end
  return out
 end
@@ -267,7 +266,7 @@ local function scenario(label:string,userIds:{number}?):{string}
   end
   if y1>actions then table.insert(failures,string.format("%s: posições sob a barra de ações (%.0f px > %.0f px)",label,y1,actions)) end
   if x0<size.X*.06 or x1>size.X*.94 then table.insert(failures,label..": posições fora das laterais") end
-  if padBlock then table.insert(failures,string.format("%s: posição sob %s",label,padBlock)) end
+  if padBlock then table.insert(failures,string.format("%s: posição sob %s",label,tostring(padBlock))) end
   -- Seat 1 vence: o rival perde e recua. Depois o rival vence e gesticula.
   scene.ending(1);local defeat=highest("na derrota",1.2)
   scene.ending(2);local victory=highest("na vitória",1.2)

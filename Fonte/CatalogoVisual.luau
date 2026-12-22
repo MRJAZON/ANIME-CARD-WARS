@@ -1,12 +1,6 @@
 --!strict
--- Registro visual dos personagens (v0.12, ETAPA 02): como cada tropa especial aparece, nunca como ela
--- luta. Custo, ataque, vida e habilidades ficam no catálogo lógico (CardCatalog), que liga a carta a
--- este registro pelo campo `visual`. O módulo não depende de nenhum outro, para poder ser
--- compartilhado com o servidor se a fase 5 precisar da lista de modelos aprovados.
---
--- Fase 1 (atual): o registro é a fonte de `asset` e `attack` da fachada TropasAnime. Os outros campos
--- já descrevem o personagem com os valores de hoje, mas só passam a ser lidos na fase 3; até lá, o
--- NarutoRig, o Retrato3D e a CameraAtaque usam os mesmos valores fixos. Veja docs/PLANO_V012.md.
+-- Liga as chaves de Elenco aos materiais do lugar. Estatísticas e habilidades ficam isoladas.
+-- Somente a chave do Sábio tem controle articular validável com o rig do projeto.
 local C={}
 
 export type Respiracao={amplitude:number,period:number}
@@ -31,6 +25,7 @@ export type Personagem={
 -- Chaves conhecidas. Cada uma descreve um comportamento que já existe no cliente; uma chave nova só
 -- entra aqui junto com o código que a implementa.
 local rigs:{[string]:string}={
+ doAutor="Modelo do proprietário, sem controlador de juntas presumido",
  rigidoR6="Braços rígidos R6, sem cotovelo: cruzam pelo ombro (NarutoRig)",
  articulado="Braço e antebraço separados nos dois lados: IK de dois segmentos (NarutoRig)",
  estatico="Sem braços separados: o corpo respira e inclina no ataque, os braços não se movem (NarutoRig)",
@@ -40,6 +35,7 @@ local fronts:{[string]:string}={
  AnimeYawDegrees="Atributo numérico AnimeYawDegrees no modelo (OrientacaoPersonagem, 2ª opção)",
 }
 local poses:{[string]:string}={
+ Importada="Pose importada do modelo do proprietário",
  BracosCruzados="Braços cruzados à frente do peito (NarutoRig)",
 }
 local portraits:{[string]:string}={
@@ -72,6 +68,12 @@ local entries:{[string]:Personagem}={
   height=2.6,breathing={amplitude=1,period=3.6},cinematic="Padrao",
  },
 }
+for _,v in ipairs(require(script.Parent.Elenco)) do
+ if v.key~="NarutoSage" then
+  entries[v.key]={key=v.key,asset=v.model,attack="Contato",rig="doAutor",front="AnimeFront",
+   idle="Importada",portrait="Busto",outline=true,height=if v.exclusive then 3.25 else 2.6}
+ end
+end
 C.entries=entries
 
 local fields:{[string]:boolean}={}

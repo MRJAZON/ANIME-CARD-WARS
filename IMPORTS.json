@@ -1,5 +1,5 @@
 {
-  "AnimeCarss-Servidor-v111.rbxmx": {
+  "AnimeCarss-Servidor-v135.rbxmx": {
     "folder": "AnimeCarssServidorV111",
     "scripts": [
       {
@@ -116,10 +116,35 @@
         "name": "TestsMatchRPC",
         "class": "ModuleScript",
         "source": "TestsMatchRPC.luau"
+      },
+      {
+        "name": "Elenco",
+        "class": "ModuleScript",
+        "source": "Elenco.luau"
+      },
+      {
+        "name": "Habilidades",
+        "class": "ModuleScript",
+        "source": "Habilidades.luau"
+      },
+      {
+        "name": "Combate",
+        "class": "ModuleScript",
+        "source": "Combate.luau"
+      },
+      {
+        "name": "CenarioLocal",
+        "class": "ModuleScript",
+        "source": "CenarioLocal.luau"
+      },
+      {
+        "name": "TestsHabilidades",
+        "source": "TestsHabilidades.luau",
+        "class": "ModuleScript"
       }
     ]
   },
-  "AnimeCarss-Arena3D-v111.rbxmx": {
+  "AnimeCarss-Arena3D-v135.rbxmx": {
     "folder": "AnimeCarssArenaV111",
     "scripts": [
       {
@@ -406,6 +431,166 @@
         "name": "TestsProtocoloDuelo",
         "class": "ModuleScript",
         "source": "TestsProtocoloDuelo.luau"
+      },
+      {
+        "name": "ArteHUD",
+        "class": "ModuleScript",
+        "source": "ArteHUD.luau"
+      },
+      {
+        "name": "Elenco",
+        "class": "ModuleScript",
+        "source": "Elenco.luau"
+      },
+      {
+        "name": "Habilidades",
+        "class": "ModuleScript",
+        "source": "Habilidades.luau"
+      },
+      {
+        "name": "MaterialTropa",
+        "class": "ModuleScript",
+        "source": "MaterialTropa.luau"
+      },
+      {
+        "name": "Combate",
+        "class": "ModuleScript",
+        "source": "Combate.luau"
+      },
+      {
+        "name": "ArteDados",
+        "class": "ModuleScript",
+        "source": "ArteDados.luau"
+      },
+      {
+        "name": "Impactos",
+        "class": "ModuleScript",
+        "source": "Impactos.luau"
+      },
+      {
+        "name": "Coreografias",
+        "class": "ModuleScript",
+        "source": "Coreografias.luau"
+      },
+      {
+        "name": "SageLocal",
+        "class": "ModuleScript",
+        "source": "SageLocal.luau"
+      },
+      {
+        "name": "SageDados",
+        "class": "ModuleScript",
+        "source": "SageDados.luau"
+      },
+      {
+        "name": "Tema",
+        "class": "ModuleScript",
+        "source": "Tema.luau"
+      },
+      {
+        "name": "Simbolos",
+        "class": "ModuleScript",
+        "source": "Simbolos.luau"
+      },
+      {
+        "name": "Placar",
+        "class": "ModuleScript",
+        "source": "Placar.luau"
+      },
+      {
+        "name": "Movimentos",
+        "class": "ModuleScript",
+        "source": "Movimentos.luau"
+      },
+      {
+        "name": "TestsRetratos",
+        "source": "TestsRetratos.luau",
+        "class": "ModuleScript"
+      },
+      {
+        "name": "RigTropa",
+        "class": "ModuleScript",
+        "source": "RigTropa.luau"
+      },
+      {
+        "name": "Gestos",
+        "class": "ModuleScript",
+        "source": "Gestos.luau"
+      },
+      {
+        "name": "AlvoTreino",
+        "class": "ModuleScript",
+        "source": "AlvoTreino.luau"
+      },
+      {
+        "name": "Originais",
+        "class": "ModuleScript",
+        "source": "Originais.luau"
+      },
+      {
+        "name": "OriginaisDados",
+        "class": "ModuleScript",
+        "source": "OriginaisDados.luau"
+      },
+      {
+        "name": "Encenacao",
+        "class": "ModuleScript",
+        "source": "Encenacao.luau"
+      },
+      {
+        "name": "Efeitos3D",
+        "class": "ModuleScript",
+        "source": "Efeitos3D.luau"
+      },
+      {
+        "name": "Direcao3D",
+        "class": "ModuleScript",
+        "source": "Direcao3D.luau"
+      },
+      {
+        "name": "CharacterPreviewStudio",
+        "source": "CharacterPreviewStudio.luau",
+        "class": "ModuleScript"
+      },
+      {
+        "name": "TestsPartida",
+        "class": "ModuleScript",
+        "source": "TestsPartida.luau"
+      },
+      {
+        "name": "Cabelos",
+        "source": "Cabelos.luau",
+        "class": "ModuleScript"
+      },
+      {
+        "name": "CabelosNaruto",
+        "source": "CabelosNaruto.luau",
+        "class": "ModuleScript"
+      },
+      {
+        "name": "CabelosGaara",
+        "source": "CabelosGaara.luau",
+        "class": "ModuleScript"
+      },
+      {
+        "name": "CabelosHaku",
+        "source": "CabelosHaku.luau",
+        "class": "ModuleScript"
+      },
+      {
+        "name": "CabelosTsunade",
+        "source": "CabelosTsunade.luau",
+        "class": "ModuleScript"
+      },
+      {
+        "name": "CabelosComum",
+        "source": "CabelosComum.luau",
+        "class": "ModuleScript"
+      },
+      {
+        "name": "ImpactoFX",
+        "source": "ImpactoFX.luau",
+        "class": "ModuleScript"
       }
     ]
   }

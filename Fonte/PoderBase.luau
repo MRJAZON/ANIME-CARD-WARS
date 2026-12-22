@@ -3,6 +3,7 @@ local T=require(script.Parent.Types)
 local C=require(script.Parent.CardCatalog).cards
 local S=require(script.Parent.LuckAndSkills)
 local Mana=require(script.Parent.Mana)
+local Combat=require(script.Parent.Combate)
 local P={}
 P.catalog={
  Meteoro={name="Meteoro",cost=8,cooldown=3,description="3 de dano a todas as tropas inimigas."},
@@ -16,17 +17,31 @@ function P.check(g:T.Match,actor:number):string?
  if p.powerRound>0 and g.round-p.powerRound<def.cooldown then return "Poder em recarga." end
  return nil
 end
-function P.apply(g:T.Match,actor:number):(boolean,string)
+function P.apply(g:T.Match,actor:number,event:T.Event?):(boolean,string)
  local err=P.check(g,actor);if err then return false,err end
  local p,o=g.players[actor],g.players[3-actor];local def=P.catalog[p.power]
  assert(Mana.spend(p,def.cost));p.powerRound=g.round
- if p.power=="Meteoro" then
-  for lane,u in pairs(o.field) do u.pv=math.max(0,u.pv-3);if u.pv==0 then o.field[lane]=nil end end
- elseif p.power=="Aurora" then
-  p.hpAtual=math.min(p.hpMaximo,p.hpAtual+4)
-  for _,u in pairs(p.field) do u.pv=math.min(C[u.id].pv,u.pv+2) end
- elseif p.power=="Ruptura" then
-  o.hpAtual=math.max(0,o.hpAtual-4);if o.hpAtual==0 then g.winner=actor end
+ local results=if event then assert(event.results) else {}
+ local healing=p.power=="Aurora"
+ local side=if healing then p else o
+ local owner=if healing then actor else 3-actor
+ if p.power~="Meteoro" then
+  local before=side.hpAtual
+  side.hpAtual=math.clamp(before+(if healing then 4 else -4),0,side.hpMaximo)
+  if side.hpAtual==0 then g.winner=actor end
+  table.insert(results,Combat.result(owner,0,nil,before,side.hpAtual,if healing then "heal" else "damage"))
+ end
+ if p.power~="Ruptura" then
+  for i=1,g.lanes do
+   local u=side.field[i]
+   if u then
+    local after=math.clamp(u.pv+(if healing then 2 else -3),0,C[u.id].pv)
+    local r=Combat.result(owner,i,u,u.pv,after,if healing then "heal" else "damage")
+    u.pv=after
+    if r.removed then side.field[i]=nil else r.current=table.clone(u) end
+    table.insert(results,r)
+   end
+  end
  end
  S.emit(g,"onPower",S.event(g,"",actor,0,p.power))
  return true,def.name.." ativado!"

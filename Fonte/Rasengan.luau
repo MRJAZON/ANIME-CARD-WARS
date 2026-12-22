@@ -4,7 +4,7 @@ local Tween=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
 local Cine=require(script.Parent.Cinematica)
 local V=Vector3.new
-local cf=CFrame.new
+local density=if game:GetService("UserInputService").TouchEnabled then .48 else 1
 local rgb=Color3.fromRGB
 local R={}
 export type Effect={model:Model,core:Part,inner:Part,orbits:{Part},filaments:{Part},emitter:ParticleEmitter,radius:number}
@@ -27,7 +27,7 @@ function R.create(parent:Instance,pos:Vector3,height:number?):Effect
  local orbits:{Part}={};for i=1,12 do local p=ball(m,"Fluxo",if i%2==0 then rgb(128,222,255) else rgb(239,250,255),.045);p.Position=pos;p.Transparency=1;table.insert(orbits,p) end
  local filaments:{Part}={};for i=1,36 do local p=segment(m,"Filamento",if i%3==0 then rgb(110,205,255) else rgb(220,250,255));p.Transparency=1;table.insert(filaments,p) end
  local a=Instance.new("Attachment");a.Parent=core
- local e=Instance.new("ParticleEmitter");e.Color=ColorSequence.new(rgb(65,165,255),rgb(239,250,255));e.Rate=12*math.clamp(Cine.intensity,0,1);e.Lifetime=NumberRange.new(.16,.35);e.Speed=NumberRange.new(.2,.8);e.SpreadAngle=Vector2.new(180,180);e.LightEmission=.5;e.Size=NumberSequence.new(.06,0);e.Enabled=false;e.Parent=a
+ local e=Instance.new("ParticleEmitter");e.Color=ColorSequence.new(rgb(65,165,255),rgb(239,250,255));e.Rate=12*density*math.clamp(Cine.intensity,0,1);e.Lifetime=NumberRange.new(.16,.35);e.Speed=NumberRange.new(.2,.8);e.SpreadAngle=Vector2.new(180,180);e.LightEmission=.5;e.Size=NumberSequence.new(.06,0);e.Enabled=false;e.Parent=a
  return {model=m,core=core,inner=inner,orbits=orbits,filaments=filaments,emitter=e,radius=(height or 2.6)*.15}
 end
 function R.update(f:Effect,pos:Vector3,age:number)
@@ -52,7 +52,7 @@ end
 function R.impact(parent:Instance,pos:Vector3)
  local m=Instance.new("Model");m.Name="Onda de chakra";m.Parent=parent
  local p=ball(m,"Impacto Rasengan",rgb(90,181,255),.45);p.Position=pos;p.Transparency=.40
- local e=Instance.new("ParticleEmitter");e.Rate=0;e.Color=ColorSequence.new(rgb(70,155,255),rgb(245,252,255));e.Lifetime=NumberRange.new(.25,.60);e.Speed=NumberRange.new(3,7);e.SpreadAngle=Vector2.new(180,180);e.LightEmission=.65;e.Size=NumberSequence.new(.18,0);e.Parent=p;e:Emit(math.floor(30*math.clamp(Cine.intensity,0,1)))
+ local e=Instance.new("ParticleEmitter");e.Rate=0;e.Color=ColorSequence.new(rgb(70,155,255),rgb(245,252,255));e.Lifetime=NumberRange.new(.25,.60);e.Speed=NumberRange.new(3,7);e.SpreadAngle=Vector2.new(180,180);e.LightEmission=.65;e.Size=NumberSequence.new(.18,0);e.Parent=p;e:Emit(math.floor(30*density*math.clamp(Cine.intensity,0,1)))
  Tween:Create(p,TweenInfo.new(.38,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(2.3,2.3,2.3),Transparency=1}):Play()
  for i=1,20 do
   local q=segment(m,"Onda",rgb(150,230,255));local a=i*math.pi*2/20;local direction=V(math.cos(a),.06,math.sin(a));local start=pos+direction*.4

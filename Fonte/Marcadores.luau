@@ -1,19 +1,21 @@
 --!strict
-local F=require(script.Parent.Figuras)
+-- Vetores no plano horizontal. Os traços pertencem à superfície, nunca ao raycast.
 local M={}
-local V=Vector3.new
+local F=require(script.Parent.Figuras)
 local cf=CFrame.new
-function M.ring(parent:Instance,name:string):Model
- local model=Instance.new("Model");model.Name=name;model.WorldPivot=cf();model.Parent=parent
- local radius=1.02;local count=36
- for i=1,count do
-  local a=2*math.pi*i/count
-  local pos=cf(math.cos(a)*radius,0,math.sin(a)*radius)*CFrame.Angles(0,-a,0)
-  local len=2*radius*math.tan(math.pi/count)+.025
-  F.part(model,"Contorno",V(.20,.035,len+.025),pos,Color3.fromRGB(20,20,24))
-  F.part(model,"Anel",V(.105,.037,len),pos*cf(0,.022,0),Color3.fromRGB(247,247,241))
- end
- return model
+local V=Vector3.new
+local gold=Color3.fromRGB(255,214,98)
+function M.circle(gui:SurfaceGui,size:number,width:number):UIStroke
+ local ring=Instance.new("Frame");ring.Size=UDim2.fromScale(size,size);ring.AnchorPoint=Vector2.new(.5,.5)
+ ring.BackgroundTransparency=1;ring.Position=UDim2.fromScale(.5,.5);ring.Parent=gui
+ local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(1,0);corner.Parent=ring
+ local ink=Instance.new("UIStroke");ink.Thickness=width;ink.Color=gold;ink.Parent=ring
+ return ink
+end
+function M.tick(parent:Instance,x:number,y:number,rotation:number):Frame
+ local dash=Instance.new("Frame");dash.AnchorPoint=Vector2.new(.5,.5);dash.Size=UDim2.fromScale(.022,.09)
+ dash.Position=UDim2.fromScale(x,y);dash.Rotation=rotation;dash.BorderSizePixel=0;dash.BackgroundColor3=gold;dash.Parent=parent
+ return dash
 end
 function M.sword(parent:Instance,side:number,lane:number):Model
  local model=Instance.new("Model");model.Name="Espada disponível";model.WorldPivot=cf();model.Parent=parent

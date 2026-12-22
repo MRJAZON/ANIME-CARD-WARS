@@ -58,10 +58,16 @@ local function run():{string}
   assert(mesa:FindFirstChild("Bioma1",true) and not mesa:FindFirstChild("Ilustração",true))
   scene.inspect(0,0);task.wait(.8)
   assert((camera.CFrame.Position-unit:GetPivot().Position).Magnitude>near)
+  g.players[1].field[3].born=0
   scene.highlight(0,3,3)
-  assert(mesa:FindFirstChild("Atacante selecionado") and mesa:FindFirstChild("Alvo selecionado"))
+  local function picked():number
+   local n=0
+   for _,o in ipairs(mesa:GetDescendants()) do if o:GetAttribute("Escolhido") then n+=1 end end
+   return n
+  end
+  assert(picked()==1)
   scene.highlight(0,0,0)
-  assert(not mesa:FindFirstChild("Atacante selecionado"))
+  assert(picked()==0)
   while g.round<9 do
    assert(R.apply(g,g.turn,g.rev,{kind="endTurn"}))
    if g.choosing~=0 then pick() end

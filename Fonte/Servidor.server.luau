@@ -10,7 +10,10 @@ if RS:FindFirstChild(name) then
  return
 end
 require(script.Parent.PrepararTropas).prepare()
-local service=MatchRPC.new(os.clock,function() return HttpService:GenerateGUID(false) end)
+-- Não há comando RPC de depuração. O atributo só é consultado pelo servidor no Studio.
+local studio=game:GetService("RunService"):IsStudio() and script:GetAttribute("CenarioLocal")==true
+local service=MatchRPC.new(os.clock,function() return HttpService:GenerateGUID(false) end,
+ if studio then require(script.Parent.CenarioLocal).prepare else nil)
 Players.PlayerRemoving:Connect(function(p) service.disconnect(p.UserId) end)
 local remote=Instance.new("RemoteFunction")
 remote.Name=name

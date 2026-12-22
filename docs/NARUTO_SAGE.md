@@ -1,3 +1,7 @@
+> Histórico anterior ao pacote v120. Para a instalação vigente, use o [guia](../GUIA.md), a [revisão dos modelos](REVISAO_3D.md) e o [relatório de HUD e 3D](RELATORIO_HUD.md).
+
+> Referência anterior à entrega de Arena. Para a versão atual, consulte o [guia](../GUIA.md), as [regras e o protocolo atuais](PARTIDA.md) e o [relatório de validação](RELATORIO.md).
+
 > Documento histórico da v0.10. Para instalar a versão atual ou calibrar a pose, consulte [CINEMATICA_V11.md](CINEMATICA_V11.md).
 
 # v0.10 — Naruto, Modo Sábio

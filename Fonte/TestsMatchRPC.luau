@@ -15,6 +15,9 @@ local function run():{string}
   return data
  end
  local function action(user:number,data:any,what:any,id:string?):any
+  if what.kind=="attack" then
+   local u=data.players[data.turn].field[1];what.uid=u.uid;what.targetOwner=3-data.turn;what.targetUid=0
+  end
   return ok(user,"action",{rev=data.rev,action=what,matchId=if id then data.matchId else nil,actionId=id})
  end
  local function pair(a:number,b:number):(any,any)
@@ -68,7 +71,14 @@ local function run():{string}
   first=action(11,first,{kind="endTurn"})
   first=action(22,first,{kind="endTurn"})
   assert(first.round==round)
+  local source=first.players[1].field[1].uid
+  assert(not call(11,"action",{rev=first.rev,action={kind="attack",lane=1,target=1,targetOwner=2,targetUid=0,uid=source+1}}))
+  assert(not call(11,"action",{rev=first.rev,action={kind="attack",lane=1,target=1,targetOwner=2,targetUid=0,uid=source,target3=2}}))
   first=action(11,first,{kind="attack",lane=1,target=1})
+  local received=ok(22,"state",{since=first.rev-1})
+  local seen=received.last.event.results[1]
+  assert(received.last.eventId==first.last.eventId and received.rev==first.rev and #received.players[1].hand==0)
+  assert(seen.direct and seen.before==hp and seen.after==first.last.event.results[1].after and seen.owner==2)
   hp=math.max(0,hp-damage)
   assert(first.players[2].hpAtual==hp and first.last.event.final==damage and first.last.event.after==hp)
   assert(not call(11,"action",{rev=first.rev,action={kind="attack",lane=1,target=1}}))
@@ -78,6 +88,7 @@ local function run():{string}
  assert(not call(11,"action",{rev=first.rev,action={kind="endTurn"}}))
  table.insert(passed,"Partida online lógica completa: seleção, invocação, turnos, dano, vitória e estado terminal")
 
+ table.insert(passed,"Mesmo evento e perda de PV nos dois assentos, origem falsa e campo extra recusados")
  local final=first
  first,second=pair(11,22)
  assert(first.matchId~=final.matchId and first.rev>final.rev and first.rev==second.rev)
