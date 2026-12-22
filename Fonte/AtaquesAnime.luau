@@ -5,7 +5,7 @@ local A={}
 export type Effect={key:string,data:Rasengan.Effect}
 export type Renderer={create:(Instance,Vector3,number?)->Rasengan.Effect,update:(Rasengan.Effect,Vector3,number)->(),impact:(Instance,Vector3)->(),destroy:(Rasengan.Effect?)->()}
 local renderers:{[string]:Renderer}={Rasengan=Rasengan}
-function A.supports(key:string):boolean return renderers[key]~=nil end
+function A.supports(key:string):boolean return key=="Contato" or renderers[key]~=nil end
 function A.create(key:string,parent:Instance,point:Vector3,height:number):Effect?
  local r=renderers[key];if not r then return nil end
  return {key=key,data=r.create(parent,point,height)}

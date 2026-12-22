@@ -14,13 +14,14 @@ local Pick=require(script.Parent.Selection)
 local UI=require(script.Parent.AnimeUI)
 local FX=require(script.Parent.AudioVFX)
 local Scene=require(script.Parent.Mesa3D)
+require(script.Parent.TropasAnime).preload()
 local Hand=require(script.Parent.Mao3D)
-local Tween=game:GetService("TweenService")
+local Score=require(script.Parent.Placar)
 local HttpService=game:GetService("HttpService")
 local Proto=require(script.Parent.ProtocoloDuelo)
 -- Sessão (matchId), actionId por intenção e eventos já encenados. O servidor exige actionId sem chaves.
 local proto=Proto.new(function() return HttpService:GenerateGUID(false) end)
-local gui=Instance.new("ScreenGui");gui.Name="AnimeCarssHUD";gui.DisplayOrder=12;gui.ResetOnSpawn=false
+local gui=Instance.new("ScreenGui");gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling;gui.Name="AnimeCarssHUD";gui.DisplayOrder=12;gui.ResetOnSpawn=false
 gui.Parent=(game:GetService("Players").LocalPlayer :: Player):WaitForChild("PlayerGui")
 local root=UI.frame(gui,0,0,1,1,UI.bg)
 root.Visible=false
@@ -37,9 +38,18 @@ local Alvos=require(script.Parent.Alvos)
 local Inspect=require(script.Parent.Inspecao)
 local Input=game:GetService("UserInputService")
 local targetPick=Alvos.new()
-local inspectedOwner,inspectedLane=0,0
 local inspection:Frame?=nil
-local supportMode=false
+local Art=require(script.Parent.ArteHUD)
+local H=require(script.Parent.Habilidades)
+local reduced=false
+local journal:{string}={}
+local manaIcon:Frame?=nil
+local confirm:TextButton?=nil
+local inspectCard:TextButton?=nil
+local overlay:Frame?=nil
+local function dismiss()
+ if overlay then overlay:Destroy();overlay=nil end
+end
 -- Todo pedido passa pelo protocolo (matchId e actionId). O quinto valor indica falha de transporte: o pedido
 -- pode ou não ter sido aplicado, então quem chamou ressincroniza com "state" em vez de reenviar.
 local function rpc(cmd:string,args:any):(boolean,string,any,number?,boolean)
@@ -56,17 +66,28 @@ local function hydrate(data:any)
   local prev=g.players[i].field;local field:{[number]:T.Unit}={}
   for _,u in ipairs(q.field) do
    local existing=prev[u.lane]
-   if existing and existing.id==u.id and existing.born==u.born then
+   if existing and existing.id==u.id and existing.uid==u.uid then
     for k,v in pairs(u) do (existing :: any)[k]=v end
     field[u.lane]=existing
    else field[u.lane]=u end
   end
   q.field=field
+  local away:{[number]:T.Unit}={}
+  for _,u in ipairs((q.away or {}) :: {T.Unit}) do away[u.lane]=u end
+  q.away=away
  end
  for _,key in ipairs({"choosing","players","turn","round","lanes","winner","rev","log","cfg"}) do (g :: any)[key]=data[key] end
  endReason=data.endReason
  -- Um evento recebido, encenado ou não, nunca é encenado depois: ressincronizar não repete animações.
- if data.last then Proto.remember(proto,data.last.eventId) end
+ if data.last then
+  local item=data.last
+  if not proto.seen[item.eventId] then
+   local msg=if item.action.kind=="fusion" then "Fusão de duas cartas." else item.message
+   table.insert(journal,1,"R"..(if item.event then item.event.round else data.round).." · "..(if item.actor==1 then "I" else "II").."   "..msg)
+   if #journal>48 then table.remove(journal) end
+  end
+  Proto.remember(proto,item.eventId)
+ end
 end
 local page="menu"
 local guard=0
@@ -82,15 +103,16 @@ type Stage=typeof(Scene.open(g,1,function(_a:number,_b:number) end))
 type Rack=typeof(Hand.mount(root,function(_a:number,_b:Vector2) end))
 local stage:Stage?=nil
 local rack:Rack?=nil
-local bars:{[number]:Frame}={}
-local captions:{[number]:TextButton}={}
+local bars:{[number]:Score.Health}={}
+local finishButton:TextButton?=nil
+local resume:{rev:number,lane:number,uid:number?}?=nil
+local showInspection:(number,number)->()
 local meter:TextButton?=nil
 local powerBtn:TextButton?=nil
-local round:TextButton?=nil
+local round:((number,boolean)->())?=nil
 local hint:TextButton?=nil
 local nav:TextButton?=nil
 local prevMana=-1
-local prevHP:{[number]:number}={}
 local render:()->()
 local choose:(number,number)->()
 local botTurn:()->()
@@ -103,52 +125,84 @@ local function name(i:number):string
  return if i==1 then "Jogador A" else "Jogador B"
 end
 local function reset()
+ resume=nil;dismiss()
  if inspection then inspection:Destroy();inspection=nil end
- inspectedOwner,inspectedLane=0,0
  local st=stage;if st then st.inspect(0,0);st.highlight(0,0,0) end
- slot,att=0,0;pending=Pick.new();targetPick=Alvos.new();from=nil;supportMode=false
+ slot,att=0,0;pending=Pick.new();targetPick=Alvos.new();from=nil
 end
 local function destroyView()
+ dismiss();manaIcon=nil;confirm=nil;inspectCard=nil
  if inspection then inspection:Destroy();inspection=nil end
- inspectedOwner,inspectedLane=0,0
  local st=stage;if st then st.inspect(0,0) end
  local r=rack;if r then r.close();rack=nil end
- root:ClearAllChildren();table.clear(bars);table.clear(captions)
+ root:ClearAllChildren();table.clear(bars);finishButton=nil
  meter,round,hint,nav,powerBtn=nil,nil,nil,nil,nil
 end
+-- Uma apresentação pode terminar pelo relógio, por Esc ou na saída da mesa.
+-- O callback só consome o resultado já autorizado e roda no máximo uma vez.
+local skip:(()->())?=nil
+local function afterPresentation(duration:number,callback:()->())
+ local function complete()
+  if skip~=complete then return end
+  skip=nil
+  callback()
+ end
+ skip=complete
+ task.delay(duration,complete)
+end
+local function jump()
+ local finish=skip
+ if not finish then return end
+ if stage then stage.cancelAnimation() end
+ finish()
+end
 local function release()
+ skip=nil
  local s=stage;if s then s.close();stage=nil end
 end
 local function leave()
+ jump()
  if busy then return end
- guard+=1
+ guard+=1;reset()
  release();destroyView();root.Visible=false
 end
 local function start(v:boolean,net:boolean?)
+ if busy then return end
+ busy=true
  online=net==true;solo=v;seat=1;chosenPower="Meteoro"
  if online then profile="Arena" end
  -- Uma partida nova (ou a fila) começa sem sessão conhecida; o primeiro snapshot define o matchId.
- Proto.reset(proto);endReason=nil
+ Proto.reset(proto);endReason=nil;table.clear(journal)
  local ok,msg,data,assigned=rpc("start",{mode=if online then "online" elseif solo then "bot" else "local",profile=profile,luck=luck})
+ busy=false
  if not ok then notice=msg;render();return end
  if not data then page="queue";render();return end
  Proto.adopt(proto,data)
  g=R.new(Config.make(profile,luck));hydrate(data);seat=assigned or 1
  reset();guard+=1;busy=false;worldPicks={};page=if g.choosing~=0 then "worlds" else "duel";notice="Escolha uma carta e toque em uma posição iluminada."
- prevMana=-1;table.clear(prevHP);render()
+ prevMana=-1;render()
 end
 -- Snapshot de outra sessão (partida trocada no servidor ou "Partida expirada."): recomeça a mesa do zero,
 -- com estado e cena novos, em vez de misturar unidades e cena da partida anterior.
 local function switchMatch(data:any,assigned:number?)
- guard+=1;busy=false;release();Proto.adopt(proto,data)
+ guard+=1;busy=false;release();table.clear(journal);Proto.adopt(proto,data)
  g=R.new(Config.make(profile,luck));hydrate(data);seat=assigned or seat
- reset();worldPicks={};prevMana=-1;table.clear(prevHP)
+ reset();worldPicks={};prevMana=-1
  page=if g.winner~=0 then "result" elseif g.choosing~=0 then "worlds" else "duel"
  notice="A partida foi trocada pelo servidor.";render()
 end
 local function allowed():boolean return not busy and page=="duel" and g.winner==0 and (if online then g.turn==seat elseif solo then g.turn==1 else true) end
+local function transient()
+ local current=notice;local rev=g.rev
+ if current=="" or slot~=0 or att~=0 then return end
+ task.delay(4,function()
+  if page=="duel" and g.rev==rev and slot==0 and att==0 and current==notice then
+   notice="";if hint then hint.Text="" end
+  end
+ end)
+end
 local function setNotice(msg:string)
- notice=msg
+ notice=msg;transient()
  local h=hint;if h then h.Text=msg end
 end
 -- Desistir (contrato v0.11.2): leave com o matchId encerra a sessão; no online o rival vence por W.O.
@@ -176,37 +230,55 @@ update=function(newAt:number?,freezeHP:boolean?)
  local me=g.players[seat]
  for pos,id in ipairs({seat,3-seat}) do
   local p=g.players[id]
-  local b=bars[pos];local c=captions[pos]
+  local b=bars[pos]
   local threatened=false
   for lane=1,g.lanes do
    local foe=g.players[3-id].field[lane]
-   if foe and not R.defender(g,id,lane) and R.ready(g,foe) then threatened=true;break end
+   if foe and Cards[foe.id].atk>0 and not R.defender(g,id,lane) and R.ready(g,foe) then threatened=true;break end
   end
-  if not freezeHP then
-   c.Text=name(id).."   "..p.hpAtual.."/"..p.hpMaximo.." HP"..(if threatened then "  ⚠" else "")
-   b.BackgroundColor3=Color3.fromRGB(128,242,142)
-   Tween:Create(b,TweenInfo.new(.28),{Size=UDim2.fromScale(p.hpAtual/p.hpMaximo,1)}):Play()
-   if prevHP[id] and p.hpAtual<prevHP[id] then FX.pulse(c,"impact") end
-   prevHP[id]=p.hpAtual
-  end
+  if not freezeHP then b(p.hpAtual,p.hpMaximo,id==g.turn,threatened,reduced) end
+ end
+ local finish=finishButton
+ if finish then
+  UI.enable(finish,allowed() and att==0 and not inspection,if att>0 or inspection then "Em seleção" elseif busy then "Aguarde" else "Turno do rival")
+  finish.BackgroundColor3=if slot==0 then UI.gold else UI.panel
  end
  local ref=g.cfg.profile=="Referência"
  local resource=if ref then 3-me.entries else me.mana
  local m=meter;if m then
-  m.Text=if ref then "◆ "..resource.." entradas" else "◆ "..resource.." mana\n+"..me.granted.." / −"..me.spent
-  if resource~=prevMana then FX.pulse(m,"enter");prevMana=resource end
+  local cost=if att>0 and targetPick.kind=="transform" then H.transform elseif slot>0 and me.hand[slot] then Cards[me.hand[slot]].cost else 0
+  m.Visible=ref or cost>0
+  m.Text=if ref then "Entradas" elseif cost>resource then "Faltam "..(cost-resource) else "−"..cost
+  m.TextColor3=if cost>resource then UI.gold else UI.trim
+  local icon=manaIcon;if icon then Art.balance(icon,resource,prevMana,reduced) end
+  prevMana=resource
+ end
+ if inspectCard then inspectCard.Visible=slot>0 and allowed() end
+ local accept=confirm
+ if accept then
+  accept.Visible=att>0 and allowed()
+  local action=Alvos.action(targetPick,g,seat)
+  accept.Text=if not action then #targetPick.selected.." de "..targetPick.need elseif action.ally then "Banir aliada?" else "Confirmar"
+  UI.enable(accept,action~=nil,nil)
+  accept.BackgroundColor3=if action then UI.gold else UI.panel
  end
  local pb=powerBtn;if pb then
   local def=Powers.catalog[me.power]
-  if def then local waitRounds=if me.powerRound==0 then 0 else math.max(0,def.cooldown-(g.round-me.powerRound));pb.Text=def.name.." · "..def.cost.." mana"..(if waitRounds>0 then "\nRecarga "..waitRounds else "") end
+  if def then
+   local cooldown=if me.powerRound==0 then 0 else math.max(0,def.cooldown-(g.round-me.powerRound))
+   pb.Text=def.name.." · "..def.cost
+   local reason=if cooldown>0 then "Recarga "..cooldown elseif me.mana<def.cost then "Faltam "..(def.cost-me.mana) else nil
+   UI.enable(pb,allowed() and not Powers.check(g,seat) and not inspection and att==0 and slot==0,
+    if reason then def.name.." · "..def.cost.."\n"..reason else nil)
+  end
  end
- local rd=round;if rd then rd.Text="Rodada "..g.round.." · "..name(g.turn) end
- local h=hint;if h then h.Text=notice end
+ local rd=round;if rd then rd(g.round,g.turn==seat) end
+ local h=hint;if h then h.Text=notice;transient() end
  local zoom=nav;if zoom then
   zoom.Visible=g.lanes>4
   zoom.Text=if stageNow.region()==0 then "Aproximar ▸" else "Setor "..stageNow.region().." ▸"
  end
- stageNow.highlight(slot,if supportMode then 0 else att,targetPick.target)
+ stageNow.highlight(slot,att,targetPick.target,targetPick.kind,targetPick.selected)
  r.set(me.hand,resource,slot,ref,allowed(),newAt)
 end
 -- Serializa a apresentação: busy bloqueia ações/polling; falhas liberam a câmera e o HUD.
@@ -218,91 +290,94 @@ local function present(st:Stage,actor:number,a:T.Action,e:T.Event?,point:Vector2
  warn("[ANIME] Falha na apresentação: "..tostring(duration));st.cancelAnimation();return .05
 end
 local function cancelSelection()
+ if skip then jump();return end
  if busy or page~="duel" then return end
- reset();notice="Seleção cancelada.";update(nil)
+ if overlay then dismiss();return end
+ local last=resume
+ reset();notice=""
+ if last and last.rev==g.rev then
+  local u=g.players[seat].field[last.lane]
+  if u and u.uid==last.uid then showInspection(seat,last.lane);return end
+ end
+ update(nil)
 end
-local function attackSelect(lane:number)
- if not allowed() then return end
- local u=g.players[seat].field[lane]
- if not u or not R.ready(g,u) then setNotice("Atacante indisponível.");return end
- reset();att=lane;notice="Selecione um alvo da mesma faixa.";FX.play("select");update(nil)
+local function startAction(lane:number,kind:string)
+ if not allowed() or overlay then return end
+ local restore=inspection~=nil
+ reset()
+ local state,err=Alvos.begin(g,seat,lane,kind)
+ if err then notice=err;update(nil);return end
+ if restore then resume={rev=g.rev,lane=lane,uid=state.uid} end
+ targetPick=state;att=lane
+ notice=if kind=="transform" then "Shukaku entra com 14/14 DEF até morrer. Usa a ação." elseif kind=="banish" then "Banir · escolha outra tropa." elseif kind=="support" then "Escolha uma aliada ferida." elseif state.need==2 then "Marque duas tropas distintas." else "Escolha um alvo com aro dourado."
+ FX.play("select");update(nil)
 end
-local function showInspection(owner:number,lane:number)
+local function attackSelect(lane:number) startAction(lane,"attack") end
+local function confirmAction()
+ if overlay or not allowed() or att==0 then return end
+ local a=Alvos.action(targetPick,g,seat)
+ if a then submit(a) else setNotice("Complete a seleção de alvos.") end
+end
+showInspection=function(owner:number,lane:number)
  reset()
  local st=stage;if not st then return end
- inspectedOwner,inspectedLane=owner,lane
- st.inspect(owner,lane)
- inspection=Inspect.open(root,g,owner,lane,seat,cancelSelection,function() attackSelect(lane) end)
- notice="Inspeção · ESC para voltar";update(nil)
+ if g.players[owner].field[lane] then st.inspect(owner,lane) end
+ inspection=Inspect.open(root,g,owner,lane,seat,cancelSelection,function(kind:string) startAction(lane,kind) end)
+ notice="";update(nil)
 end
 choose=function(owner:number,lane:number)
- if busy or page~="duel" or g.winner~=0 then return end
+ if busy or page~="duel" or g.winner~=0 or overlay then return end
  local u=g.players[owner].field[lane]
- if not allowed() then if u then showInspection(owner,lane) end;return end
- if supportMode then
-  if owner~=seat then setNotice("O suporte atua em aliados.");return end
-  if att==0 and u and Cards[u.id].category=="Suporte" and R.ready(g,u) then att=lane;setNotice("Selecione um aliado ferido.");return end
-  if att>0 then submit({kind="support",lane=att,target=lane} :: T.Action);return end
-  return
- end
+ local inspectable=u or g.players[owner].away[lane]
+ if not allowed() then if inspectable then showInspection(owner,lane) end;return end
  if att>0 then
-  if owner==seat then if u then attackSelect(lane) end;return end
-  local defender=R.defender(g,owner,att)
-  -- Uma faixa vazia permite golpe direto; o marcador fica na posição clicada.
-  if defender and defender~=lane then setNotice("A tropa da frente protege esta faixa.");return end
-  local confirmed,msg=Alvos.choose(targetPick,g,seat,att,lane)
-  if confirmed then submit({kind="attack",lane=att,target=lane} :: T.Action) else notice=msg;update(nil) end
+  if targetPick.kind=="transform" then setNotice("Confirme a transformação ou cancele.");return end
+  local yes,msg=Alvos.toggle(targetPick,g,seat,owner,lane)
+  if yes then confirmAction() else notice=msg;update(nil) end
   return
  end
  if slot>0 and owner==seat then
   local id=g.players[seat].hand[slot];if not id then reset();update(nil);return end
   local kind=if Cards[id].from then "evolve" elseif u then "swap" else "summon"
-  local a:T.Action={kind=kind,card=slot,lane=lane}
+  local a:T.Action={kind=kind,card=slot,lane=lane,uid=if u then u.uid else nil}
   if u then
    local yes,msg=Pick.confirm(pending,g,a)
    if not yes then setNotice(msg);return end
   end
   submit(a);return
  end
- if u then showInspection(owner,lane) else cancelSelection() end
+ if inspectable then showInspection(owner,lane) else cancelSelection() end
 end
 local function duelHUD()
  -- A cena é criada uma vez; "or" mantém o tipo não opcional para o verificador.
- local st:Stage=stage or Scene.open(g,seat,choose,if not online and not solo then {(Players.LocalPlayer :: Player).UserId,(Players.LocalPlayer :: Player).UserId} else userIds,attackSelect,cancelSelection)
+ local st:Stage=stage or Scene.open(g,seat,choose,if not online and not solo then {(Players.LocalPlayer :: Player).UserId,(Players.LocalPlayer :: Player).UserId} else userIds,attackSelect,function() if not busy then cancelSelection() end end)
  stage=st
- st.sync(seat)
+ st.motion(reduced);st.sync(seat)
  for pos,id in ipairs({seat,3-seat}) do
-  local x=if pos==1 then .012 else .728
-  local box=UI.frame(root,x,.012,.26,.076,UI.bg)
-  local portrait=Instance.new("ImageLabel");portrait.Size=UDim2.fromScale(.19,1);portrait.BackgroundColor3=UI.panel;portrait.Parent=box
   local uid=userIds[id] or (if not online and not solo then (Players.LocalPlayer :: Player).UserId else nil)
-  if uid then task.spawn(function()
-   local ok,img=pcall(function() return Players:GetUserThumbnailAsync(uid,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150) end)
-   if ok and portrait.Parent then portrait.Image=img end
-  end) end
-  if not uid then UI.tile(portrait,"BOT",0,0,1,1,UI.enemy,nil) end
-  captions[pos]=UI.tile(box,name(id),.20,0,.80,.53,UI.panel,nil)
-  local track=UI.frame(box,.20,.59,.79,.36,Color3.fromRGB(27,83,52))
-  local outline=Instance.new("UIStroke");outline.Color=Color3.fromRGB(205,242,172);outline.Thickness=2;outline.Parent=track
-  bars[pos]=UI.frame(track,0,0,1,1,Color3.fromRGB(128,242,142))
-  local boundary=UI.frame(bars[pos],1,0,.017,1,Color3.fromRGB(240,255,215));boundary.AnchorPoint=Vector2.new(1,0)
-
+  bars[pos]=Score.health(root,pos==2,name(id),uid)
  end
- -- O centro do topo fica livre para o rival: o placar da rodada fica embaixo do retrato do rival, ao lado de
- -- "Aproximar". A visão estratégica (EnquadramentoCamera.hud) usa a linha dos retratos (.012) como topo e
- -- reserva a barra de ações (desde .73).
- round=UI.tile(root,"",.728,.098,.124,.046,UI.panel,nil)
- meter=UI.tile(root,"",.012,.73,.14,.055,UI.ally,nil)
- hint=UI.tile(root,notice,.162,.73,.562,.055,UI.panel,nil)
- UI.tile(root,"Encerrar turno",.735,.73,.252,.055,UI.gold,function() if allowed() then submit({kind="endTurn"} :: T.Action) end end)
+ round=Score.round(root)
+ manaIcon=Art.mana(root,.012,.731,.064,.066,0)
+ meter=UI.tile(root,"",.076,.737,.082,.054,UI.panel,nil)
+ confirm=UI.tile(root,"Confirmar",.578,.731,.145,.066,UI.gold,confirmAction)
+ inspectCard=UI.tile(root,"Ver ficha",.578,.731,.145,.066,UI.panel,function()
+  local id=g.players[seat].hand[slot]
+  if not allowed() or not id or overlay then return end
+  local r=rack
+  overlay=Hand.inspect(root,id,if r then r.phase(slot) else 0,dismiss)
+ end)
+ hint=UI.tile(root,notice,.166,.737,.404,.054,UI.panel,nil)
+ finishButton=UI.tile(root,"Finalizar turno",.735,.731,.252,.066,UI.gold,function() if allowed() then submit({kind="endTurn"} :: T.Action) end end)
  UI.tile(root,"Mapa",.012,.098,.097,.046,UI.panel,leave)
  -- "Mapa" só fecha a tela: o duelo segue no servidor e reabre em "Cartas". "Desistir" encerra o duelo no
  -- servidor (leave; no online o rival vence por W.O.) e pede um segundo toque em até 3 s.
  local quit:TextButton?=nil
  local armedUntil=0
  quit=UI.tile(root,"Desistir",.115,.098,.097,.046,UI.enemy,function()
+  jump()
   local q=quit
-  if busy or not q then return end
+  if busy or not q or page~="duel" then return end
   if os.clock()>armedUntil then
    armedUntil=os.clock()+3;q.Text="Confirmar?"
    task.delay(3.05,function() if q.Parent and os.clock()>=armedUntil then q.Text="Desistir" end end)
@@ -310,47 +385,56 @@ local function duelHUD()
   end
   armedUntil=0;forfeit()
  end)
- nav=UI.tile(root,"Aproximar ▸",.862,.098,.125,.046,UI.panel,function()
-  local s=stage;if s then s.frame(1);update(nil) end
+ nav=UI.tile(root,"Aproximar ▸",.892,.098,.095,.046,UI.panel,function()
+  local s=stage;if s and not busy then s.frame(1);update(nil) end
  end)
- UI.tile(root,"Cancelar",.012,.151,.097,.042,UI.panel,function() if not busy then cancelSelection() end end)
+ UI.tile(root,"Cancelar",.012,.151,.115,.042,UI.panel,cancelSelection)
  if profile=="Arena" then
- UI.tile(root,"Suporte",.012,.205,.10,.045,UI.ally,function() if allowed() then reset();supportMode=true;setNotice("Escolha um suporte pronto.") end end)
- powerBtn=UI.tile(root,"Poder · "..g.players[seat].power,.012,.26,.15,.06,UI.gold,function()
+
+ powerBtn=UI.tile(root,"Poder · "..g.players[seat].power,.012,.248,.114,.045,UI.panel,function()
   if allowed() then local def=Powers.catalog[g.players[seat].power];if def then submit({kind="power"} :: T.Action) end end
  end)
- local grid:Frame?=nil
-  local band=1
-  local function showGrid()
-   if grid then grid:Destroy() end
-   local box=UI.frame(root,.19,.26,.62,.37,UI.bg);grid=box
-   UI.tile(box,"‹",.015,.03,.10,.20,UI.panel,function() band=(band-2)%(#g.players[seat].worlds*2)+1;showGrid() end)
-   UI.tile(box,"Faixa "..band.." · "..Worlds.names[g.players[seat].worlds[math.ceil(band/2)]],.12,.03,.64,.20,UI.ally,nil)
-   UI.tile(box,"›",.77,.03,.10,.20,UI.panel,function() band=band%(#g.players[seat].worlds*2)+1;showGrid() end)
-   UI.tile(box,"×",.88,.03,.10,.20,UI.panel,function() box:Destroy();grid=nil end)
-   for row=1,2 do
-    local owner=if row==1 then 3-seat else seat
-    for depth=1,3 do
-     local pos=Worlds.pos(band,depth)
-     local u=g.players[owner].field[pos]
-     UI.tile(box,Worlds.depth[depth].."\n"..(if u then Cards[u.id].name else "Livre"),.015+(depth-1)*.325,.27+(row-1)*.35,.315,.32,if row==1 then UI.enemy else UI.ally,function()
-      box:Destroy();grid=nil;choose(owner,pos)
-     end)
-    end
-   end
-  end
-  UI.tile(root,"Posições",.012,.325,.10,.045,UI.panel,function() if allowed() then showGrid() end end)
+
  end
- local dock=UI.frame(root,.012,.79,.975,.205,UI.bg);dock.BackgroundTransparency=.27
+ local motion:TextButton?=nil
+ motion=UI.tile(root,if reduced then "Câmera fixa" else "Movimento",.012,.201,.115,.041,UI.panel,function()
+  if busy then return end
+  reduced=not reduced;st.motion(reduced)
+  if motion then motion.Text=if reduced then "Câmera fixa" else "Movimento" end
+ end)
+ UI.tile(root,"Histórico",.894,.151,.094,.042,UI.panel,function()
+  if busy then return end
+  reset();update(nil)
+  local box=UI.shell(root,.18,.17,.64,.54);box.Active=true;overlay=box;box.ZIndex=9
+  UI.tile(box,"Histórico · "..#journal,.02,.024,.80,.125,UI.panel,nil)
+  UI.icon(UI.tile(box,"",.825,.045,.125,.114,UI.panel,dismiss),"Fechar",.5,.5,.62,.64)
+  local list=Instance.new("ScrollingFrame");list.Position=UDim2.fromScale(.02,.17);list.Size=UDim2.fromScale(.96,.8)
+  list.CanvasSize=UDim2.fromOffset(0,math.max(1,#journal)*37);list.BackgroundTransparency=1;list.BorderSizePixel=0;list.Parent=box
+  for i,msg in ipairs(if #journal==0 then {"Nenhuma ação registrada."} else journal) do
+   local row=UI.tile(list,msg,0,0,.97,0,UI.panel,nil);row.Size=UDim2.new(.97,0,0,32);row.Position=UDim2.fromOffset(0,(i-1)*37)
+  end
+ end)
+ local dock=UI.frame(root,.012,.80,.975,.195,UI.bg);dock.BackgroundTransparency=.30;UI.line(dock,0)
  rack=Hand.mount(dock,function(i:number,p:Vector2)
-  if not allowed() then return end
+  if not allowed() or overlay then return end
   local id=g.players[seat].hand[i]
   if not id then return end
-  if g.cfg.profile~="Referência" and Cards[id].cost>g.players[seat].mana then setNotice("Mana insuficiente para "..Cards[id].name..".");return end
+  if g.cfg.profile~="Referência" and Cards[id].cost>g.players[seat].mana then reset();slot=i;notice="Faltam "..(Cards[id].cost-g.players[seat].mana).." de mana.";update(nil);return end
   reset();slot=i;from=p;FX.play("select")
-  notice=Cards[id].name.." · Selecione uma posição sua.";update(nil)
+  local c=Cards[id]
+  notice=c.name.." · "..(c.category or c.role)..(if c.atk>0 then " · "..c.atk.." ATK" else "").." · "..c.pv.." DEF"..(if c.heal then " · +"..c.heal.." CURA" else "")
+  local available=false;local reason="Nenhum destino legal."
+  for l=1,g.lanes do
+   if not c.world or c.world==g.players[seat].worlds[Worlds.world(l)] then
+    local problem=R.check(g,seat,{kind=if c.from then "evolve" elseif g.players[seat].field[l] then "swap" else "summon",lane=l,card=i})
+    if not problem then available=true;break end
+    reason=problem
+   end
+  end
+  if not available then notice=reason end
+  update(nil)
  end,function(i:number,j:number)
-  if not allowed() then return end
+  if not allowed() or overlay then return end
   local a:T.Action={kind="fusion",card=i,second=j}
   local problem=R.check(g,seat,a)
   if problem then setNotice(problem);return end
@@ -362,8 +446,9 @@ local function duelHUD()
  update(1)
 end
 submit=function(a:T.Action)
- if busy or not root.Visible or page~="duel" then return end
+ if busy or not root.Visible or page~="duel" or overlay then return end
  local actor=g.turn;local oldRound=g.round
+ if actor==seat then local problem=R.check(g,seat,a);if problem then reset();notice=problem;update(nil);return end end
  local oldCount=#g.players[seat].hand
  busy=true
  local ok,msg,data,assigned,failed=rpc(if solo and actor==2 then "bot" else "action",{rev=g.rev,action=a})
@@ -376,7 +461,11 @@ submit=function(a:T.Action)
   end
   if Proto.classify(proto,data)=="other" then switchMatch(data,assigned);return end
   if data then hydrate(data);if stage then stage.sync(seat) end end
-  reset();notice=msg;update(nil);return
+  reset();notice=msg
+  if g.winner~=0 then page="result";release();render()
+  elseif g.choosing~=0 then page="worlds";render()
+  else update(nil);if solo and g.turn==2 then botTurn() end end
+  return
  end
  if a.kind=="fusion" and actor==seat and rack then rack.evolve(a.card or 0,a.second or 0) end
  hydrate(data)
@@ -384,7 +473,7 @@ submit=function(a:T.Action)
  local e:T.Event?=if data and data.last then data.last.event else nil
  local st=stage
  local delayTime=if a.kind=="attack" then .86 elseif a.kind=="endTurn" then .56 else .44
- if st then delayTime=present(st,actor,a,e,from,if a.kind=="support" then tonumber(string.match(msg,"%+(%d+)")) else nil) end
+ if st then delayTime=present(st,actor,a,e,from,nil) end
  FX.play(if a.kind=="attack" and e and string.sub(e.target,1,7)=="Jogador" then "direct" else a.kind)
  reset()
  notice=msg
@@ -398,9 +487,9 @@ submit=function(a:T.Action)
   added=oldCount+1
   notice=if profile=="Progressão" and g.round==3 then "Dois novos mundos · "..g.lanes.." colunas" else "Rodada "..g.round.." · recursos atualizados."
  end
- update(added,a.kind=="attack" and e~=nil and st~=nil)
+ update(added,(a.kind=="attack" or a.kind=="power") and e~=nil and st~=nil)
  local ticket=guard
- task.delay(delayTime,function()
+ afterPresentation(delayTime,function()
   if ticket~=guard then return end
   busy=false
   if g.winner~=0 then
@@ -409,8 +498,8 @@ submit=function(a:T.Action)
    task.delay(.8,function() if ticket==guard then busy=false;page="result";release();render() end end)
    return
   end
-  if not solo and not online and a.kind=="endTurn" then page="pass";render();return end
   if st then st.sync(seat);st.cancelAnimation() end
+  if not solo and not online and a.kind=="endTurn" then page="pass";render();return end
   update(nil)
   if solo and g.turn==2 then botTurn() end
  end)
@@ -433,7 +522,7 @@ render=function()
  end
  if page=="queue" then
   UI.tile(root,"Aguardando outro jogador",.15,.30,.70,.15,UI.panel,nil)
-  UI.tile(root,"Cancelar",.30,.55,.40,.12,UI.enemy,function() rpc("leave",{});online=false;page="menu";render() end);return
+  UI.tile(root,"Cancelar",.30,.55,.40,.12,UI.enemy,function() guard+=1;online=false;rpc("leave",{});page="menu";render() end);return
  end
  if page=="worlds" then
   local actor=g.choosing
@@ -442,12 +531,15 @@ render=function()
   local revision=g.rev
   local offered=g.players[actor].offered
 
-  UI.tile(root,name(actor).." · Escolha seus mundos",.09,.09,.82,.11,UI.ally,nil)
-  UI.tile(root,"Rodada "..g.round.." · Cada mundo abre duas fileiras de três posições.",.09,.22,.82,.07,UI.panel,nil)
+  UI.tile(root,name(actor).." · Escolha seus mundos",.055,.035,.89,.082,UI.ally,nil)
+  local narrow=root.AbsoluteSize.X<root.AbsoluteSize.Y
+  local cols=if narrow then 2 else 4
+  local gap=if narrow then .121 else .24
+  UI.tile(root,"Rodada "..g.round.." · Cada mundo abre duas fileiras de três posições.",.055,.127,.89,.048,UI.panel,nil)
   for i,id in ipairs(offered) do
    local rank=table.find(worldPicks,id)
-   UI.tile(root,(if rank then tostring(rank).." · " else "")..Worlds.names[id],.10+((i-1)%2)*.41,.31+math.floor((i-1)/2)*.082,.39,.075,if rank then UI.gold else UI.panel,function()
-    if g.rev~=revision then return end
+   UI.world(root,id,Worlds.names[id],rank~=nil,.055+((i-1)%cols)*.90/cols,.19+math.floor((i-1)/cols)*gap,.90/cols-.01,gap-.014,function()
+    if busy or g.rev~=revision then return end
     if #offered>=required then
      local q=table.find(worldPicks,id)
      if q then table.remove(worldPicks,q) elseif #worldPicks<required then table.insert(worldPicks,id) end
@@ -458,12 +550,14 @@ render=function()
   if g.round==1 then
    for i,id in ipairs({"Meteoro","Aurora","Ruptura"}) do
     local def=Powers.catalog[id]
-    UI.tile(root,id.." · "..def.cost.." mana\n"..def.description,.09+(i-1)*.275,.66,.26,.13,if chosenPower==id then UI.gold else UI.panel,function() chosenPower=id;render() end)
+    UI.tile(root,id.." · "..def.cost.." mana\n"..def.description,.055+(i-1)*.3,.688,.29,.12,if chosenPower==id then UI.gold else UI.panel,function() chosenPower=id;render() end)
    end
   end
-  UI.tile(root,"Confirmar "..#worldPicks.."/"..required,.27,.82,.46,.10,if #worldPicks==required then UI.ally else UI.panel,function()
-   if #worldPicks~=required then return end
+  local validate=UI.tile(root,"Confirmar "..#worldPicks.."/"..required,.27,.82,.46,.10,if #worldPicks==required then UI.gold else UI.panel,function()
+   if busy or #worldPicks~=required or g.rev~=revision then return end
+   busy=true
    local ok,msg,data,assigned=rpc("select",{actor=actor,rev=revision,a=worldPicks[1],b=worldPicks[2],power=chosenPower})
+   busy=false
    if not ok then
     if Proto.classify(proto,data)=="other" then switchMatch(data,assigned);return end
     notice=msg;render();return
@@ -473,6 +567,7 @@ render=function()
    if online then page=if g.choosing~=0 then "worlds" else "duel" elseif solo then seat=1;page="duel" else page="handoff" end
    prevMana=-1;notice="Mundos abertos. Escolha uma carta e uma profundidade.";render()
   end)
+  UI.enable(validate,#worldPicks==required,nil)
   if notice~="" then UI.tile(root,notice,.09,.93,.82,.055,UI.panel,nil) end
   return
  end
@@ -490,7 +585,8 @@ render=function()
   UI.tile(root,"Novo duelo",.18,.58,.31,.13,UI.ally,function() page="menu";render() end)
   UI.tile(root,"Voltar ao mapa",.51,.58,.31,.13,UI.panel,function() page="menu";leave() end);return
  end
- UI.tile(root,"ANIME CARSS",.12,.09,.76,.17,UI.ally,nil)
+ local logo=Art.draw(root,"Letreiro",.5,.165,.82,.22);logo.AnchorPoint=Vector2.new(.5,.5)
+ local fit=Instance.new("UIAspectRatioConstraint");fit.AspectRatio=720/190;fit.Parent=logo
  UI.tile(root,"Regras · "..profile,.12,.33,.37,.1,UI.panel,function()
   profile=if profile=="Arena" then "Referência" elseif profile=="Referência" then "Progressão" else "Arena";render()
  end)
@@ -527,30 +623,37 @@ task.spawn(function()
     seat=assigned or seat;hydrate(data);reset();worldPicks={}
     if g.winner~=0 then
      local st=stage
-     if st and fresh and last.actor~=seat and last.action.kind=="attack" then
+     if st and fresh and last.actor~=seat and (last.action.kind=="attack" or last.action.kind=="power") then
       busy=true;local shown=guard;local duration=present(st,last.actor,last.action,last.event,nil,nil)
-      task.delay(duration,function() if guard==shown and stage==st then busy=false;page="result";release();render() end end)
+      afterPresentation(duration,function() if guard==shown and stage==st then busy=false;page="result";release();render() end end)
      else page="result";release();render() end
     elseif g.choosing~=0 then page="worlds";render()
     elseif oldPage~="duel" then page="duel";render()
     else
      local st=stage
      if st and fresh and last.actor~=seat and oldRound==g.round then
-      local duration=present(st,last.actor,last.action,last.event,nil,if last.action.kind=="support" then tonumber(string.match(last.message or "","%+(%d+)")) else nil)
+      local duration=present(st,last.actor,last.action,last.event,nil,nil)
       local currentRev=g.rev;local shown=guard;busy=true
-      task.delay(duration,function() if guard==shown and stage==st and g.rev==currentRev then busy=false;st.sync(seat);st.cancelAnimation();update(nil) end end)
+      afterPresentation(duration,function() if guard==shown and stage==st and g.rev==currentRev then busy=false;st.sync(seat);st.cancelAnimation();update(nil) end end)
      elseif st then st.sync(seat) end
      notice=if fresh then last.message elseif data.rev>previous+1 then "Partida ressincronizada." elseif last then last.message else "Partida atualizada."
-     update(if g.round>oldRound then oldCount+1 else nil,busy and fresh and last.action.kind=="attack")
+     update(if g.round>oldRound then oldCount+1 else nil,busy and fresh and (last.action.kind=="attack" or last.action.kind=="power"))
     end
    end
   end
  end
 end)
 local esc=Input.InputBegan:Connect(function(io,used)
- if not used and io.KeyCode==Enum.KeyCode.Escape and root.Visible and page=="duel" and not busy then cancelSelection() end
+ if io.KeyCode==Enum.KeyCode.Escape and root.Visible and page=="duel" then cancelSelection() end
+end)
+local portrait=root.AbsoluteSize.Y>root.AbsoluteSize.X
+local resized=root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+ local narrow=root.AbsoluteSize.Y>root.AbsoluteSize.X
+ if portrait~=narrow and page=="worlds" and root.Visible and not busy then render() end
+ portrait=narrow
 end)
 local function cleanup()
+ resized:Disconnect()
  esc:Disconnect();guard+=1;release();destroyView()
 end
 script.Destroying:Connect(function() cleanup();gui:Destroy() end)

@@ -1,3 +1,5 @@
+> Histórico anterior ao pacote v120. Para a instalação vigente, use o [guia](../GUIA.md), a [revisão dos modelos](REVISAO_3D.md) e o [relatório de HUD e 3D](RELATORIO_HUD.md).
+
 # v0.11.1 — instalação, orientação e calibração do Naruto
 
 **Estado:** implementação de código, não homologação no Roblox Studio. O GLB original não está neste pacote. A imagem da v0.11 mostra a inspeção olhando para as costas, mas não revela os eixos locais nem a separação das malhas. Não substituímos o modelo aprovado.

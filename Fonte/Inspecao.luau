@@ -1,28 +1,147 @@
 --!strict
--- Painel lateral contextual, sem duplicar o modelo tridimensional.
 local UI=require(script.Parent.AnimeUI)
+local Art=require(script.Parent.ArteHUD)
+local Theme=require(script.Parent.Tema)
 local T=require(script.Parent.Types)
 local C=require(script.Parent.CardCatalog).cards
 local W=require(script.Parent.Mundos)
 local R=require(script.Parent.Regras)
+local H=require(script.Parent.Habilidades)
+local Portrait=require(script.Parent.Retrato3D)
 local I={}
-function I.open(root:Frame,g:T.Match,owner:number,lane:number,seat:number,onClose:()->(),onAttack:()->()):Frame?
- local u=g.players[owner].field[lane];if not u then return nil end
- local c=C[u.id]
- local panel=UI.frame(root,.70,.16,.285,.49,UI.bg);panel.Name="Inspecao";panel.Active=true
- local round=Instance.new("UICorner");round.CornerRadius=UDim.new(0,12);round.Parent=panel
- local stroke=Instance.new("UIStroke");stroke.Color=Color3.fromRGB(216,186,119);stroke.Thickness=2;stroke.Parent=panel
- UI.tile(panel,"TIPO "..c.cost.."  ·  "..c.cost.." mana",.04,.025,.74,.09,UI.gold,nil)
- UI.tile(panel,"×",.80,.025,.16,.09,UI.enemy,onClose)
- UI.tile(panel,c.name,.04,.13,.92,.13,UI.roles[c.role] or UI.panel,nil)
- UI.tile(panel,(c.category or c.role).." · "..(if c.world then W.names[c.world] else "Livre"),.04,.28,.92,.09,UI.panel,nil)
- UI.tile(panel,"⚔ "..c.atk.." ATQ",.04,.39,.45,.13,UI.enemy,nil)
- UI.tile(panel,"♥ "..u.pv.."/"..c.pv.." PV",.51,.39,.45,.13,UI.ally,nil)
- local skill=if c.visual=="NarutoSage" then "Rasengan: apresentação visual do ataque normal (sem dano adicional)." elseif c.category=="Suporte" and g.cfg.profile=="Arena" then "Suporte: cura 2 PV de um aliado ferido." elseif c.producer then "Produção: +"..c.producer.." mana (conforme modo)." else "Sem habilidade ativa adicional."
- UI.tile(panel,skill.."\nEfeitos/bônus persistentes: não registrados neste sistema.",.04,.55,.92,.20,UI.panel,nil)
- local ready=R.ready(g,u) and g.turn==owner and g.winner==0 and g.choosing==0
- UI.tile(panel,if ready then "Pronto para atacar" else "Ataque indisponível",.04,.77,.92,.09,UI.panel,nil)
- if owner==seat and ready then UI.tile(panel,"⚔ Atacar",.04,.88,.92,.09,UI.gold,onAttack) end
+type Args={id:string,phase:number,hp:number,ability:string,status:string,ready:boolean,actions:{string},close:()->(),choose:(string)->(),hand:boolean}
+local names:{[string]:string}={attack="Atacar",support="Curar",transform="Transformar · "..H.transform,banish="Banir · 0 mana",back="Voltar à mão"}
+local function skill(id:string,charge:number):string
+ local c=C[id]
+ if id==H.baryon then return "Carga "..charge.."/"..H.charge.."  ·  Banir por "..H.absence.." rodadas sem gastar mana." end
+ if id==H.beast then return "Por "..H.transform.." de mana, transforma-se em Shukaku com 14/14 DEF até morrer." end
+ if id==H.shukaku then return "Transformada  ·  Atinge até duas frentes inimigas ao mesmo tempo." end
+ if c.visual=="NarutoSage" then return "Rasengan  ·  Atinge a primeira tropa da faixa." end
+ if c.heal then return "Recupera até "..c.heal.." PV de outra aliada ferida." end
+ if c.producer then return "Produz +"..c.producer.." de mana." end
+ return "A primeira tropa protege a faixa."
+end
+function I.stats(parent:Instance,c:T.Card,hp:number,brief:boolean)
+ local stats={{"Escudo","DEF",if brief then tostring(hp) else hp.."/"..c.pv}}
+ if c.atk>0 then table.insert(stats,1,{"Espada","ATK",tostring(c.atk)}) end
+ if c.heal then table.insert(stats,{"Cura","CURA","+"..c.heal}) end
+ for n,item in ipairs(stats) do
+  local w=1/#stats;local x=(n-1)*w
+  if n>1 then
+   local div=UI.frame(parent,x,.1,0,.80,Theme.luz);div.BackgroundTransparency=.69;div.Size=UDim2.new(0,1,.8,0)
+  end
+  UI.icon(parent,item[1],x+w*.235,.50,w*.36,.88)
+  local left=x+w*.40
+  if not brief then
+   local category=UI.label(parent,item[2],left,0,w*.57,.36,13,Theme.muted,true)
+   category.TextXAlignment=Enum.TextXAlignment.Left
+  end
+  local value=UI.label(parent,item[3],left,if brief then 0 else .33,w*.58,if brief then 1 else .67,22,if item[1]=="Cura" then Theme.cura else Theme.gelo)
+  value.Font=Theme.numero;value.TextXAlignment=Enum.TextXAlignment.Left
+ end
+end
+local function show(root:Frame,a:Args):Frame
+ local c=C[a.id]
+ -- Se a folha ocupar a base, o cristal do HUD acompanha a borda superior.
+ local reserve=root:FindFirstChild("Mana")
+ local saved=if reserve and reserve:IsA("Frame") then reserve.Position else UDim2.new()
+ local panel=UI.shell(root,0,0,1,1);panel.Name=if a.hand then "Ficha da mão" else "Inspecao";panel.ZIndex=12
+ local function region():Frame
+  local area=UI.frame(panel,0,0,1,1,Theme.noite);area.BackgroundTransparency=1;return area
+ end
+ local header=region();local bust=region();local info=region();local actions=region()
+ local badge=Art.draw(header,"Tipo"..(if c.exclusive then 4 else c.cost),0,.08,.14,.83,.43)
+ UI.label(badge,if c.exclusive then "Forma" else "T"..c.cost,.1,.12,.8,.76,18,Theme.ouro)
+ local title=UI.label(header,c.name,.165,.025,if c.exclusive then .675 else .54,.95,28)
+ title.TextXAlignment=Enum.TextXAlignment.Left
+ if not c.exclusive then
+  local cost=Art.mana(header,.77,.5,.155,.95,c.cost);cost.AnchorPoint=Vector2.new(.5,.5)
+  cost:SetAttribute("Descricao","Custo "..c.cost.." de mana")
+ end
+ local close=UI.tile(header,"",.856,.04,.144,.92,UI.panel,a.close)
+ close.Name="Fechar";UI.icon(close,"Fechar",.5,.5,.58,.59)
+ local stage=if c.world then Art.land(bust,c.world,0,0,1,1) else UI.frame(bust,0,0,1,1,Theme.metal)
+ stage.ClipsDescendants=true
+ local window=UI.frame(stage,.01,.015,.98,.91,Theme.metal);window.BackgroundTransparency=1
+ Portrait.mount(window,a.id,a.phase)
+ local caption=UI.frame(stage,0,.82,1,.18,Theme.tinta);caption.BackgroundTransparency=.12
+ UI.icon(caption,if c.category=="Suporte" then "Cura" elseif c.category=="Defensiva" then "Escudo" else "Espada",.08,.5,.115,.82)
+ UI.label(caption,c.category or c.role,.14,.05,.345,.9,16)
+ if c.world then UI.icon(caption,Theme.mundos[c.world],.568,.5,.115,.82) end
+ UI.label(caption,if c.world then W.names[c.world] else "Livre",.63,.05,.35,.9,16)
+ local stats=UI.frame(info,0,.012,1,.325,Theme.metal);stats.BackgroundTransparency=1
+ I.stats(stats,c,a.hp,false);UI.line(info,.39)
+ local text=UI.label(info,a.ability,.026,.425,.95,.31,17,Theme.gelo,true)
+ text.TextXAlignment=Enum.TextXAlignment.Left
+ UI.icon(info,if a.ready then "Pronto" else "Tempo",.075,.86,.10,.23)
+ local status=UI.label(info,a.status,.15,.74,.84,.24,17,if a.ready then Theme.cura else Theme.ouro)
+ status.TextXAlignment=Enum.TextXAlignment.Left
+ for i,kind in ipairs(a.actions) do
+  local w=1/#a.actions
+  local control=UI.tile(actions,names[kind],(i-1)*w+.008,0,w-.016,1,if i==#a.actions then UI.gold else UI.panel,function() a.choose(kind) end)
+  if kind=="back" then UI.icon(control,"Voltar",.112,.50,.152,.63) end
+ end
+ if #a.actions==0 then
+  UI.line(actions,.07)
+  local back=UI.tile(actions,"Voltar",.17,.175,.66,.805,UI.panel,a.close)
+  UI.icon(back,"Voltar",.142,.5,.173,.64)
+ end
+ local function rect(obj:GuiObject,x:number,y:number,w:number,h:number)
+  obj.Position=UDim2.fromScale(x,y);obj.Size=UDim2.fromScale(w,h)
+ end
+ local function layout()
+  local v=root.AbsoluteSize
+  local mobile=v.Y<535 or v.X<800
+  local wide=mobile and v.X>v.Y
+  if reserve and reserve:IsA("Frame") then
+   reserve.Position=if mobile then UDim2.fromScale(.296,.012) else saved
+  end
+  local height=if wide then math.min(315,v.Y*.84) else math.min(if mobile then 535 else 630,v.Y*.82)
+  local width=if wide then math.min(v.X*.94,680) else math.min(v.X*.95,math.clamp(height*.655,282,414))
+  if a.hand and not wide then
+   height=math.min(height,v.X*.95*7/5);width=height*5/7
+  end
+  panel.Size=UDim2.fromOffset(math.floor(width),math.floor(height))
+  if mobile then
+   panel.AnchorPoint=Vector2.new(.5,1);panel.Position=UDim2.fromScale(.5,.994)
+  else
+   panel.AnchorPoint=Vector2.new(if a.hand then .5 else 1,.5);panel.Position=UDim2.fromScale(if a.hand then .5 else .987,.518)
+  end
+  if wide then
+   rect(header,.435,.048,.536,.177);rect(bust,.027,.064,.384,.868)
+   if a.hand then
+    local ratio=math.min(.397,.865*height/width*5/7)
+    rect(bust,.22-ratio*.5,.064,ratio,ratio*width/height*7/5)
+   end
+   rect(info,.435,.245,.536,.485);rect(actions,.435,.762,.536,.185)
+  else
+   rect(header,.049,.032,.90,.102);rect(bust,.05,.146,.9,.393)
+   rect(info,.056,.55,.888,.29);rect(actions,.056,.854,.888,.104)
+  end
+ end
+ layout()
+ local change=root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+ panel.Destroying:Connect(function()
+  change:Disconnect()
+  if reserve and reserve:IsA("Frame") and reserve.Parent then reserve.Position=saved end
+ end)
  return panel
+end
+function I.card(root:Frame,id:string,phase:number,back:()->()):Frame
+ return show(root,{id=id,phase=phase,hp=C[id].pv,ability=skill(id,0),status="Na mão",ready=false,actions={"back"},close=back,hand=true,choose=function() back() end})
+end
+function I.open(root:Frame,g:T.Match,owner:number,lane:number,seat:number,onClose:()->(),onAction:(string)->()):Frame?
+ local u=g.players[owner].field[lane] or g.players[owner].away[lane];if not u then return nil end
+ local ready=R.ready(g,u) and g.turn==owner and g.winner==0
+ local status=if u.returnRound then "Banida até a rodada "..u.returnRound elseif u.acted==g.round then "Já agiu" elseif u.born==g.round then "Aguardando próxima rodada" elseif g.turn~=owner then "Aguarda o turno" elseif u.id==H.baryon and (u.charge or 0)>=H.charge then "Especial pronto" else "Pronta para agir"
+ local actions:{string}={}
+ if owner==seat and ready then
+  for _,kind in ipairs({"attack","support","transform","banish"}) do
+   local _,_,err=R.options(g,seat,lane,kind)
+   if not err then table.insert(actions,kind)
+   elseif (kind=="support" and C[u.id].heal and g.cfg.profile=="Arena") or (kind=="transform" and u.id==H.beast) or (kind=="banish" and u.id==H.baryon and (u.charge or 0)>=H.charge) then status=err end
+  end
+ end
+ return show(root,{id=u.id,phase=(u.uid or lane)*.37,hp=u.pv,ability=skill(u.id,u.charge or 0),status=status,ready=ready and (owner~=seat or #actions>0),actions=actions,close=onClose,hand=false,choose=onAction})
 end
 return I

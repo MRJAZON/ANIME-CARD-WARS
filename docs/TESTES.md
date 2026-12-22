@@ -1,3 +1,5 @@
+> Referência anterior à entrega de Arena. Para a versão atual, consulte o [guia](../GUIA.md), as [regras e o protocolo atuais](PARTIDA.md) e o [relatório de validação](RELATORIO.md).
+
 # Testes e homologação
 
 O relatório original [VALIDACAO.txt](../VALIDACAO.txt) registra testes locais da v0.9. Não é comprovação de execução no motor Roblox.

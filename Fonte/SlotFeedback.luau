@@ -1,35 +1,45 @@
 --!strict
--- Marcadores separados da hitbox e elevados acima do piso.
 local F=require(script.Parent.Figuras)
+local P=require(script.Parent.PosicoesArena)
+local M=require(script.Parent.Marcadores)
 local S={}
-local V=Vector3.new;local cf=CFrame.new;local rgb=Color3.fromRGB
-export type Marker={outer:Part,inner:Part,label:TextLabel,valid:boolean}
-function S.make(pad:Part,name:string):Marker
+export type Marker={outer:Part,gui:SurfaceGui,stroke:UIStroke,glow:UIStroke,second:UIStroke,
+ ticks:Frame,cross:Frame,clock:Frame,valid:boolean,hover:boolean}
+local function layer(parent:Instance):Frame
+ local f=Instance.new("Frame");f.Size=UDim2.fromScale(1,1);f.BackgroundTransparency=1;f.Parent=parent;return f
+end
+function S.make(pad:Part):Marker
  local folder=Instance.new("Folder");folder.Name="Indicador da posição";folder.Parent=pad
- local function disk(n:string,diam:number,y:number,c:Color3):Part
-  local p=F.part(folder,n,V(.035,diam,diam),pad.CFrame*cf(0,y,0)*CFrame.Angles(0,0,math.pi/2),c,Enum.PartType.Cylinder)
-  p.CastShadow=false;p.Transparency=1;return p
+ local size=P.radius*2.47
+ local part=F.part(folder,"Contorno",Vector3.new(size,.015,size),pad.CFrame*CFrame.new(0,P.ringY,0),Color3.new())
+ part.Transparency=1;part.CastShadow=false
+ local gui=Instance.new("SurfaceGui");gui.Face=Enum.NormalId.Top;gui.CanvasSize=Vector2.new(256,256)
+ gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize;gui.LightInfluence=0;gui.Active=false;gui.Enabled=false;gui.Parent=part
+ local glow=M.circle(gui,.80,17);glow.Transparency=.74
+ local stroke=M.circle(gui,.80,5);local second=M.circle(gui,.68,5)
+ local ticks=layer(gui)
+ for i=1,8 do
+  local a=math.pi*i/4;M.tick(ticks,.5+math.sin(a)*.45,.5-math.cos(a)*.45,45*i)
  end
- local outer=disk("Contorno",2.30,.19,rgb(50,68,62));local inner=disk("Centro",2.10,.223,rgb(224,239,190))
- local plate=F.part(folder,"Legenda",V(2.08,.02,2.08),pad.CFrame*cf(0,.256,0),rgb(0,0,0));plate.Transparency=1;plate.CastShadow=false
- local gui=Instance.new("SurfaceGui");gui.Face=Enum.NormalId.Top;gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize;gui.CanvasSize=Vector2.new(180,180);gui.LightInfluence=0;gui.Active=false;gui.AlwaysOnTop=false;gui.Parent=plate
- local label=Instance.new("TextLabel");label.Size=UDim2.fromScale(1,1);label.BackgroundTransparency=1;label.Font=Enum.Font.GothamBlack;label.TextScaled=true;label.TextColor3=rgb(40,54,45);label.Text=name;label.Visible=false;label.Parent=gui
- return {outer=outer,inner=inner,label=label,valid=false}
-end
-function S.set(m:Marker,valid:boolean,occupied:boolean,tint:Color3)
- m.valid=valid;m.outer:SetAttribute("Disponivel",valid);m.label.Visible=valid
- if valid then
-  m.outer.Size=V(.035,2.30,2.30);m.inner.Size=V(.035,2.10,2.10)
-  m.outer.Color=rgb(49,72,57);m.inner.Color=rgb(221,245,176)
-  m.outer.Transparency=.03;m.inner.Transparency=.12
- elseif occupied then m.outer.Transparency=1;m.inner.Transparency=1
- else
-  m.outer.Size=V(.035,.75,.75);m.inner.Size=V(.035,.60,.60)
-  m.outer.Color=tint:Lerp(rgb(30,40,42),.32);m.inner.Color=tint:Lerp(rgb(240,245,215),.24)
-  m.outer.Transparency=.62;m.inner.Transparency=.72
+ local cross=layer(gui)
+ for _,a in ipairs({0,90}) do
+  local bar=M.tick(cross,.5,.12,a);bar.Size=UDim2.fromScale(.05,.18);bar.BackgroundColor3=Color3.fromRGB(110,255,175)
  end
+ local clock=layer(gui)
+ return {outer=part,gui=gui,stroke=stroke,glow=glow,second=second,ticks=ticks,cross=cross,clock=clock,valid=false,hover=false}
 end
-function S.hover(m:Marker,on:boolean)
- if m.valid then m.inner.Color=if on then rgb(255,238,169) else rgb(221,245,176) end
+function S.set(m:Marker,valid:boolean,picked:boolean,heal:boolean,away:boolean)
+ m.valid=valid;m.outer:SetAttribute("Disponivel",valid);m.outer:SetAttribute("Escolhido",picked and valid)
+ m.gui.Enabled=valid or away;m.clock.Visible=away
+ if away and not m.clock:FindFirstChild("Tempo") then require(script.Parent.ArteHUD).draw(m.clock,"Tempo",.29,.29,.42,.42) end
+ m.glow.Enabled=valid;m.stroke.Enabled=valid;m.second.Enabled=picked and valid
+ m.ticks.Visible=picked and valid;m.cross.Visible=valid and heal
+end
+function S.hover(m:Marker,on:boolean) m.hover=on end
+function S.pulse(m:Marker,t:number,reduced:boolean)
+ if m.valid then
+  m.glow.Transparency=if m.hover then .43 elseif reduced then .67 else .68+.16*math.sin(t*2.2)
+  m.stroke.Color=if m.hover then Color3.fromRGB(255,244,169) else Color3.fromRGB(255,207,73)
+ end
 end
 return S

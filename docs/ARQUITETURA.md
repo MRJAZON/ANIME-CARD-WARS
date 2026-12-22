@@ -1,3 +1,7 @@
+> Histórico anterior ao pacote v120. Para a instalação vigente, use o [guia](../GUIA.md), a [revisão dos modelos](REVISAO_3D.md) e o [relatório de HUD e 3D](RELATORIO_HUD.md).
+
+> Referência anterior à entrega de Arena. Para a versão atual, consulte o [guia](../GUIA.md), as [regras e o protocolo atuais](PARTIDA.md) e o [relatório de validação](RELATORIO.md).
+
 # Arquitetura técnica
 
 Luau `--!strict`, comentários em português, módulos Roblox irmãos em duas árvores. A fonte está em `Fonte/` e é compartilhada para evitar divergências. O manifesto `IMPORTS.json` descreve exatamente o que vai em cada RBXMX; o pacote contém 40 fontes únicas, 38 scripts no cliente e 18 no servidor (há módulos duplicados na distribuição).

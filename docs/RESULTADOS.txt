@@ -1,0 +1,156 @@
+Saída dos testes locais. Caminhos de trabalho abreviados. O erro do arquivo histórico inclui apenas a exceção final.
+
+[imports] código de saída 0
+AnimeCarss-Servidor-v111.rbxmx: 28 scripts verificados
+AnimeCarss-Arena3D-v111.rbxmx: 65 scripts verificados
+
+[manifesto] código de saída 0
+Manifesto conferido com o catálogo de 14 cartas e uma transformação.
+
+[compile] código de saída 0
+Compiled 8 KLOC into 747 KB bytecode (read 0.00s, parse 0.01s, compile 0.01s)
+
+[types] código de saída 0
+[INFO] Loading definitions file: @roblox - globalTypes.d.luau
+[WARN] client does not allow didChangeWatchedFiles registration - automatic updating on sourcemap changes disabled
+[INFO] Loading definitions file: @roblox - globalTypes.d.luau
+[WARN] client does not allow didChangeWatchedFiles registration - automatic updating on sourcemap changes disabled
+[INFO] Loading definitions file: @roblox - globalTypes.d.luau
+[INFO] sourcemap is disabled - automatic updating on sourcemap changes disabled
+AnimeCarss-Servidor-v111.rbxmx 28 scripts analisados
+AnimeCarss-Arena3D-v111.rbxmx 65 scripts analisados
+73 fontes distintos
+
+[servidor] código de saída 0
+Tests: Abertura, alternância e limite global
+Tests: Duelo do guia, alvo, intercalação, prontidão, sem revide e excesso
+Tests: Golpe letal e encerramento
+Tests: Prévia, cancelamento, confirmação e repetição
+Tests: Bot cobre a quarta fileira
+Tests: Semente, modificador e desvio consomem a ação corretamente
+Tests: Mana, compra, evolução, produção e expansão
+Tests: Dois duelos completos com agentes em ambos os lados
+TestsArena: Abertura: 12 posições, afinidade, gasto, mão e unidade preservadas
+TestsArena: Rodadas 1–14: mana, três compras, tipos exatos, 2/3/4 mundos, sem fim automático
+TestsArena: Fusão gratuita, consumo de duas cartas, preview, evolução antecipada e custo de invocação
+TestsArena: Poder Base: custo, dano letal, bloqueio após vitória
+TestsArena: Meteoro em área, Aurora, recarga e suporte de cura com consumo de ação
+TestsArena: Fileiras independentes, defesa por profundidade e ataque validado
+TestsArena: Duelo de bots concluído por HP em 39 ações
+TestsFusao: Pares aceitos: 1136
+TestsFusao: Pares recusados: 14740
+TestsFusao: Fusão autoritativa, sem perda e sem repetição de revisão
+TestsNaruto: Identidade e atributos preservados
+TestsNaruto: Fusão antes/depois do T2
+TestsNaruto: Afinidade, custo, 5 de dano e rejeição de repetição
+TestsMatchRPC: Fila e assentos, início idempotente, validação, privacidade e limite de chamadas
+TestsMatchRPC: Fusão atômica e privada, duplicatas rejeitadas, afinidade e ação no turno correto
+TestsMatchRPC: Partida online lógica completa: seleção, invocação, turnos, dano, vitória e estado terminal
+TestsMatchRPC: Mesmo evento e perda de PV nos dois assentos, origem falsa e campo extra recusados
+TestsMatchRPC: Sessões sem revisão reaproveitada, W.O., desconexão e remoção da fila
+TestsMatchRPC: Histórico contíguo e ressincronização após expirar a janela de 24 revisões
+TestsMatchRPC: Compatibilidade de entrada com treino contra bot e duelo local
+TestsHabilidades: 14 fichas invocáveis, cadeias, garantias, forma exclusiva e recusas sem perda
+TestsHabilidades: T1 sem ataque, T2 só uma ação, cura T3 limitada a +2, rejeições de alvo
+TestsHabilidades: Transformação 5/6, identidade, prontidão e morte definitiva
+TestsHabilidades: Ambos os lados, Sábio contra tropa e jogador, três contatos contra Haku e dois socos limitados a 2 PV
+TestsHabilidades: Shukaku contra 0/1/2/3 frentes, simultaneidade, proteção, duplicatas e revisão
+TestsHabilidades: Partida normal R9 até R14, dois ataques, reserva, morte da origem e retorno sem reinvocação
+TestsHabilidades: Aliada exige confirmação, ausência imune a cura e poder, ataque direto carrega
+TestsHabilidades: Bot cura, bane, transforma, escolhe duas frentes e termina o turno
+TestsHabilidades: RPC rejeita troca de UID e retransmissão, cenário não altera treino
+TestsInteracao: Dupla desmarcável invalidada por troca de UID ou revisão
+TestsInteracao: Banimento aliado exige confirmação e preserva carga ao cancelar
+TestsInteracao: Proteção de fileira e dois cliques sem dano antecipado
+TestsInteracao: Ataque consumido e revisão antiga recusada
+TestsInteracao: Troca de alvo direto e revisão invalidam a confirmação
+Protocolo: Pedidos: sem sessão saem como no v0.11.1; com sessão levam matchId, e só as intenções levam um actionId novo
+Protocolo: Reenvio do mesmo actionId: rejeitado sem reaplicar, com o estado atual da mesma sessão
+Protocolo: actionId repetido não aplica outra ação; evento contíguo do rival encenado uma vez; repetição e evento próprio não animam
+Protocolo: Lacuna de revisões: ressincroniza sem encenar ações omitidas
+Protocolo: matchId antigo: ação não aplicada; o snapshot da sessão atual é tratado como troca de sessão
+Protocolo: Desistir: leave com matchId dá W.O. (endReason left) ao rival, sem animação
+Protocolo: Fila: Cancelar sai sem matchId (com matchId o servidor recusaria)
+Protocolo: Legado sem eventId, revisão do evento e janela de 64 eventos
+Itens confirmados: 50
+
+[local] código de saída 0
+Fusão: 1136 pares válidos, 14740 inválidos; 15876 mutações/recusas e 5 casos de índices/repetição.
+Câmera: 1440 combinações matemáticas de caixas/resoluções/FOV; todos os 8 cantos na área segura.
+
+[naruto] código de saída 0
+Naruto: 8 atributos preservados; chave do Sábio única entre 15 visuais; evolução em ambas as direções; combinações inválidas recusadas.
+Contrato estrutural: animação usa evento autoritativo, temporizadores protegidos e template preparado antes do RPC.
+
+[v09] código de saída 0
+20 arquivos GLB: lidos, geometria finita e componentes conferidos.
+480 testes de exclusão espacial: 8 biomas, 2 orientações, 5 grupos por terreno, 6 zonas reservadas.
+72 enquadramentos estratégicos; 1296 centros de slots projetados e raios matemáticos dentro das hitboxes.
+Mapeamento: 24/36/48 IDs distintos; lados, fileiras e profundidades conferidos.
+
+[v011] código de saída 0
+Timeline: 27006 amostras de pesos; marcos e limites de velocidade aprovados.
+IK: 2000 configurações de comprimentos e alvos, segmentos conservados; teste matemático, não visual.
+Contrato: apresentação local, impacto protegido, HUD adiado, limpeza e serialização no cliente.
+Buffer: cópias independentes, limite 24, 24 revisões contíguas, ressincronização em lacuna e duplicata recusada.
+Câmera estratégica v0.11: 144 composições com alturas de duelista, setores e resoluções.
+Câmera de ataque: 630 enquadramentos matemáticos de dois sujeitos; não verifica oclusão no motor.
+
+[v0111] código de saída 1
+Orientação: 1825 combinações de frente importada e direção lógica.
+IK: 3.000 combinações analíticas de comprimentos e alvos, inclusive alvo zero.
+Retrato: 135 projeções de regiões cabeça/torso com diferentes formatos de carta.
+Arena: 432 enquadramentos geométricos com a nova referência de duelistas; oclusão e tamanho projetado real pendentes.
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/Anime-Carss-v11-Fontes.zip'
+
+[apresentacao] código de saída 0
+AnimeCarss-Servidor-v111.rbxmx 28 fontes conferidos após desserialização
+AnimeCarss-Arena3D-v111.rbxmx 65 fontes conferidos após desserialização
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.NarutoBase.Model.Naruto_Base (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.NarutoSage.Model.Naruto_Sage_R6 (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.NarutoKurama1.Model.Naruto_Kurama_1 (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.NarutoBaryon.Model.Naruto_Baryon (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.GaaraShippuden.Model.Gaara_Shippuden (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.GaaraFerido.Model.Gaara_Ferido (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.GaaraGuerra.Model.Gaara_Guerra (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.GaaraBeast.Model.Gaara_Beast (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.HakuClassico.Model.Haku_Classico (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.HakuFerida.Model.Haku_Ferida (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.HakuEdo.Model.Haku_Edo_Tensei (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.TsunadeSenju.Model.Tsunade_Senju (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.TsunadeHokage.Model.Tsunade_Hokage (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.TsunadeGuerra.Model.Tsunade_Guerra (1 peças)
+[ANIME] Material disponível para os clientes: Folder.Assets.Troops.Shukaku.Model.Shukaku (1 peças)
+15 caminhos de material, isolamento e reuso confirmados
+Texturas decodificadas e alternativa com componentes nativos construída
+Sequência de pulsos e condição de defesa das três variantes verificadas
+Matemática: 288 casos dentro da área, abaixo da linha dos retratos, fora dos blocos do HUD e acima da barra de ações; distância da câmera menor que a do ajuste centrado na mesma área em 168 casos (até 25%), nunca maior
+Cinemática e trajetória verificadas
+Registro: 15 item(ns), todos válidos e com o efeito de ataque em AtaquesAnime | Cartas com visual: 15, todas com item (GaaraBeast em 1 carta(s), GaaraFerido em 1 carta(s), GaaraGuerra em 1 carta(s), GaaraShippuden em 1 carta(s), HakuClassico em 1 carta(s), HakuEdo em 1 carta(s), HakuFerida em 1 carta(s), NarutoBaryon em 1 carta(s), NarutoBase em 1 carta(s), NarutoKurama1 em 1 carta(s), NarutoSage em 1 carta(s), Shukaku em 1 carta(s), TsunadeGuerra em 1 carta(s), TsunadeHokage em 1 carta(s), TsunadeSenju em 1 carta(s)) | Nenhum dos 17 campos do catálogo lógico aparece no registro (atk, category, cost, exclusive, family, form, from, heal, minRound, name, nextId, producer, pv, role, series, visual, world) | Naruto com os valores de hoje: 2,6 studs, braços cruzados, respiração de 3,6 s, retrato em busto, contorno, cinemática padrão | Validador: recusa 36 itens ruins (os 17 campos lógicos, ataque numérico ou inexistente, chaves desconhecidas, AssetId no som, limites) e aceita uma chave lógica de som | Montagem: item ruim fica de fora com aviso, o válido continua
+28 direções de combate e 7 correções de frente | AnimeFront tem precedência sobre atributo antigo | Asset real ausente: teste de pose pendente
+[ANIME] Frente do Naruto provisória; calibre AnimeFront no Studio.
+[ANIME] TesteR6: BRAÇOS RÍGIDOS: CRUZADOS PELO OMBRO, CONFERIR POSE. Consulte o guia de mapeamento de malhas.
+Boneco R6 no caminho de braços rígidos | Repouso sem interpenetração e mãos cruzando a linha média | Rasengan: 91 amostras sem interpenetração | Volta exata ao repouso
+1366x768 · 2 mundos · 89.1% da janela
+1366x768 · 3 mundos · 90.0% da janela
+1366x768 · 4 mundos · 90.0% da janela
+1920x1080 · 2 mundos · 90.0% da janela
+1920x1080 · 3 mundos · 90.0% da janela
+1920x1080 · 4 mundos · 90.0% da janela
+844x390 · 2 mundos · 61.3% da janela
+844x390 · 3 mundos · 90.0% da janela
+844x390 · 4 mundos · 90.0% da janela
+390x844 · 2 mundos · 90.0% da janela
+390x844 · 3 mundos · 90.0% da janela
+390x844 · 4 mundos · 90.0% da janela
+
+[compare] código de saída 0
+A segunda execução de Testes/simular.py reproduziu docs/SIMULACAO.csv byte a byte.
+
+[pose_r6] código de saída 0
+Pose cruzada R6 rígida: 729/729 proporções sem interpenetração.
+Aviso: 108 proporções (braço curto e torso largo) não cruzam a linha média.
+Maior afastamento do pivô do ombro à frente do peito: 0.75 unidades R6.
+Transição do Rasengan (R6 padrão, 91 instantes): sem interpenetração.
+Aviso transição, 243 proporções: pior interpenetração 0.22 unidades R6 em (0.8, 1.2, 2.3, 1.8, 1.0).
+R6 padrão (braço 1x2x1, torso 2x2x1): PASS

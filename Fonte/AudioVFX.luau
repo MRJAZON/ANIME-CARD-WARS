@@ -5,10 +5,13 @@ local Debris=game:GetService("Debris")
 local F={}
 F.ids={} :: {[string]:string}
 function F.play(kind:string)
- local id=F.ids[kind]
+ local assets=game:GetService("ReplicatedStorage"):FindFirstChild("AnimeCardWarsAudio")
+ local source=assets and assets:FindFirstChild(kind)
+ local id=if source and source:IsA("Sound") then source.SoundId else F.ids[kind]
  if not id or id=="" then return end
  local sound=Instance.new("Sound")
  sound.SoundId=id
+ sound.Volume=.23
  sound.Parent=Audio
  sound:Play()
  Debris:AddItem(sound,8)

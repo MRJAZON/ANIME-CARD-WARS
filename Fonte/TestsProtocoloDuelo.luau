@@ -12,7 +12,7 @@ local function run(RPC:any):{string}
  assert(type(RPC)=="table" and type(RPC.new)=="function","Passe o módulo do servidor: run(require(<servidor>.MatchRPC))")
  local passed:{string}={}
  local clock,ids,acts=0,0,0
- local server=RPC.new(function() return clock end,function() ids+=1;return "partida-"..ids end)
+ local server=(RPC.new :: any)(function() return clock end,function() ids+=1;return "partida-"..ids end)
  local function newId():string acts+=1;return "acao-"..acts end
  local function call(user:number,cmd:string,args:any):(boolean,string,any,number?)
   clock+=.1

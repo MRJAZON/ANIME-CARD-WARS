@@ -1,0 +1,69 @@
+v131 • Saídas externas. Código 0 indica sucesso.
+imports = 0
+compile = 0
+types = 0
+servidor = 0
+local = 0
+naruto = 0
+v09 = 0
+v011 = 0
+v0111 = 1
+apresentacao = 0
+sim = 0
+compare = 0
+pose_r6 = 0
+atualizacao = 0
+fichas = 0
+estudio = 0
+controles = 0
+bancada = 0
+carga = 0
+glb = 0
+sage = 0
+manifesto = 0
+video = 0
+FileNotFoundError: [Errno 2] No such file or directory: '/workspace/Anime-Carss-v11-Fontes.zip'
+AnimeCarss-Servidor-v131.rbxmx 28 scripts analisados
+AnimeCarss-Arena3D-v131.rbxmx 81 scripts analisados
+89 fontes distintos
+Itens confirmados: 50
+TsunadeSenju distância mão/centro 0.137
+TsunadeHokage distância mão/centro 0.135
+TsunadeGuerra distância mão/centro 0.135
+1392 peças 18 sequências 1458 amostras 78 partes no pico do lote
+Retratos 1,10x selecionados: topo 8.08% a 15.34%, cabeça em X 5.20% a 91.55%
+Margem lateral mínima nas quatro proporções 0.04950629415021973
+
+14 GLB, 28 clipes, 50444 triângulos, malhas fechadas, normais finitas e rotações unitárias.
+Controles com serviços de teste 15 formas, troca, limpeza de cena, câmera, HUD, bloqueio fora de Studio
+
+Margem acima do cabelo, caixas do GLB: 8.11%..11.39%
+Lune, 14 rigs, 300 lotes medidos, só N.pose. Mediana 0.795 ms, P95 1.206 ms.
+ABERTO Gaara-Beast_Mode.glb 127 46
+ABERTO Gaara-Ferido.glb 134 46
+ABERTO Gaara-Guerra_Ninja.glb 118 46
+ABERTO Gaara-Shippuden.glb 118 46
+ABERTO Haku-Classico.glb 72 48
+ABERTO Haku-Edo_Tensei.glb 81 50
+ABERTO Haku-Ferida.glb 78 48
+ABERTO Naruto-Baryon.glb 116 92
+ABERTO Naruto-Kurama_1.glb 97 42
+ABERTO Naruto-Shippuden.glb 95 44
+ABERTO Shukaku.glb 126 56
+ABERTO Tsunade-Guerra_Ninja.glb 74 42
+ABERTO Tsunade-Hokage.glb 77 44
+ABERTO Tsunade-Senju.glb 79 42
+CONFIRMADO 1392
+RightArm/LeftArm 0
+RightArm/Torso 0
+RightArm/Head 0
+RightArm/Hair 0
+RightArm/Scroll 0
+RightArm/Collar 0
+RightArm/Cloak 0
+LeftArm/Torso 0
+LeftArm/Head 0
+LeftArm/Hair 0
+LeftArm/Scroll 0
+LeftArm/Collar 0
+LeftArm/Cloak 0

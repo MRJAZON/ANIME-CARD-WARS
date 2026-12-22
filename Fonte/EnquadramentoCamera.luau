@@ -1,6 +1,7 @@
 --!strict
 -- Enquadramento a partir dos oito vértices de cada peça visível, com margem para idle.
 local E={}
+local P=require(script.Parent.PosicoesArena)
 local V=Vector3.new
 export type Area={left:number,right:number,top:number,bottom:number}
 -- Coordenadas normalizadas da região livre (HUD superior, lateral e mão inferior).
@@ -13,7 +14,7 @@ function E.corners(model:Model):{Vector3}
   if p:IsA("BasePart") and p.Transparency<.95 and p.Name~="HumanoidRootPart" and p:GetAttribute("Auxiliar")~=true then
    local h=p.Size*.5
    for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
-    table.insert(points,p.CFrame:PointToWorldSpace(V(x*h.X,y*h.Y,z*h.Z)))
+    table.insert(points,(p.CFrame:PointToWorldSpace(V(x*h.X,y*h.Y,z*h.Z))))
    end end end
   end
  end
@@ -89,15 +90,13 @@ function E.fitEdges(points:{Vector3},front:Vector3,viewport:Vector2,fov:number,a
  return CFrame.fromMatrix(cameraPos,basis.RightVector,basis.UpVector,basis.ZVector),center
 end
 export type Duelist={height:number,width:number,gap:number}
--- Faixas do HUD do duelo (Duelo.client), em frações da ScreenGui: no centro do topo não há nada desde a linha
--- dos retratos (.012), porque o placar da rodada fica embaixo do retrato do rival; a barra de ações começa em
--- .73. Se o HUD mudar, atualize aqui.
-E.hud={top=.012,bottom=.73}
+-- Rodada central e retratos acima de .088, barra de ações a partir de .73.
+E.hud={top=.088,bottom=.73}
 -- Área livre da visão estratégica em frações da janela, que é a referência da câmera. A ScreenGui do HUD
 -- respeita a barra do Roblox (inset no topo), então as frações dela são convertidas para a janela inteira.
 function E.strategicArea(viewport:Vector2,inset:number):Area
  local height=math.max(1,viewport.Y);local inner=math.max(1,height-inset)
- return {left=.06,right=.94,top=(inset+(E.hud.top+.008)*inner)/height,bottom=(inset+E.hud.bottom*inner)/height}
+ return {left=.036,right=.964,top=(inset+(E.hud.top+.008)*inner)/height,bottom=(inset+E.hud.bottom*inner)/height}
 end
 -- Pontos da visão estratégica: cantos da mesa (ou da faixa em foco), com folga para as tropas, e o topo
 -- mínimo do rival atrás dela. O contorno, opcional, são pontos do rival já sentado em relação ao centro
@@ -105,7 +104,7 @@ end
 function E.strategicPoints(center:Vector3,half:number,halfDepth:number,rival:Duelist,outline:{Vector3}?):{Vector3}
  local points:{Vector3}={}
  for _,x in ipairs({-half,half}) do for _,z in ipairs({-halfDepth,halfDepth}) do
-  table.insert(points,center+V(x,.25,z));table.insert(points,center+V(x,3.1,z))
+  table.insert(points,center+V(x,.25,z));table.insert(points,center+V(x,P.height,z))
  end end
  local top=math.max(6.3,rival.height+.35)
  local halfAvatar=math.max(2.8,rival.width*.5)
@@ -114,8 +113,15 @@ function E.strategicPoints(center:Vector3,half:number,halfDepth:number,rival:Due
  return points
 end
 -- Visão estratégica: mesa e rival entre a linha dos retratos e a barra de ações, ajustados pelas duas bordas.
+function E.strategyFront(half:number,viewport:Vector2):Vector3
+ -- A visão por setor conserva a inclinação mais alta para separar as profundidades.
+ if half>16 and half<24 then return V(0,.43,1) end
+ if half<14 or half>16 then return V(0,.56,1) end
+ local wide=math.clamp((viewport.X/math.max(viewport.Y,1)-1.78)/.38,0,1)
+ return V(0,.43-.15*wide,1)
+end
 function E.strategic(center:Vector3,half:number,halfDepth:number,rival:Duelist,viewport:Vector2,inset:number,outline:{Vector3}?):(CFrame,Vector3)
- return E.fitEdges(E.strategicPoints(center,half,halfDepth,rival,outline),V(0,.64,1),viewport,42,E.strategicArea(viewport,inset),.97)
+ return E.fitEdges(E.strategicPoints(center,half,halfDepth,rival,outline),E.strategyFront(half,viewport),viewport,42,E.strategicArea(viewport,inset),.97)
 end
 -- Grupos (tropa inteira, objeto de decoração) que ficariam entre a câmera e o modelo enquadrado:
 -- algum vértice dentro do quadro e mais perto que o vértice mais próximo do modelo, ou alguma peça

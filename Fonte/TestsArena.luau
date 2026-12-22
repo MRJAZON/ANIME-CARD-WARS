@@ -44,7 +44,7 @@ local function run():{string}
   local newTier=0
   for i,id in ipairs(p.hand) do
    local card=C.cards[id]
-   assert(table.find(p.worlds,card.world) and card.cost<=C.maxTier(rd))
+   assert(table.find(p.worlds,assert(card.world)) and card.cost<=C.maxTier(rd))
    if i>#p.hand-3 and card.cost==C.maxTier(rd) then newTier+=1 end
   end
   if rd==3 then assert(newTier==2) elseif rd==5 or rd==9 then assert(newTier==1) end

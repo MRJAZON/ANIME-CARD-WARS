@@ -7,11 +7,8 @@ local W=require(script.Parent.Mundos)
 local Powers=require(script.Parent.PoderBase)
 local Mana=require(script.Parent.Mana)
 local Fusion=require(script.Parent.Fusao)
-local Support=require(script.Parent.Suporte)
-local R={}
-function R.ready(g:T.Match,u:T.Unit):boolean
- return u.born<g.round and u.acted~=g.round
-end
+local Combat=require(script.Parent.Combate)
+local R={ready=Combat.ready,defender=Combat.defender,options=Combat.options}
 local function progress(g:T.Match):boolean
  return g.cfg.profile~="Referência"
 end
@@ -63,6 +60,7 @@ local function turnEvent(g:T.Match,name:string)
  end
 end
 local function startRound(g:T.Match)
+ Combat.restore(g)
  if g.cfg.profile=="Arena" and W.count(g.round)>0 then
   W.prepare(g)
  else roundStart(g);turnEvent(g,"onTurnStart") end
@@ -90,15 +88,6 @@ function R.selectWorlds(g:T.Match,actor:number,revision:number,a:number,b:number
  end
  return true,"Mundos confirmados."
 end
-function R.defender(g:T.Match,owner:number,origin:number):number?
- if g.cfg.profile=="Arena" then
-  for depth=1,3 do
-   local pos=W.pos(W.faixa(origin),depth)
-   if g.players[owner].field[pos] then return pos end
-  end
- elseif g.players[owner].field[origin] then return origin end
- return nil
-end
 function R.new(c:T.Config,generator:(()->number)?,register:((T.Match)->())?):T.Match
  local g=State.new(c,generator)
  if register then register(g) end
@@ -121,31 +110,22 @@ function R.check(g:T.Match,actor:number,a:T.Action):string?
   return nil
  end
  if a.kind=="power" then return Powers.check(g,actor) end
- if a.kind=="support" then
-  if g.cfg.profile~="Arena" then return "Suporte disponível no modo Arena." end
-  return Support.check(g,actor,a.lane or 0,a.target or 0)
- end
  local lane=a.lane or 0
- if lane%1~=0 or lane<1 or lane>g.lanes then return "Fileira indisponível." end
+ if lane%1~=0 or lane<1 or lane>g.lanes then return "Posição indisponível." end
  local p=g.players[actor]
  local u=p.field[lane]
- if a.kind=="attack" then
-  local target=a.target or 0
-  if target%1~=0 or target<1 or target>g.lanes then return "Alvo inválido." end
-  if g.cfg.profile=="Arena" then
-   if W.faixa(lane)~=W.faixa(target) then return "Escolha a mesma faixa." end
-  elseif target~=lane then return "Escolha a mesma fileira." end
-  local guard=R.defender(g,3-actor,lane)
-  if guard and guard~=target then
-   return Catalog.cards[g.players[3-actor].field[guard].id].name.." protege esta faixa ("..W.depth[(guard-1)%3+1]..")."
-  end
-  if not u or not R.ready(g,u) then return "Atacante indisponível." end
-  return nil
+ if a.kind=="attack" or a.kind=="support" or a.kind=="banish" or a.kind=="transform" then
+  if a.card or a.second then return "Ação sem carta." end
+  return Combat.check(g,actor,a)
  end
+ if p.away[lane] then return "Posição reservada até o retorno." end
+ if u and Catalog.cards[u.id].exclusive then return "A transformação permanece até a morte." end
+ if a.uid and (not u or a.uid~=u.uid) then return "Tropa alterada." end
  local slot=a.card or 0
  local id=p.hand[slot]
  if not id then return "Escolha uma carta da mão." end
  local c=Catalog.cards[id]
+ if not c or c.exclusive then return "Forma exclusiva." end
  if g.cfg.profile=="Arena" and c.world~=p.worlds[W.world(lane)] then return "Esta carta exige o terreno "..W.names[c.world or 1].."." end
  if g.cfg.profile~="Arena" and c.minRound>g.round then return "Carta ainda bloqueada." end
  if c.from then
@@ -167,8 +147,12 @@ function R.apply(g:T.Match,actor:number,rev:number,a:T.Action):(boolean,string)
  if problem then return false,problem end
  g.rev+=1
  local p=g.players[actor]
- local other=g.players[3-actor]
  local lane=a.lane or 0
+ local origin=p.field[lane]
+ local ev=Skills.event(g,"action",actor,lane,if origin then origin.id else "")
+ ev.action=a.kind;ev.form=if origin then origin.form else nil
+ ev.origin=if origin then table.clone(origin) else nil
+ ev.results={};ev.eventId=tostring(g.rev);g.lastEvent=ev
  if a.kind=="endTurn" then
   turnEvent(g,"onTurnEnd")
   g.turn=3-actor
@@ -177,43 +161,22 @@ function R.apply(g:T.Match,actor:number,rev:number,a:T.Action):(boolean,string)
  end
  if a.kind=="fusion" then
   local i,j=a.card :: number,a.second :: number
-  local id=assert(Fusion.apply(p,i,j))
+  local id=assert(Fusion.apply(p,i,j));ev.card=id;ev.form=Catalog.cards[id].form
   Skills.emit(g,"onFusion",Skills.event(g,"",actor,0,id))
   return true,"Evolução: "..Catalog.cards[id].name
  end
- if a.kind=="power" then return Powers.apply(g,actor) end
- if a.kind=="support" then
-  return Support.apply(g,actor,lane,a.target :: number)
+ if a.kind=="power" then
+  ev.card=p.power
+  return Powers.apply(g,actor,ev)
  end
- if a.kind=="attack" then
-  local u=p.field[lane]
-  local target=R.defender(g,3-actor,lane) or lane
-  local defender=other.field[target]
-  local e=Skills.event(g,"",actor,lane,u.id)
-  e.base=Catalog.cards[u.id].atk
-  e.target=if defender then defender.id else "Jogador "..(3-actor)
-  e.before=if defender then defender.pv else other.hpAtual
-  u.acted=g.round
-  Skills.emit(g,"onAttackDeclared",e)
-  Skills.damage(g,e)
-  e.after=math.max(0,e.before-e.final)
-  if defender then
-   defender.pv=e.after
-   if defender.pv==0 then other.field[target]=nil end
-  else
-   other.hpAtual=e.after
-   if e.after==0 then g.winner=actor end
-  end
-  Skills.emit(g,"onAfterDamage",e)
-  if not defender then Skills.emit(g,"onDirectHit",e) end
-  if g.winner~=0 then Skills.emit(g,"victory",e) end
-  local sourceCard=Catalog.cards[u.id];local targetCard=Catalog.cards[e.target]
-  return true,string.format("%s → %s | %d de dano · %d → %d %s",if sourceCard.visual then sourceCard.name else u.id,if targetCard and targetCard.visual then targetCard.name else e.target,e.final,e.before,e.after,if defender then "PV" else "HP")
+ if a.kind=="attack" or a.kind=="support" or a.kind=="banish" or a.kind=="transform" then
+  return Combat.resolve(g,actor,a,ev)
  end
  local id=table.remove(p.hand,a.card or 0) :: string
  local card=Catalog.cards[id]
  local old=p.field[lane]
- local unit:T.Unit={id=id,owner=actor,lane=lane,pv=card.pv,born=g.round,acted=0,farmed=0}
+ g.serial+=1
+ local unit:T.Unit={uid=g.serial,form=card.form,charge=0,id=id,owner=actor,lane=lane,pv=card.pv,born=g.round,acted=0,farmed=0}
  local e=Skills.event(g,"",actor,lane,id)
  if old then e.old=old.id end
  if a.kind=="evolve" then
@@ -226,6 +189,10 @@ function R.apply(g:T.Match,actor:number,rev:number,a:T.Action):(boolean,string)
  p.field[lane]=unit
  if a.kind=="swap" then Skills.emit(g,"onSwap",e) end
  Skills.emit(g,if a.kind=="evolve" then "onEvolve" else "onSummon",e)
- return true,card.name.." na fileira "..lane.."."
+ ev.card=id;ev.form=card.form
+ local placed=Combat.result(actor,lane,unit,if old then old.pv else 0,unit.pv,a.kind)
+ placed.previous=if old then table.clone(old) else nil;placed.current=table.clone(unit)
+ ev.results={placed}
+ return true,card.name.." entrou em campo."
 end
 return R

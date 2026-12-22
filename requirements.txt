@@ -1,3 +1,6 @@
 numpy
 trimesh
 Pillow
+CairoSVG
+moderngl
+scipy

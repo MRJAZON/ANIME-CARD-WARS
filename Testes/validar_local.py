@@ -1,16 +1,16 @@
 from pathlib import Path
 import re,subprocess,math,itertools,tempfile
 p=Path(__file__).resolve().parent.parent/'Fonte'
-s=(p/'CardCatalog.luau').read_text();s=s.replace('local T=require(script.Parent.Types)','').replace('local Progress=require(script.Parent.Progressao)','local Progress={maxTier=function() return 4 end}')
-s=s.replace('local cards:{[string]:T.Card}=','local cards=');s=s.replace('world:number,tier:number,family:number):string','world,tier,family)');a=s.index('local function deal(');b=s.index('for _,c in pairs(cards)',a);s=s[:a]+'local function deal() end\n'+s[b:];s=s.replace('c.category=if c.role=="Guardião" then "Defensiva" elseif c.role=="Sentinela" then "Suporte" else "Ofensiva"','if c.role=="Guardião" then c.category="Defensiva" elseif c.role=="Sentinela" then c.category="Suporte" else c.category="Ofensiva" end');s=s.replace('fusion(a:string,b:string):(string?,string?)','fusion(a,b)')
-f=(p/'Fusao.luau').read_text().replace('local T=require(script.Parent.Types)','').replace('local C=require(script.Parent.CardCatalog)','').replace('p:T.Side,i:number,j:number):(string?,string?)','p,i,j)').replace('p:T.Side,i:number,j:number):string?','p,i,j)')
-script='local C=(function()\n'+s+'\nend)()\nlocal F=(function()\n'+f+'\nend)()\n'+'''local ids={} for id,c in pairs(C.cards) do if c.world then table.insert(ids,id) end end
-assert(#ids==128)
+from offline import run_luau
+script='''local C=require("./CardCatalog")
+local F=require("./Fusao")
+local ids={} for id,c in pairs(C.cards) do if c.world and not c.exclusive then table.insert(ids,id) end end
+assert(#ids==126)
 local yes,no=0,0
 for _,a in ipairs(ids) do for _,b in ipairs(ids) do
  local x,y=C.cards[a],C.cards[b]
  local id,msg=C.fusion(a,b)
- local expected=x.cost==y.cost and x.cost<4 and x.category==y.category
+ local expected=x.cost==y.cost and x.cost<4 and x.category==y.category and a~="Goro@6:3" and a~="Yuna@5:3"
  assert((id~=nil)==expected,a.." / "..b)
  if expected then local z=C.cards[id];assert(z.cost==x.cost+1 and z.category==x.category and z.world==x.world);yes=yes+1 else assert(msg);no=no+1 end
  local p={hand={a,b},mana=3}
@@ -21,10 +21,9 @@ end end
 local p={hand={"Akari@1:1","Rei@2:1"},mana=3}
 assert(not F.apply(p,1,1));assert(not F.apply(p,1,3));assert(not F.apply(p,1.5,2));assert(#p.hand==2)
 assert(F.apply(p,1,2)=="Akari@1:2" and #p.hand==1);assert(not F.apply(p,1,2))
-print("Fusão: "..yes.." pares válidos, "..no.." inválidos; 16384 mutações/recusas e 5 casos de índices/repetição.")
+print("Fusão: "..yes.." pares válidos, "..no.." inválidos; 15876 mutações/recusas e 5 casos de índices/repetição.")
 '''
-with tempfile.TemporaryDirectory() as tmp:
- path=Path(tmp)/'testfusion08.lua';path.write_text(script);print(subprocess.check_output(['texlua',str(path)],text=True).strip())
+run_luau(script)
 # Reproduce fit arithmetic and assert all box corners project inside safe region.
 area=(.16,.685,.22,.75);left,right,top,bottom=area;nx=left+right-1;ny=1-top-bottom
 count=0

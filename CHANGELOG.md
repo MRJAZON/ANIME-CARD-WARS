@@ -1,3 +1,26 @@
+# v135 · 22/12/2026
+
+- Retorno do proprietário: qualidade visual melhor; articulação corporal ainda limitada. Próxima revisão: ampliar movimento das juntas e do corpo inteiro.
+
+- Cabelos facetados e paletas mais contrastantes; costuras, bainhas, relevos e marcas de Shukaku.
+- Areia com três malhas esculpidas e fallback sem esferas; ondas de pressão, poeira e fragmentos angulares.
+- Câmera e reações mais rápidas, efeitos em camadas, ParticleEmitters e luz local, orçamento por dispositivo.
+- Regras, catálogo, modelo e tempo do Sábio preservados; homologação no motor pendente.
+
+# v134 · 22/12/2026
+
+- Escultura real dos cabelos, cabeça suavizada, peças chanfradas e detalhes de tecido.
+- Cabelos locais via EditableMesh e importação de GLB combinado.
+- Clones, areia e guarda de Gaara refinados; durações v133 preservadas.
+- Nenhuma alteração nas regras, Sábio original, mapa ou avatares.
+
+# v133 · 22/12/2026
+
+- Corpo humanoide clássico, face lisa, poses e tempos específicos por forma na partida.
+- Mantidas as regras e a malha Naruto Sábio; Shukaku conserva anatomia própria.
+- Pacotes reexportados, documentação permanente e regressões de identidade.
+- Validação em Roblox Studio pendente.
+
 # v0.11.2 — estabilização autoritativa (homologação pendente)
 
 - Preserva regras e cliente v0.11.1; corrige reinício indevido e isolamento das revisões entre duelos.

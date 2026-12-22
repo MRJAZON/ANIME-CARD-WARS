@@ -1,3 +1,5 @@
+> Referência anterior à entrega de Arena. Para a versão atual, consulte o [guia](../GUIA.md), as [regras e o protocolo atuais](PARTIDA.md) e o [relatório de validação](RELATORIO.md).
+
 # Manual de regras — modo Arena v0.9
 
 Este manual descreve a implementação atual de `Config`, `Progressao`, `CardCatalog`, `Regras`, `Mundos`, `Fusao`, `Suporte`, `PoderBase` e `LuckAndSkills`. Os valores são provisórios de balanceamento. Os perfis legados Referência e Progressão têm regras distintas; não confundi-los com Arena, o modo padrão.
