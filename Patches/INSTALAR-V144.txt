@@ -1,0 +1,171 @@
+-- ANIME CARD WARS v144: aros e indicadores, base v143.3.
+assert(not game:GetService("RunService"):IsRunning(),"Pare o Play antes de executar")
+local sp=game.StarterPlayer:FindFirstChild("StarterPlayerScripts")
+local client=sp and sp:FindFirstChild("AnimeCarssArenaV111")
+local server=game:GetService("ServerScriptService"):FindFirstChild("AnimeCarssServidorV111")
+assert(client and server,"Cliente ou servidor ativo não encontrado. Nada alterado.")
+local roots={client=client,server=server}
+local manifest={
+{scope="client",name="Mesa3D",cls="ModuleScript",before=4031085439,after=2920810317,edits={{45199,69,[====[
+  local shownWorlds=if focus>0 then 1 else math.max(1,g.lanes/6)
+  local badgeScale=(if shownWorlds>=4 then .78 elseif shownWorlds>=3 then .88 else 1)*(if cam.ViewportSize.X<900 then .90 else 1)
+  for k,marker in pairs(markers) do
+   Slot.pulse(marker,t,reduced)
+   Slot.layout(marker,badgeScale)
+   local lane=(k-1)%24+1
+   Slot.statusVisible(marker,inspectedLane==0 and not activeCinematic and (focus==0 or W.world(lane)==focus))
+  end
+]====]},{22635,104,[====[
+      Slot.set(markers[k],valid,picked,action=="support" and owner==seat,g.players[owner].away[i]~=nil,u==nil)
+]====]},{18132,0,[====[
+    end
+    if formation then
+     local marker=markers[key(if owner==seat then 1 else 2,i)]
+     if marker then
+      local current=figures[k]
+      Slot.bind(marker,if u and current then current.rig.model else nil)
+      Slot.effects(marker,if u then u.shield or 0 else 0,if u and u.buffUntil and u.buffUntil>g.round then u.buffAttack or 0 else 0,u~=nil and u.blockedRound==g.round)
+     end
+]====]},{15853,290,[====[
+]====]}}},
+{scope="client",name="Biomas",cls="ModuleScript",before=2334307689,after=430297643,edits={{932,99,[====[
+ floor.Color=B.colors[world];floor.Material=mats[world];floor.Transparency=0;floor.Reflectance=0
+]====]}}},
+{scope="client",name="SlotFeedback",cls="ModuleScript",before=2002710805,after=4252153235,edits={{4074,0,[====[
+  m.gui.AlwaysOnTop=false
+]====]},{3507,0,[====[
+ -- Os aros de casas VAZIAS não podem desaparecer pela ordem de
+ -- transparência das superfícies do cenário. O aro ocupado/origem
+ -- permanece ocluído pelo boneco; nada muda na área de clique.
+ m.gui.AlwaysOnTop=valid and empty==true and not away
+]====]},{3283,80,[====[
+-- A cena pode ocultá-los durante inspeção/cinemática sem perder os dados.
+function S.statusVisible(m:Marker,on:boolean)
+ m.status.Enabled=on and m.effectCount>0
+end
+-- Prefere o tronco real, de forma que o indicador acompanhe a tropa.
+-- Mesmo os rigs antigos que não têm tronco nomeado usam a referência do pad.
+function S.bind(m:Marker,model:Model?)
+ local best:BasePart?=nil;local score=0
+ if model then
+  for _,part in ipairs(model:GetDescendants()) do
+   if part:IsA("BasePart") and part.Transparency<.95 and not part:GetAttribute("Auxiliar") then
+    local joint=part:GetAttribute("AnimeJoint")
+    if joint=="UpperTorso" or joint=="Torso" or part.Name=="Torso" or part.Name=="UpperTorso" or part.Name=="Túnica" then
+     local n=part.Size.Magnitude;if n>score then best=part;score=n end
+    end
+   end
+  end
+ end
+ local adornee=best or m.pad
+ if m.status.Adornee~=adornee then m.status.Adornee=adornee end
+ m.status.StudsOffsetWorldSpace=Vector3.new(0,if best then .12 else 2.0,0)
+end
+function S.set(m:Marker,valid:boolean,picked:boolean,heal:boolean,away:boolean,empty:boolean?)
+]====]},{3279,0,[====[
+ m.effectCount=n;m.status.Enabled=n>0
+ S.layout(m,m.badgeScale,true)
+]====]},{3120,154,[====[
+ local n=0
+ for _,kind in ipairs({"shield","buff","block"}) do
+  local label=m.badges[kind];local value=texts[kind]
+  label.Text=value;label.Visible=value~=""
+  if label.Visible then n+=1 end
+]====]},{2724,155,[====[
+ return {pad=pad,outer=part,gui=gui,stroke=stroke,glow=glow,second=second,ticks=ticks,cross=cross,clock=clock,valid=false,hover=false,status=status,badges=badges,effectCount=0,badgeScale=1}
+end
+-- Na visão geral de três/quatro mundos, ocupa menos pixels sem perder contraste.
+function S.layout(m:Marker,scale:number,force:boolean?)
+ if not force and math.abs(m.badgeScale-scale)<.001 then return end
+ m.badgeScale=scale
+ local height=math.max(18,math.round(badgeHeight*scale))
+ local width=math.max(50,math.round(badgeWidth*scale))
+ local n=0
+ for _,kind in ipairs({"shield","buff","block"}) do
+  local label=m.badges[kind]
+  label.Size=UDim2.new(1,-4,0,height-4)
+  if label.Visible then label.Position=UDim2.new(.5,0,0,n*height+2);n+=1 end
+ end
+ m.status.Size=UDim2.fromOffset(width,math.max(1,n)*height)
+]====]},{2587,111,[====[
+  local edge=Instance.new("UIStroke");edge.Color=tint;edge.Transparency=.20;edge.Thickness=1.5;edge.Parent=label
+]====]},{2095,396,[====[
+  label.Name=kind;label.Size=UDim2.new(1,-4,0,badgeHeight-4);label.AnchorPoint=Vector2.new(.5,0)
+  label.Position=UDim2.new(.5,0,0,2);label.BackgroundColor3=Color3.fromRGB(19,26,38)
+  label.BackgroundTransparency=.12;label.TextColor3=tint;label.TextScaled=true;label.Font=Enum.Font.GothamBold;label.TextStrokeTransparency=.55
+  label.Visible=false;label.Active=false;label.Selectable=false;label.Parent=status
+  local fit=Instance.new("UITextSizeConstraint");fit.MinTextSize=10;fit.MaxTextSize=if touch then 14 else 16;fit.Parent=label
+]====]},{1489,345,[====[
+ -- Selos suspensos ao lado da miniatura, nunca no chão nem no
+ -- centro do personagem. O deslocamento segue a câmera na horizontal.
+ local status=Instance.new("BillboardGui")
+ status.Name="Efeitos ativos";status.Adornee=pad;status.StudsOffset=Vector3.new(2.30,0,0);status.StudsOffsetWorldSpace=Vector3.new(0,2.0,0)
+ status.Size=UDim2.fromOffset(badgeWidth,badgeHeight);status.LightInfluence=0
+ status.MaxDistance=220;status.AlwaysOnTop=true;status.Active=false;status.Enabled=false;status.Parent=part
+]====]},{920,124,[====[
+ gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize;gui.LightInfluence=0;gui.Active=false;gui.Enabled=false;gui.AlwaysOnTop=false;gui.Parent=part
+]====]},{147,205,[====[
+local touch=game:GetService("UserInputService").TouchEnabled==true
+local badgeWidth,badgeHeight=if touch then 70 else 76,if touch then 23 else 26
+export type Marker={pad:Part,outer:Part,gui:SurfaceGui,stroke:UIStroke,glow:UIStroke,second:UIStroke,
+ ticks:Frame,cross:Frame,clock:Frame,valid:boolean,hover:boolean,status:BillboardGui,badges:{[string]:TextLabel},effectCount:number,badgeScale:number}
+]====]}}},
+{scope="client",name="TestsPosicoes",cls="ModuleScript",before=3862630786,after=288564054,edits={{1928,0,[====[
+         local ring=outer:FindFirstChildWhichIsA("SurfaceGui")
+         assert(ring and ring.Enabled and ring.AlwaysOnTop,"Aro de invocação não está na camada visível")
+]====]}}}
+}
+local function source(m) return m.Source:gsub("\r\n","\n") end
+local function hash(s)
+ local n=0
+ for i=1,#s do n=(n*31+string.byte(s,i))%4294967296 end
+ return n
+end
+local changes,additions={},{}
+-- Preflight completo nas DUAS pastas. Nenhuma fonte é alterada se qualquer
+-- versão estiver divergente; o estado final é verificado por hash.
+for _,e in ipairs(manifest) do
+ local root=roots[e.scope]
+ local live=root:FindFirstChild(e.name)
+ if live then
+  assert(live:IsA(e.cls),"Classe incorreta: "..e.scope.."/"..e.name)
+  local before=source(live)
+  if hash(before)==e.after then continue end
+  assert(e.before and hash(before)==e.before,"Fonte divergente v143.3: "..e.scope.."/"..e.name..". Nada alterado; envie a Saída.")
+  local result=before
+  for _,patch in ipairs(e.edits) do
+   local offset,count,replacement=patch[1],patch[2],patch[3]
+   result=result:sub(1,offset)..replacement..result:sub(offset+count+1)
+  end
+  assert(#result<200000,"Source acima do limite: "..e.name)
+  assert(hash(result)==e.after,"Falha de verificação: "..e.scope.."/"..e.name)
+  table.insert(changes,{module=live,before=live.Source,after=result,expected=e.after})
+ else
+  assert(e.before==nil and e.source and e.cls=="ModuleScript","Fonte ausente: "..e.scope.."/"..e.name)
+  assert(#e.source<200000,"Source acima do limite: "..e.name)
+  assert(hash(e.source)==e.after,"Fonte nova incompleta: "..e.name)
+  table.insert(additions,{parent=root,name=e.name,source=e.source,expected=e.after})
+ end
+end
+if #changes==0 and #additions==0 then print("[ACW V144] Já instalada.");return end
+local history=game:GetService("ChangeHistoryService")
+pcall(function() history:SetWaypoint("Antes v144") end)
+local changed,created={},{}
+local ok,err=pcall(function()
+ for _,a in ipairs(additions) do
+  local m=Instance.new("ModuleScript");table.insert(created,m)
+  m.Name=a.name;m.Source=a.source;m.Parent=a.parent
+  assert(hash(source(m))==a.expected)
+ end
+ for _,a in ipairs(changes) do
+  table.insert(changed,a);a.module.Source=a.after
+  assert(hash(source(a.module))==a.expected)
+ end
+end)
+if not ok then
+ for i=#changed,1,-1 do pcall(function() changed[i].module.Source=changed[i].before end) end
+ for i=#created,1,-1 do pcall(function() created[i]:Destroy() end) end
+ error("Instalação interrompida; restauração tentada: "..tostring(err))
+end
+pcall(function() history:SetWaypoint("Depois v144") end)
+print("[ACW V144] Instalada! Aros e indicadores suspensos. Nenhuma importação 3D necessária. "..#changed.." fontes atualizadas; "..#created.." novas.")

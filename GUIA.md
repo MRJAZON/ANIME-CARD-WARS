@@ -1,14 +1,54 @@
+# Instalação — v145
+
+## Atualizar a v144 existente (recomendado)
+1. Salvar backup do lugar e parar o Play.
+2. Abrir a Barra de Comandos e executar [Patches/INSTALAR-BALANCEAMENTO-V145.txt](Patches/INSTALAR-BALANCEAMENTO-V145.txt).
+3. Conferir a Saída: `[ACW V145] Instalada!`. Se a fonte divergir, não force: a instalação foi cancelada antes de alterar fontes. Envie a mensagem da Saída.
+4. Testar turnos R1 (1,2), R2 (2,1), R3 (1,2), vida 40, fusão +1 mana, habilidades e poderes. **Não importar novamente modelos nem a arena.**
+
+## Reconstruir a partir do código
+Em uma **cópia** do mapa, importe o pacote de modelos v135 em ReplicatedStorage, servidor v145 em ServerScriptService e cliente v145 em StarterPlayerScripts. Não manter dois Duelo/Servidor ativos. Preserve os nomes internos V111.
+
+- [AnimeCarss-Modelos3D-v135.rbxmx](AnimeCarss-Modelos3D-v135.rbxmx)
+- [AnimeCarss-Servidor-v145.rbxmx](AnimeCarss-Servidor-v145.rbxmx)
+- [AnimeCarss-Arena3D-v145.rbxmx](AnimeCarss-Arena3D-v145.rbxmx)
+
+GLB: importar nós separados, manter materiais/texturas, mover cada conjunto para ReplicatedStorage como:
+- [v135](Originais3D/Cabelos/AnimeCarss-Cabelos-v135.glb): AnimeCarssCabelosV135
+- [v136](Originais3D/Acabamento136/AnimeCarss-Acabamento-v136.glb): AnimeCarssAcabamentoV136
+- [v137](Originais3D/Materiais137/AnimeCarss-Materiais-v137.glb): AnimeCarssMateriaisV137
+- [v143.3](Originais3D/Cabelos143/AnimeCarss-Cabelos-v1433.glb): AnimeCarssCabelosV1433. Manter 9 cabelos e 4 marcadores, sem mesclar. O cliente calibra pela geometria/nomes. Tobi, Sasori e Ichiraku usam modelo nativo preservado. Não apagar os conjuntos v135–v137.
+- [v143](Originais3D/Cabelos143/AnimeCarss-Cabelos-v143.glb): contingência histórica para os três cabelos restaurados; não é necessário quando v143.3 funciona.
+
+A melhoria holográfica realizada diretamente no Studio pelo proprietário ainda não consta no código exportado; não substitua o cenário local por este pacote quando o objetivo for apenas atualizar regras.
+
+### Homologação
+Em dois clientes de Studio, validar escolha de mundos, iniciativa, 40/40 HP, ataques, mana, escudo, fusão e vitória. Em duelo local testar a troca de aparelho apenas quando mudar o jogador. No treino testar rodadas pares e ímpares, incluindo expansão. Teste visual do cenário novo deve acontecer no mapa do proprietário.
+Para prévias individuais: no cliente Play, sem partida aberta, executar `require(game.Players.LocalPlayer.PlayerScripts.AnimeCarssArenaV111.CharacterPreviewStudio).open()`.
+
+---
+
+## Referência histórica (v142 e anteriores; não use para substituir v145)
+
+> **Atualização v143:** 12 novas tropas T1, cabelos 3D e habilidades de apoio. Siga [este roteiro de instalação](docs/ATUALIZACAO_V143.md) antes dos procedimentos históricos abaixo.
+
 # ANIME CARD WARS · instalação no Roblox Studio
 
-Baixe e extraia **AnimeCarss-v135-Fontes.zip**. Importe os três arquivos RBXMX da raiz no seu lugar atual. Se baixou os três separadamente, o ZIP só será necessário para acessar fontes, testes e a importação opcional do Sábio. Os scripts já ficam dentro das pastas. Preserve o mapa e seu Naruto_Sage_R6.
+**Já instalou a v141?** Pare o Play, salve uma cópia do lugar e execute todo o conteúdo de APLICAR_v142.txt na barra de comandos em modo edição. Confira [ACW V142] Instalada!. São dois módulos de cliente, sem novo servidor, GLB ou RBXMX. Se houver fonte divergente, não force a substituição.
+
+F5, Cartas → Treino contra bot e abra uma partida. Confira o entorno do estádio, iluminação decorativa, plateia, portais e visão durante inspeção/ataque. O mapa externo, o HUD e os mundos devem permanecer intactos.
+
+**Instalação completa:** use os arquivos do código-fonte v139. Importe os três arquivos RBXMX da raiz no seu lugar atual. Se baixou os três separadamente, o ZIP só será necessário para acessar fontes, testes e a importação opcional do Sábio. Os scripts já ficam dentro das pastas. Preserve o mapa e seu Naruto_Sage_R6.
 
 **Primeira partida** — Depois da instalação, pressione F5 e abra **Cartas → Regras · Arena → Treino contra bot**. Deixe CenarioLocal desativado. Escolha **Dunas** primeiro e **Geleira** depois, escolha o poder e confirme. Gaara Shippuden e Haku Clássico devem aparecer na mão. Observe a respiração, amplie uma carta e volte. Toque em Gaara e depois num aro livre de Dunas. Confira o gasto de uma mana, a saída da carta e a pose de braços cruzados. Encerre o turno, observe o adversário e, quando Gaara estiver pronto, selecione-o e escolha **Atacar**. Marque a frente da faixa adversária ou a faixa livre e confirme. Confira a onda, o dano único e o retorno da câmera. Repita com **Bosque** e **Pradaria** para encontrar Tsunade e Naruto. Veja também a seção 3 sobre fusão.
 
-O [relatório da v135](docs/PARTIDA_V135.md) distingue o teste em Luau das verificações em Play. Os arquivos de cliente e servidor têm o sufixo v135 e mantêm os nomes internos V111.
+O [relatório da v135](docs/PARTIDA_V135.md) distingue o teste em Luau das verificações em Play. O cliente tem sufixo v142 e o servidor v141 e ambos preservam os nomes internos V111.
 
 ## Passo adicional importante: malhas reais de cabelo e areia v135
 
 Além dos três RBXMX, importe **AnimeCarss-Cabelos-v135.glb** pelo Importador 3D, sem mesclar as peças. O arquivo também está em [Originais3D/Cabelos](Originais3D/Cabelos/AnimeCarss-Cabelos-v135.glb). Nomeie o Model resultante **AnimeCarssCabelosV135** e mova-o a ReplicatedStorage. Mantenha os 19 nós separados (Hair_…, SandWave, SandWall, SandSwirl e malhas de acabamento). No Importador 3D, mantenha Import Only As Model e não ative Merge Meshes. Ancore as peças. Não é necessário posicionar o Model no mapa. Isso garante a fonte do cabelo esculpido, da cabeça, dos chanfros e das cristas/espirais/paredes de areia, sem depender de EditableMesh; se a experiência já permitir malhas locais, o cliente é capaz de montá-las. O GLB não é um mapa, não substitui o Sábio nem os três pacotes.
+
+Além do pacote v135, mantenha os GLBs complementares `Originais3D/Acabamento136/AnimeCarss-Acabamento-v136.glb` e `Originais3D/Materiais137/AnimeCarss-Materiais-v137.glb` importados como os modelos `AnimeCarssAcabamentoV136` e `AnimeCarssMateriaisV137` em ReplicatedStorage, com nós separados. São necessários para reproduzir a estética aprovada da v138; não remova os anteriores.
 
 Em Play, na barra de comandos do cliente, verifique:
 
@@ -30,8 +70,8 @@ Procure indicação de v135 importado ou local. Não mantenha dois clientes nem 
 | Pacote desta entrega | Destino no Explorer | Pasta e entrada ativas |
 |---|---|---|
 | [AnimeCarss-Modelos3D-v135.rbxmx](AnimeCarss-Modelos3D-v135.rbxmx) | ReplicatedStorage | `AnimeCarssModelosV135` |
-| [AnimeCarss-Servidor-v135.rbxmx](AnimeCarss-Servidor-v135.rbxmx) | ServerScriptService | `AnimeCarssServidorV111` → Script `Servidor` |
-| [AnimeCarss-Arena3D-v135.rbxmx](AnimeCarss-Arena3D-v135.rbxmx) | StarterPlayer → StarterPlayerScripts | `AnimeCarssArenaV111` → LocalScript `Duelo` |
+| [AnimeCarss-Servidor-v141.rbxmx](AnimeCarss-Servidor-v141.rbxmx) | ServerScriptService | `AnimeCarssServidorV111` → Script `Servidor` |
+| [AnimeCarss-Arena3D-v142.rbxmx](AnimeCarss-Arena3D-v142.rbxmx) | StarterPlayer → StarterPlayerScripts | `AnimeCarssArenaV111` → LocalScript `Duelo` |
 
 4. Confirme uma única cópia ativa por destino. Os ModuleScripts ficam ao lado de sua entrada. O auxiliar opcional `Fonte/Mesa.server.luau` fica fora dos pacotes. O mapa existente pode continuar com seus avatares.
 5. Pressione F5. Durante o Play, procure `ReplicatedStorage/AnimeCarssV11RPC` e o botão **Cartas**. Se a janela informar que o servidor está ausente, confira primeiro o Output do servidor, o nome das pastas e a existência de scripts duplicados.
@@ -96,7 +136,7 @@ require(game.Players.LocalPlayer.PlayerScripts.AnimeCarssArenaV111.CharacterPrev
 4. Selecione o Sábio no fim da mão. Abra **Ver ficha**, volte e toque num aro livre de Pradaria. A invocação custa 2. Uma troca em posição ocupada exige repetir o toque. Escolha **Finalizar turno**. A tropa fica pronta na rodada seguinte.
 5. Toque na tropa e em **Atacar** ou use a espada. Se houver defensor, marque a primeira tropa da faixa. Com a faixa vazia, toque no lado rival da mesma faixa para o ataque direto. Use **Confirmar** ou repita o toque no alvo simples. Confira se a esfera acompanha a mão direita e se o valor aparece no impacto.
 6. **Cancelar** ou Esc retorna à inspeção de origem se ela ainda for válida. Repita para fechar. Durante a apresentação, encerra a sequência já resolvida. **Movimento** alterna a câmera fixa. **Aproximar** percorre setores. Escolha os destinos pelos aros diretamente na mesa. **Histórico** mostra as ações recentes. **Mapa** fecha a mesa e mantém a sessão. **Desistir** pede um segundo toque em até três segundos e encerra a sessão. O rival online vence por W.O.
-7. Confira as expansões nas rodadas 5 e 9. Elimine os 12 HP do rival ou conclua por desistência. Teste **Novo duelo** e **Voltar ao mapa**.
+7. Confira as expansões nas rodadas 5 e 9. Elimine os 30 HP do rival ou conclua por desistência. Teste **Novo duelo** e **Voltar ao mapa**.
 
 ## 4 · Cenário local com as 14 cartas
 

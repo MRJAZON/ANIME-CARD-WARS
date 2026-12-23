@@ -1,3 +1,13 @@
+# Continuidade v145 — 23/12/2026
+
+Base integrada de desenvolvimento v145. Cabelos/animações v143.3 aprovados no Studio; v144 aros/indicadores e v145 balanceamento exigem homologação. Não confundir esta cópia de código com o lugar do usuário: o cenário holográfico editado diretamente no Studio por Codex ainda precisa ser exportado. Não substituir o cenário local para aplicar o patch de regras.
+
+Próximo trabalho: usuário está escrevendo as fichas T2 das 12 famílias novas. Aprovou manter mundos até haver mais tropas, manter ganhos de mana atuais e focar elenco antes de decks por mundo, lobby, história, loja, moeda. Não criar novas formas nem números definitivos sem fichas/aprovação. A simulação v145 mostra melhoria global de iniciativa, mas espelhos ainda favorecem P2; validar em duelos reais.
+
+Referências: docs/BALANCEAMENTO_V145.md, docs/SIMULACOES_V145.tsv, docs/REVISAO_V143.3.md, docs/REVISAO_V144.md.
+
+## Histórico anterior
+
 # Continuidade de ANIME CARD WARS
 
 ## Histórico · v120

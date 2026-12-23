@@ -1,3 +1,5 @@
+> **Atualização v145:** a Arena agora inicia com 40 HP, alterna a iniciativa entre rodadas, concede +1 mana por fusão válida e usa os poderes atualizados. Consulte [balanceamento v145](BALANCEAMENTO_V145.md); o texto abaixo registra a versão histórica quando houver divergência. A implantação no Studio permanece pendente.
+
 > Referência anterior à entrega de Arena. Para a versão atual, consulte o [guia](../GUIA.md), as [regras e o protocolo atuais](PARTIDA.md) e o [relatório de validação](RELATORIO.md).
 
 # Manual de regras — modo Arena v0.9
@@ -6,7 +8,7 @@ Este manual descreve a implementação atual de `Config`, `Progressao`, `CardCat
 
 ## 1. Preparação, rodada e vitória
 
-- Dois lados, numerados 1 e 2; cada jogador começa com 12/12 HP.
+- Dois lados, numerados 1 e 2; cada jogador começa com 12/12 HP na versão histórica descrita aqui (Arena v140: 30/30 HP; veja PARTIDA.md).
 - Cada lado escolhe dois mundos diferentes de oito disponíveis e equipa um Poder Base. A seleção é sequencial, e as escolhas de ambos são efetivadas antes do começo da rodada.
 - Cada jogador recebe quatro cartas Tipo 1 (duas por mundo) e 3 mana. A mão inicial não recebe três cartas extras.
 - O jogador 1 começa. Uma rodada compreende o turno do jogador 1 e o turno do jogador 2. Ao terminar o segundo turno começa a próxima rodada. A mana e a compra são creditadas aos dois lados no início da rodada, depois das escolhas de mundo quando aplicável.

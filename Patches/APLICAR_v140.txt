@@ -1,0 +1,310 @@
+-- ANIME CARD WARS v140: vida 30/30 na Arena e seleção de tropas.
+assert(not game:GetService("RunService"):IsRunning(),"Pare o Play antes de executar")
+local sp=game.StarterPlayer:FindFirstChild("StarterPlayerScripts")
+local client=sp and sp:FindFirstChild("AnimeCarssArenaV111")
+local server=game:GetService("ServerScriptService"):FindFirstChild("AnimeCarssServidorV111")
+assert(client and server,"Cliente ou servidor ativo não encontrado. Nada alterado.")
+local roots={client=client,server=server}
+local manifest={
+{scope="server",name="Config",cls="ModuleScript",before=1003659321,after=3685008815,edits={{576,0,[====[
+  -- Ajuste temporário para alongar as partidas da Arena; os perfis legados ficam em 12.
+  c.hp=30;c.hpMax=c.hp
+]====]}}},
+{scope="server",name="TestsArena",cls="ModuleScript",before=1592573190,after=4119715786,edits={{4704,87,[====[
+ act(g,{kind="attack",lane=4,target=5});assert(R.defender(g,2,4)==6 and e.hpAtual==e.hpMaximo)
+]====]},{1209,0,[====[
+ assert(p.hpAtual==30 and p.hpMaximo==30 and g.players[2].hpAtual==30 and g.players[2].hpMaximo==30)
+]====]},{1171,0,[====[
+ for _,profile in ipairs({"Referência","Progressão"}) do
+  local legacy=R.new(Config.make(profile))
+  for _,side in ipairs(legacy.players) do assert(side.hpAtual==12 and side.hpMaximo==12) end
+ end
+ local capGame=fresh()
+ local healer=capGame.players[1]
+ healer.power="Aurora";healer.mana=7;healer.hpAtual=29
+ act(capGame,{kind="power"})
+ assert(healer.hpAtual==30 and healer.hpMaximo==30)
+ table.insert(passed,"Arena com teto de cura em 30 HP; perfis legados seguem em 12 HP")
+]====]}}},
+{scope="server",name="TestsMatchRPC",cls="ModuleScript",before=1697028156,after=3584062283,edits={{4569,105,[====[
+  assert(first.players[2].hpAtual==hp and first.last.event.final==inflicted and first.last.event.after==hp)
+]====]},{4542,0,[====[
+  local inflicted=math.min(hp,damage)
+]====]},{3861,0,[====[
+  if first.choosing~=0 then
+   first=ok(11,"state",{})
+   first=ok(11,"select",{actor=1,rev=first.rev,a=first.players[1].offered[1]})
+   local expanding=ok(22,"state",{})
+   ok(22,"select",{actor=2,rev=first.rev,a=expanding.players[2].offered[1]})
+   first=ok(11,"state",{})
+  end
+]====]},{3717,31,[====[
+ local hp=first.players[2].hpAtual
+ assert(hp==30 and first.players[2].hpMaximo==30 and first.players[1].hpAtual==30 and first.players[1].hpMaximo==30)
+ for round=2,1+math.ceil(hp/damage) do
+]====]}}},
+{scope="server",name="TestsHabilidades",cls="ModuleScript",before=106182150,after=1512758528,edits={{8469,90,[====[
+ act(g,{kind="attack",lane=1,target=2});assert(p.field[1].charge==1 and enemy.hpAtual==enemy.hpMaximo-9)
+]====]},{6049,79,[====[
+   assert(enemy.hpAtual==enemy.hpMaximo and not enemy.field[13] and enemy.field[14].pv==8)
+]====]},{5973,69,[====[
+  if count==0 then assert(enemy.hpAtual==enemy.hpMaximo-6 and results(g)[1].direct)
+]====]},{4631,91,[====[
+  assert(results(g)[1].direct and results(g)[1].after==enemy.hpMaximo-5 and results(g)[1].owner==3-owner)
+]====]}}},
+{scope="client",name="Config",cls="ModuleScript",before=1003659321,after=3685008815,edits={{576,0,[====[
+  -- Ajuste temporário para alongar as partidas da Arena; os perfis legados ficam em 12.
+  c.hp=30;c.hpMax=c.hp
+]====]}}},
+{scope="client",name="Mesa3D",cls="ModuleScript",before=169306240,after=4270997828,edits={{21641,78,[====[
+  local hit=hitAt(Input:GetMouseLocation(),true);local nextMarker:Slot.Marker?=nil
+]====]},{20849,179,[====[
+  local rp=RaycastParams.new();rp.FilterType=Enum.RaycastFilterType.Include;rp.FilterDescendantsInstances=choices
+  local hit=workspace:Raycast(originRay,direction*range,rp)
+  local actual:BasePart?=nil;local actualDistance=range
+  if hit and hit.Instance:IsA("BasePart") then
+   local part=hit.Instance
+   if padSet[part] then
+    actual=part;actualDistance=hit.Distance
+   else
+    local node:Instance?=part
+    while node and node~=scene do
+     if node:IsA("Model") and ownerByModel[node] then
+      if part.Transparency<.95 and part.LocalTransparencyModifier<.95 and part:GetAttribute("Auxiliar")~=true then
+       actual=ownerByModel[node];actualDistance=hit.Distance
+      end
+      break
+     end
+     node=node.Parent
+    end
+   end
+  end
+  -- Consulta precisa do envelope por peça, mesmo se MeshPart/Cabelo
+  -- perdeu CanQuery durante uma troca. Só quando a consulta nativa
+  -- não encontrou uma tropa visível. Se encontrou, só compara peças sem
+  -- CanQuery mais próximas, sem substituir a silhueta consultável real.
+  local best=actual;local nearest=actualDistance
+  local hitTroop=actual~=nil and hit~=nil and hit.Instance~=actual
+  do
+   for model,pad in pairs(ownerByModel) do
+    local w=if formation then P.slotWidth else 3.48
+    local d=if formation then P.slotDepth else 4.05
+    local height=if formation then P.height else 4.25
+    local broad=SelectRay.box(originRay,direction,cf(pad.Position+V(0,height*.5,0)),V(w,height,d),nearest)
+    if broad then
+     local t=SelectRay.parts(model,originRay,direction,nearest,hitTroop)
+     if t and t<nearest then best=pad;nearest=t end
+    end
+   end
+  end
+  -- A espada só é acionada pela peça visível, fora da seleção em curso.
+  -- Sua área invisível não pode roubar a ficha da miniatura.
+  if not selecting and inspectedLane==0 and not combatFrom then
+   for _,f in pairs(figures) do
+    local sword=f.sword
+    if sword and sword.Parent and inSector(f.unit.lane) and g.players[f.unit.owner].field[f.unit.lane]==f.unit and f.unit.owner==seat and g.turn==seat and R.ready(g,f.unit) then
+     local pad=padFor(f.unit.owner,f.unit.lane)
+     if (sword:GetPivot().Position-pad.Position).Magnitude<4 then
+      for _,piece in ipairs(sword:GetDescendants()) do
+       if piece:IsA("BasePart") and piece.Transparency<.95 then
+        local t=SelectRay.box(originRay,direction,piece.CFrame,piece.Size,nearest)
+        if t and t<nearest then best=piece;nearest=t end
+       end
+      end
+     end
+    end
+   end
+  end
+  return best
+]====]},{20287,549,[====[
+   local selected:BasePart?=nil;local nearest=range
+   for _,candidate in ipairs(validPads) do if candidate:IsA("BasePart") and candidate.Parent and (focus==0 or W.world(candidate:GetAttribute("Coluna") :: number)==focus or not formation) then
+    local t=SelectRay.ring(originRay,direction,candidate.Position+V(0,P.ringY,0),P.radius*1.05,nearest)
+    if t and t<nearest then selected=candidate;nearest=t end
+   end end
+   if selected then return selected end
+  end
+  if hoverOnly then return nil end
+  local function inSector(lane:number):boolean
+   return focus==0 or (if formation then W.world(lane) else math.ceil(lane/4))==focus
+  end
+  -- Restrinja a consulta aos objetos do tabuleiro. A decoração, avatares,
+  -- FX e auxiliares nunca têm direito a consumir um clique.
+  local choices:{Instance}={}
+  local ownerByModel:{[Model]:BasePart}={}
+  local padSet:{[BasePart]:boolean}={}
+  for _,p in pairs(pads) do if p.Parent and inSector(p:GetAttribute("Coluna") :: number) then table.insert(choices,p);padSet[p]=true end end
+  for _,f in pairs(figures) do
+   if g.players[f.unit.owner].field[f.unit.lane]==f.unit and f.rig.model.Parent and inSector(f.unit.lane) and (tonumber(f.rig.model:GetAttribute("AnimeFade")) or 0)<.95 then
+    local pad=padFor(f.unit.owner,f.unit.lane)
+    local w=if formation then P.slotWidth else 3.48
+    local d=if formation then P.slotDepth else 4.05
+    local height=if formation then P.height else 4.25
+    if SelectRay.box(originRay,direction,cf(pad.Position+V(0,height*.5,0)),V(w,height,d),range) then
+     ownerByModel[f.rig.model]=pad
+     for _,part in ipairs(f.rig.model:GetDescendants()) do
+      if part:IsA("BasePart") and part.CanQuery and SelectRay.visible(part) then table.insert(choices,part) end
+     end
+    end
+]====]},{20160,76,[====[
+  local originRay,direction=ray.Origin,ray.Direction
+  local range=750
+  -- O aro pertence ao plano da mesa: a projeção é uma elipse, não
+  -- um círculo que também aceitaria cliques nas tropas vizinhas.
+]====]},{20067,45,[====[
+ local function hitAt(pos:Vector2,hoverOnly:boolean?):BasePart?
+  if pos.X<0 or pos.Y<0 or pos.X>cam.ViewportSize.X or pos.Y>cam.ViewportSize.Y then return nil end
+]====]},{16863,49,[====[
+     -- Sincroniza todas as peças: acabamento tardio pode adicionar cabelo
+     -- sem alterar o lado do Model.
+     do
+]====]},{3100,0,[====[
+local SelectRay=require(script.Parent.SelecaoArena)
+]====]}}},
+{scope="client",name="TestsArena",cls="ModuleScript",before=1592573190,after=4119715786,edits={{4704,87,[====[
+ act(g,{kind="attack",lane=4,target=5});assert(R.defender(g,2,4)==6 and e.hpAtual==e.hpMaximo)
+]====]},{1209,0,[====[
+ assert(p.hpAtual==30 and p.hpMaximo==30 and g.players[2].hpAtual==30 and g.players[2].hpMaximo==30)
+]====]},{1171,0,[====[
+ for _,profile in ipairs({"Referência","Progressão"}) do
+  local legacy=R.new(Config.make(profile))
+  for _,side in ipairs(legacy.players) do assert(side.hpAtual==12 and side.hpMaximo==12) end
+ end
+ local capGame=fresh()
+ local healer=capGame.players[1]
+ healer.power="Aurora";healer.mana=7;healer.hpAtual=29
+ act(capGame,{kind="power"})
+ assert(healer.hpAtual==30 and healer.hpMaximo==30)
+ table.insert(passed,"Arena com teto de cura em 30 HP; perfis legados seguem em 12 HP")
+]====]}}},
+{scope="client",name="TestsPosicoes",cls="ModuleScript",before=1757115708,after=2575271583,edits={{2581,0,[====[
+     -- Regressão v140: clique na miniatura (não no aro), inclusive
+     -- dianteira e traseira. Força CanQuery=false para simular acabamento
+     -- importado; a geometria visível continua selecionável.
+     for depthSlot=1,6 do
+      table.clear(p.field)
+      local lane=(index-1)*6+depthSlot
+      p.field[lane]={id=id,owner=owner,lane=lane,pv=C[id].pv,born=g.round,acted=0,farmed=0} :: T.Unit
+      s.sync(owner);s.highlight(0,0,0);task.wait(.95)
+      local mesa=assert(workspace:FindFirstChild("AnimeCarss_MesaLocal"))
+      local figure:Model?=nil;local pad:BasePart?=nil
+      for _,o in ipairs(mesa:GetDescendants()) do
+       if o:IsA("Model") and o:GetAttribute("Dono")==owner and o:GetAttribute("Coluna")==lane then figure=o end
+       if o:IsA("BasePart") and o:GetAttribute("SlotArena")==true and o:GetAttribute("Lado")==1 and o:GetAttribute("Coluna")==lane then pad=o end
+      end
+      assert(figure and pad,"Tropa ou casa ausente")
+      local head:BasePart?=nil;local changed:{BasePart}={}
+      for _,o in ipairs(figure:GetDescendants()) do
+       if o:IsA("BasePart") and o.Transparency<.95 and not o:GetAttribute("Auxiliar") then
+        if o:GetAttribute("AnimeJoint")=="Head" or o.Name=="Cabeça" or o.Name=="Head" then head=o end
+        if o.CanQuery then table.insert(changed,o);o.CanQuery=false end
+       end
+      end
+      assert(head,"Cabeça visível ausente")
+      local screen,shown=cam:WorldToViewportPoint(head.Position)
+      assert(shown and s.hitAt(Vector2.new(screen.X,screen.Y))==pad,"Tropa sem CanQuery não abriu a casa da ficha")
+      for _,o in ipairs(changed) do o.CanQuery=true end
+      count+=1
+     end
+]====]}}},
+{scope="client",name="SelecaoArena",cls="ModuleScript",before=nil,after=993600077,source=[====[
+--!strict
+-- Seleção geométrica pura. Um raio de tela deve apontar para uma casa ou
+-- uma tropa existente; decoração e objetos sem contrato não são selecionáveis.
+local B={}
+export type Box={at:CFrame,size:Vector3}
+export type Candidate={pad:BasePart,model:Model?,sword:Model?}
+function B.box(origin:Vector3,direction:Vector3,at:CFrame,size:Vector3,limit:number):number?
+ local start=at:PointToObjectSpace(origin)
+ local d=at:VectorToObjectSpace(direction)
+ local h=size*.5
+ local a,c=0,limit
+ local p,v,e={start.X,start.Y,start.Z},{d.X,d.Y,d.Z},{h.X,h.Y,h.Z}
+ for i=1,3 do
+  if math.abs(v[i])<1e-7 then
+   if math.abs(p[i])>e[i] then return nil end
+  else
+   local lo=(-e[i]-p[i])/v[i];local hi=(e[i]-p[i])/v[i]
+   a=math.max(a,math.min(lo,hi));c=math.min(c,math.max(lo,hi))
+   if a>c then return nil end
+  end
+ end
+ return a
+end
+function B.ring(origin:Vector3,dir:Vector3,center:Vector3,radius:number,limit:number):number?
+ if math.abs(dir.Y)<1e-7 then return nil end
+ local t=(center.Y-origin.Y)/dir.Y
+ if t<0 or t>limit then return nil end
+ local p=origin+dir*t-center
+ return if p.X*p.X+p.Z*p.Z<=radius*radius then t else nil
+end
+function B.visible(part:BasePart):boolean
+ return part.Transparency<.95 and part.LocalTransparencyModifier<.95 and part:GetAttribute("Auxiliar")~=true and part.Name~="HumanoidRootPart"
+end
+-- Intersect only visible geometry. CanQuery can be false for imported hair,
+-- model replacements and mesh wrappers; it must not invalidate selection.
+function B.parts(model:Model,origin:Vector3,dir:Vector3,maxDistance:number,nonQueryableOnly:boolean?):number?
+ local nearest=maxDistance;local found=false
+ for _,p in model:GetDescendants() do
+  if p:IsA("BasePart") and B.visible(p) and (not nonQueryableOnly or not p.CanQuery) then
+   local t=B.box(origin,dir,p.CFrame,p.Size,nearest)
+   if t and t<nearest then nearest=t;found=true end
+  end
+ end
+ return if found then nearest else nil
+end
+return B
+]====]}
+}
+local function source(m) return m.Source:gsub("\r\n","\n") end
+local function hash(s)
+ local n=0
+ for i=1,#s do n=(n*31+string.byte(s,i))%4294967296 end
+ return n
+end
+local changes,additions={},{}
+-- Preflight completo nas DUAS pastas. Nenhuma fonte é alterada se qualquer
+-- versão estiver divergente; o estado final é verificado por hash.
+for _,e in ipairs(manifest) do
+ local root=roots[e.scope]
+ local live=root:FindFirstChild(e.name)
+ if live then
+  assert(live:IsA(e.cls),"Classe incorreta: "..e.scope.."/"..e.name)
+  local before=source(live)
+  if hash(before)==e.after then continue end
+  assert(e.before and hash(before)==e.before,"Fonte divergente v139.1: "..e.scope.."/"..e.name..". Nada alterado; envie a Saída.")
+  local result=before
+  for _,patch in ipairs(e.edits) do
+   local offset,count,replacement=patch[1],patch[2],patch[3]
+   result=result:sub(1,offset)..replacement..result:sub(offset+count+1)
+  end
+  assert(hash(result)==e.after,"Falha de verificação: "..e.scope.."/"..e.name)
+  table.insert(changes,{module=live,before=live.Source,after=result,expected=e.after})
+ else
+  assert(e.before==nil and e.source and e.cls=="ModuleScript","Fonte ausente: "..e.scope.."/"..e.name)
+  assert(hash(e.source)==e.after,"Fonte nova incompleta: "..e.name)
+  table.insert(additions,{parent=root,name=e.name,source=e.source,expected=e.after})
+ end
+end
+if #changes==0 and #additions==0 then print("[ACW V140] Já instalada.");return end
+local history=game:GetService("ChangeHistoryService")
+pcall(function() history:SetWaypoint("Antes v140") end)
+local changed,created={},{}
+local ok,err=pcall(function()
+ for _,a in ipairs(additions) do
+  local m=Instance.new("ModuleScript");table.insert(created,m)
+  m.Name=a.name;m.Source=a.source;m.Parent=a.parent
+  assert(hash(source(m))==a.expected)
+ end
+ for _,a in ipairs(changes) do
+  table.insert(changed,a);a.module.Source=a.after
+  assert(hash(source(a.module))==a.expected)
+ end
+end)
+if not ok then
+ for i=#changed,1,-1 do pcall(function() changed[i].module.Source=changed[i].before end) end
+ for i=#created,1,-1 do pcall(function() created[i]:Destroy() end) end
+ error("Instalação interrompida; restauração tentada: "..tostring(err))
+end
+pcall(function() history:SetWaypoint("Depois v140") end)
+print("[ACW V140] Instalada! Arena 30/30 HP, seleção revisada. "..#changed.." fontes atualizadas; "..#created.." novas.")

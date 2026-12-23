@@ -32,13 +32,46 @@ function I.mirror(parent:Instance,pos:Vector3,source:Vector3,reduced:boolean)
   end
  end)
 end
+-- Sasori ergue a miniatura ANTES do único impacto consolidado. q é o
+-- tempo normalizado pelo contato; o pico e o retorno são determinísticos.
+function I.sasoriLift(q:number,reduced:boolean):(number,number,number)
+ if reduced or q<=.62 or q>=1 then return 0,0,0 end
+ local up=math.clamp((q-.62)/.25,0,1)
+ local down=math.clamp((q-.87)/.13,0,1)
+ local lift=up*up*(3-2*up)*(1-down^3)
+ return 2.45*lift,-.92*lift,.33*lift
+end
+function I.resultText(result:T.Result):string
+ local change=result.change
+ local heal=change=="heal"
+ local shield=change=="shield"
+ local buff=change=="buff"
+ local blocked=change=="paralyze"
+ local absorbed=result.absorbed or 0
+ local pvLoss=result.before-result.after
+ local text=if result.dodged then "Esquiva" elseif heal then "+"..(result.after-result.before)
+  elseif shield then "+"..(if result.current then result.current.shield or 0 else 0).." ESCUDO"
+  elseif buff then "+"..(if result.current then result.current.buffAttack or 0 else 0).." ATK"
+  elseif blocked then "Bloq. R"..tostring(if result.current then result.current.blockedRound else "?")
+  elseif change=="banish" then "Volta na rodada "..tostring(result.returnRound)
+  elseif change=="transform" then "14/14 DEF"
+  elseif absorbed>0 and pvLoss==0 then "ESC −"..absorbed
+  elseif absorbed>0 then "−"..pvLoss.." DEF · ESC −"..absorbed
+  else "−"..pvLoss
+ if result.crit and not result.dodged then text="Crítico "..text end
+ return text
+end
 function I.show(parent:Instance,result:T.Result,pos:Vector3,n:number,total:number,reduced:boolean)
  local change=result.change
  local heal=change=="heal"
- local text=if result.dodged then "Esquiva" elseif heal then "+"..(result.after-result.before) elseif change=="banish" then "Volta na rodada "..tostring(result.returnRound) elseif change=="transform" then "14/14 DEF" else "−"..(result.before-result.after)
- if result.crit and not result.dodged then text="Crítico "..text end
- local color=if result.dodged then Theme.luz elseif heal then Theme.cura elseif result.crit or change~="damage" then Theme.ouro else Theme.dano
- if n==1 and not result.dodged then Audio.play(if heal then "cura" elseif change=="damage" then "dano" else "areia") end
+ local shield=change=="shield"
+ local buff=change=="buff"
+ local blocked=change=="paralyze"
+ local absorbed=result.absorbed or 0
+ local pvLoss=result.before-result.after
+ local text=I.resultText(result)
+ local color=if result.dodged then Theme.luz elseif heal or buff then Theme.cura elseif shield or absorbed>0 and pvLoss==0 then rgb(103,204,255) elseif blocked then rgb(198,161,255) elseif result.crit or change~="damage" then Theme.ouro else Theme.dano
+ if n==1 and not result.dodged then Audio.play(if heal or buff or shield then "cura" elseif change=="damage" then "dano" elseif blocked then "chakra" else "areia") end
  if not result.dodged then ripple(parent,pos,color,reduced) end
  if heal and result.after>result.before and not reduced then
   for i=1,5 do
@@ -52,7 +85,7 @@ function I.show(parent:Instance,result:T.Result,pos:Vector3,n:number,total:numbe
  local sign=if total>1 then (if n%2==0 then 1 else -1) else 0
  local start=pos+V(sign*.45,lift,0)
  local pin=F.part(parent,"Resultado",V(.1,.1,.1),CFrame.new(start),color);pin.Transparency=1
- local label=Instance.new("BillboardGui");label.Adornee=pin;label.Size=UDim2.fromOffset(if #text>7 then 137 else 58,if total>2 then 25 else 34)
+ local label=Instance.new("BillboardGui");label.Adornee=pin;label.Size=UDim2.fromOffset(if #text>18 then 190 elseif #text>7 then 137 else 58,if total>2 then 25 else 34)
  if total==2 then label.SizeOffset=Vector2.new(0,if n==1 then .68 else -.68) end
  label.AlwaysOnTop=true;label.LightInfluence=0;label.Parent=pin
  local txt=Instance.new("TextLabel");txt.Size=UDim2.fromScale(1,1);txt.Text=text;txt.Font=Theme.numero;txt.BackgroundTransparency=1

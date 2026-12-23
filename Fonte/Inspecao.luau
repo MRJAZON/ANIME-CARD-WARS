@@ -7,24 +7,43 @@ local C=require(script.Parent.CardCatalog).cards
 local W=require(script.Parent.Mundos)
 local R=require(script.Parent.Regras)
 local H=require(script.Parent.Habilidades)
+local Support=require(script.Parent.Suporte)
 local Portrait=require(script.Parent.Retrato3D)
 local I={}
-type Args={id:string,phase:number,hp:number,ability:string,status:string,ready:boolean,actions:{string},close:()->(),choose:(string)->(),hand:boolean}
+type Args={id:string,phase:number,hp:number,atk:number?,shield:number?,ability:string,status:string,ready:boolean,actions:{string},close:()->(),choose:(string)->(),hand:boolean}
 local names:{[string]:string}={attack="Atacar",support="Curar",transform="Transformar · "..H.transform,banish="Banir · 0 mana",back="Voltar à mão"}
+local function actionName(c:T.Card,kind:string):string
+ if kind~="support" then return names[kind] end
+ return if c.special=="shield" then "Dar escudo" elseif c.special=="buff" then "Fortalecer" elseif c.special=="paralyze" then "Paralisar" else "Curar"
+end
+function I.instruction(c:T.Card):string
+ return if c.special=="shield" then "Escolha uma aliada sem escudo." elseif c.special=="buff" then "Escolha uma aliada atacante sem bônus." elseif c.special=="paralyze" then "Escolha uma inimiga para bloquear seu próximo ataque." else "Escolha uma aliada ferida."
+end
+function I.extra(c:T.Card):string
+ return if c.special=="shield" then " · +"..(c.shieldAmount or 0).." ESCUDO" elseif c.special=="buff" then " · +"..(c.buffAttack or 0).." ATK / "..(c.duration or 0).." R" elseif c.special=="paralyze" then " · PARALISA" elseif c.heal then " · +"..c.heal.." CURA" else ""
+end
 local function skill(id:string,charge:number):string
  local c=C[id]
  if id==H.baryon then return "Carga "..charge.."/"..H.charge.."  ·  Banir por "..H.absence.." rodadas sem gastar mana." end
  if id==H.beast then return "Por "..H.transform.." de mana, transforma-se em Shukaku com 14/14 DEF até morrer." end
  if id==H.shukaku then return "Transformada  ·  Atinge até duas frentes inimigas ao mesmo tempo." end
  if c.visual=="NarutoSage" then return "Rasengan  ·  Atinge a primeira tropa da faixa." end
+ if c.special=="shield" then return "Ramen: escudo de "..(c.shieldAmount or 0).." DEF que absorve dano. Não acumula. A cada "..(c.cooldown or 0).." rodadas; não gasta o ataque." end
+ if c.special=="buff" then return "+"..(c.buffAttack or 0).." ATK a outra aliada por "..(c.duration or 0).." rodadas. Não ataca." end
+ if c.special=="paralyze" then return "Possessão das sombras: bloqueia o ataque inimigo da próxima rodada, uma tropa por vez. Não ataca." end
  if c.heal then return "Recupera até "..c.heal.." PV de outra aliada ferida." end
  if c.producer then return "Produz +"..c.producer.." de mana." end
  return "A primeira tropa protege a faixa."
 end
-function I.stats(parent:Instance,c:T.Card,hp:number,brief:boolean)
+function I.stats(parent:Instance,c:T.Card,hp:number,brief:boolean,attack:number?,shield:number?)
  local stats={{"Escudo","DEF",if brief then tostring(hp) else hp.."/"..c.pv}}
- if c.atk>0 then table.insert(stats,1,{"Espada","ATK",tostring(c.atk)}) end
- if c.heal then table.insert(stats,{"Cura","CURA","+"..c.heal}) end
+ if c.atk>0 then table.insert(stats,1,{"Espada","ATK",tostring(attack or c.atk)}) end
+ if c.special=="shield" then table.insert(stats,{"Escudo","BÔNUS","+"..(c.shieldAmount or 0)})
+ elseif c.special=="buff" then table.insert(stats,{"Espada","BÔNUS","+"..(c.buffAttack or 0)})
+ elseif c.special=="paralyze" then table.insert(stats,{"Tempo","BLOQ.","1 R"})
+ elseif c.heal then table.insert(stats,{"Cura","CURA","+"..c.heal}) end
+ -- A proteção recebida é diferente da DEF base; jamais a soma ao PV.
+ if not brief and shield and shield>0 and #stats==2 then table.insert(stats,{"Escudo","ATIVO","+"..shield}) end
  for n,item in ipairs(stats) do
   local w=1/#stats;local x=(n-1)*w
   if n>1 then
@@ -70,7 +89,7 @@ local function show(root:Frame,a:Args):Frame
  if c.world then UI.icon(caption,Theme.mundos[c.world],.568,.5,.115,.82) end
  UI.label(caption,if c.world then W.names[c.world] else "Livre",.63,.05,.35,.9,16)
  local stats=UI.frame(info,0,.012,1,.325,Theme.metal);stats.BackgroundTransparency=1
- I.stats(stats,c,a.hp,false);UI.line(info,.39)
+ I.stats(stats,c,a.hp,false,a.atk,a.shield);UI.line(info,.39)
  local text=UI.label(info,a.ability,.026,.425,.95,.31,17,Theme.gelo,true)
  text.TextXAlignment=Enum.TextXAlignment.Left
  UI.icon(info,if a.ready then "Pronto" else "Tempo",.075,.86,.10,.23)
@@ -78,7 +97,7 @@ local function show(root:Frame,a:Args):Frame
  status.TextXAlignment=Enum.TextXAlignment.Left
  for i,kind in ipairs(a.actions) do
   local w=1/#a.actions
-  local control=UI.tile(actions,names[kind],(i-1)*w+.008,0,w-.016,1,if i==#a.actions then UI.gold else UI.panel,function() a.choose(kind) end)
+  local control=UI.tile(actions,actionName(c,kind),(i-1)*w+.008,0,w-.016,1,if i==#a.actions then UI.gold else UI.panel,function() a.choose(kind) end)
   if kind=="back" then UI.icon(control,"Voltar",.112,.50,.152,.63) end
  end
  if #a.actions==0 then
@@ -132,16 +151,31 @@ function I.card(root:Frame,id:string,phase:number,back:()->()):Frame
 end
 function I.open(root:Frame,g:T.Match,owner:number,lane:number,seat:number,onClose:()->(),onAction:(string)->()):Frame?
  local u=g.players[owner].field[lane] or g.players[owner].away[lane];if not u then return nil end
- local ready=R.ready(g,u) and g.turn==owner and g.winner==0
- local status=if u.returnRound then "Banida até a rodada "..u.returnRound elseif u.acted==g.round then "Já agiu" elseif u.born==g.round then "Aguardando próxima rodada" elseif g.turn~=owner then "Aguarda o turno" elseif u.id==H.baryon and (u.charge or 0)>=H.charge then "Especial pronto" else "Pronta para agir"
+ local c=C[u.id]
+ local turnReady=g.turn==owner and g.winner==0 and g.choosing==0
+ local attackReady=R.ready(g,u) and c.atk>0 and u.blockedRound~=g.round
+ local supportReady=Support.ready(g,u)
+ local ready=turnReady and (attackReady or supportReady or (R.ready(g,u) and (u.id==H.beast or u.id==H.baryon)))
+ local status=if u.returnRound then "Banida até a rodada "..u.returnRound elseif u.born==g.round then "Aguardando próxima rodada" elseif not turnReady then "Aguarda o turno" elseif u.channelUntil and u.channelUntil>g.round then "Sombras em ação" elseif u.blockedRound==g.round and not supportReady then "Ataque paralisado" elseif u.id==H.baryon and (u.charge or 0)>=H.charge then "Especial pronto" elseif ready then "Pronta para agir" else "Já agiu"
  local actions:{string}={}
- if owner==seat and ready then
+ if owner==seat and turnReady then
+  local reason:string?=nil
   for _,kind in ipairs({"attack","support","transform","banish"}) do
    local _,_,err=R.options(g,seat,lane,kind)
    if not err then table.insert(actions,kind)
-   elseif (kind=="support" and C[u.id].heal and g.cfg.profile=="Arena") or (kind=="transform" and u.id==H.beast) or (kind=="banish" and u.id==H.baryon and (u.charge or 0)>=H.charge) then status=err end
+   elseif (kind=="support" and (c.heal or c.special) and g.cfg.profile=="Arena" and supportReady)
+    or (kind=="transform" and u.id==H.beast) or (kind=="banish" and u.id==H.baryon and (u.charge or 0)>=H.charge) then reason=err end
   end
+  if #actions==0 and reason then status=reason end
  end
- return show(root,{id=u.id,phase=(u.uid or lane)*.37,hp=u.pv,ability=skill(u.id,u.charge or 0),status=status,ready=ready and (owner~=seat or #actions>0),actions=actions,close=onClose,hand=false,choose=onAction})
+ local active:{string}={}
+ if (u.shield or 0)>0 then table.insert(active,"Escudo "..tostring(u.shield)) end
+ if u.buffUntil and u.buffUntil>g.round then table.insert(active,"+"..(u.buffAttack or 0).." ATK · "..(u.buffUntil-g.round).." R") end
+ if u.blockedRound and u.blockedRound>=g.round then table.insert(active,"Bloq. R"..u.blockedRound) end
+ if c.special=="shield" and u.supportRound and g.round-u.supportRound<(c.cooldown or 0) then
+  table.insert(active,"Ramen R"..(u.supportRound+(c.cooldown or 0)))
+ end
+ if #active>0 then status=status.." · "..table.concat(active," · ") end
+ return show(root,{id=u.id,phase=(u.uid or lane)*.37,hp=u.pv,atk=Support.attack(g,u),shield=u.shield,ability=skill(u.id,u.charge or 0),status=status,ready=ready and (owner~=seat or #actions>0),actions=actions,close=onClose,hand=false,choose=onAction})
 end
 return I

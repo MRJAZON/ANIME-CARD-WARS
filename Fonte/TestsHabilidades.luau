@@ -19,8 +19,12 @@ local function reject(g:T.Match,a:T.Action)
  assert(rev==g.rev and g.players[g.turn].mana==mana and g.lastEvent==ev)
 end
 local function pass(g:T.Match) act(g,{kind="endTurn"}) end
+local function nextRoundFor(g:T.Match,owner:number)
+ local r=g.round
+ while g.round==r or g.turn~=owner do pass(g) end
+end
 local function test():T.Match
- local g=R.new(Config.make("Arena"));Scenario.prepare(g);return g
+ local g=R.new(Config.make("Arena"));Scenario.prepare(g);g.round=11;return g
 end
 local function results(g:T.Match):{T.Result} return assert(assert(g.lastEvent).results) end
 local function run():{string}
@@ -73,8 +77,8 @@ local function run():{string}
  act(g,{kind="transform",lane=7,uid=uid})
  assert(p.mana==0 and p.field[7].pv==14 and p.field[7].uid==uid and p.field[7].id==H.shukaku)
  reject(g,{kind="attack",lane=7,target=1,target2=4})
- pass(g);pass(g);reject(g,{kind="swap",lane=7,card=5})
- p.field[7].pv=1;pass(g);act(g,{kind="attack",lane=7,target=7})
+ reject(g,{kind="swap",lane=7,card=5})
+ nextRoundFor(g,2);p.field[7].pv=1;act(g,{kind="attack",lane=7,target=7})
  assert(not p.field[7])
  table.insert(out,"Transformação 5/6, identidade, prontidão e morte definitiva")
  -- Três impactos visuais de Baryon levam a uma única perda, inclusive se Haku morrer.
@@ -96,14 +100,14 @@ local function run():{string}
   act(g,{kind="attack",lane=4,target=4})
   assert(assert(g.lastEvent).card==sage.id and results(g)[1].before==4 and not enemy.field[4])
   assert(assert(results(g)[1].previous).uid==rival.uid)
-  pass(g);pass(g)
+  nextRoundFor(g,owner)
   act(g,{kind="attack",lane=4,target=4})
-  assert(results(g)[1].direct and results(g)[1].after==7 and results(g)[1].owner==3-owner)
+  assert(results(g)[1].direct and results(g)[1].after==enemy.hpMaximo-5 and results(g)[1].owner==3-owner)
  end
  table.insert(out,"Ambos os lados, Sábio contra tropa e jogador, três contatos contra Haku e dois socos limitados a 2 PV")
  for count=0,3 do
   g=test();p=g.players[1];enemy=g.players[2]
-  act(g,{kind="transform",lane=7});pass(g);pass(g)
+  act(g,{kind="transform",lane=7});nextRoundFor(g,1)
   for i=1,g.lanes do if i~=13 and i~=14 and i~=19 and i~=22 then enemy.field[i]=nil end end
   if count<3 then enemy.field[22]=nil end
   if count<2 then enemy.field[19]=nil end
@@ -124,9 +128,9 @@ local function run():{string}
   end)
   assert(not R.apply(g,1,g.rev-1,a));act(g,a)
   assert(inspected==math.clamp(count,1,2) and #results(g)==inspected)
-  if count==0 then assert(enemy.hpAtual==6 and results(g)[1].direct)
+  if count==0 then assert(enemy.hpAtual==enemy.hpMaximo-6 and results(g)[1].direct)
   else
-   assert(enemy.hpAtual==12 and not enemy.field[13] and enemy.field[14].pv==8)
+   assert(enemy.hpAtual==enemy.hpMaximo and not enemy.field[13] and enemy.field[14].pv==8)
    if count>1 then assert(not enemy.field[19] and results(g)[2].before==4) end
   end
  end
@@ -151,23 +155,26 @@ local function run():{string}
  local victim=enemy.field[1]
  for r=10,11 do
   assert(g.round==r)
+  if r==10 then
+   assert(g.turn==2);act(g,{kind="attack",lane=20,target=19});pass(g)
+  end
+  assert(g.turn==1)
   local rev=g.rev;local a:T.Action={kind="attack",lane=19,target=20}
   act(g,a);assert(not R.apply(g,1,rev,a))
   assert(p.field[19].charge==r-9 and #results(g)==1)
   pass(g)
-  if r==10 then act(g,{kind="attack",lane=20,target=19}) end
-  pass(g)
+  if r==11 then pass(g) end
  end
- assert(g.round==12 and p.field[19].pv==1)
+ assert(g.round==12 and g.turn==2 and p.field[19].pv==1);pass(g)
  local mana=p.mana;local ban:T.Action={kind="banish",lane=19,targetOwner=2,target=1,targetUid=victim.uid}
  assert(R.check(g,1,ban)==nil and p.field[19].charge==2)
  reject(g,{kind="banish",lane=19,targetOwner=1,target=19,ally=true})
  act(g,ban)
  assert(p.mana==mana and p.field[19].charge==0 and enemy.away[1]==victim and not R.defender(g,2,1))
  assert(victim.returnRound==14 and results(g)[1].before==results(g)[1].after)
- pass(g);reject(g,{kind="summon",card=1,lane=1});act(g,{kind="power"});assert(not p.field[19])
- pass(g);assert(g.round==13 and not enemy.field[1])
- pass(g);pass(g)
+ pass(g);assert(g.round==13 and g.turn==1 and not enemy.field[1]);pass(g)
+ reject(g,{kind="summon",card=1,lane=1});act(g,{kind="power"});assert(not p.field[19])
+ pass(g)
  assert(g.round==14 and enemy.field[1]==victim and victim.pv==3 and victim.born==9 and not victim.returnRound)
  table.insert(out,"Partida normal R9 até R14, dois ataques, reserva, morte da origem e retorno sem reinvocação")
  g=test();p=g.players[1];enemy=g.players[2]
@@ -177,12 +184,12 @@ local function run():{string}
  act(g,{kind="power"});assert(p.away[10].pv==3)
  g=test();p=g.players[1];enemy=g.players[2]
  p.field[1].charge=0;enemy.field[1]=nil
- act(g,{kind="attack",lane=1,target=2});assert(p.field[1].charge==1 and enemy.hpAtual==3)
+ act(g,{kind="attack",lane=1,target=2});assert(p.field[1].charge==1 and enemy.hpAtual==enemy.hpMaximo-9)
  table.insert(out,"Aliada exige confirmação, ausência imune a cura e poder, ataque direto carrega")
  for _,kind in ipairs({"support","banish","transform","attack"}) do
   g=test();p=g.players[1];enemy=g.players[2]
   local lane=if kind=="support" then 22 elseif kind=="banish" then 1 else 7
-  if kind=="attack" then act(g,{kind="transform",lane=7});pass(g);pass(g) end
+  if kind=="attack" then act(g,{kind="transform",lane=7});nextRoundFor(g,1) end
   for i,u in pairs(p.field) do if i~=lane then u.acted=g.round end end
   p.hand={};p.power=""
   local a=Bot.choose(g)

@@ -1,0 +1,12 @@
+# Revisão visual v143.3
+
+Base instalada: v143.2. Screenshot real do Studio confirmou "mechas nativas" mais a ausência do pacote v143.2 em ReplicatedStorage; portanto a versão esculpida da prévia não estava visível. A revisão elimina a instalação silenciosa sem os cabelos.
+
+- Tobi, Sasori e Ichiraku: conservados como apareciam no Studio v143.2, incluindo máscara/emblemas sólidos; os dois primeiros mantêm suas mechas nativas aprovadas. Não se substitui o cabelo deles durante o jogo.
+- Killer Bee, Jiraya e Kaguya: restauradas a geometria, UV, atlas e registros Luau do cabelo v143.1 de modo exato; modelo nativo também idêntico à base aprovada.
+- Sasuke, Konan, Shikamaru, Hashirama, Madara e Orochimaru: remodelagem dos cabelos e acabamento de roupa, silhueta, vincos, faixas, adereços e cores; as versões de contingência também foram refinadas. Preservados os pivôs, poses, golpes, tempos e FX aprovados.
+- Nove malhas GLB com nomes ACW1433_Hair_*, calibradas mediante quatro marcadores maiores ou posições relativas de três cabelos. O instalador localiza pelo nome das malhas, não pelo nome do grupo. Se o importador deixar o conjunto no Workspace, reparenta somente as peças identificadas para a pasta ativa. Exige 9/9 malhas, referência válida de orientação, 9/9 texturas antes de alterar qualquer Source. Se faltarem ativos ou textura, emite diagnóstico explícito. As antigas importações não são apagadas.
+- Cliente preserva a geometria do cabelo mesmo se um atlas se perder em sessão; usa cor sólida e status "SEM TEXTURA" até resolver. Os três modelos restaurados podem usar os arquivos originais v143 quando o novo conjunto não estiver disponível.
+- Sete módulos cliente modificados, servidor byte a byte igual à v143.2. Sem alterações de regras, atributos, catálogo lógico, comunicação, câmeras, efeitos ou animações.
+- Testes offline executados: 9 malhas fechadas, 3 restaurações exatas de geometria/UV/atlas, 5 registros Luau preservados; 9 clones com permutação cíclica, identificação flexível, calibração alternativa, textura ausente e pacote original; 12 modelos, 13 ações, 1976 quadros; compilação dos módulos e dois instaladores, pré-validação sem ativos e sem textura, organização automática, idempotência, limite de Source e igualdade completa dos pacotes. Regressões separadas por família aprovadas.
+- Prévia externa não representa a iluminação/renderização do Studio. O teste no motor permanece pendente. Nenhuma publicação GitHub nesta entrega.

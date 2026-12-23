@@ -1,3 +1,75 @@
+# v145 · 23/12/2026 (balanceamento, homologação Studio pendente)
+
+- 40 HP; alternância da iniciativa a cada rodada, mantendo um turno e uma concessão de recursos por lado.
+- Sasuke 5/2; Tsunade Senju 0/4; Gaara Beast 7/7; Teuchi escudo 3.
+- +1 mana por fusão autoritativa válida; nenhuma recompensa duplicada.
+- Meteoro mantido; Aurora cura 9 HP e 3 PV; Ruptura 12 HP direto; recarga 3 rodadas.
+- 71 verificações executadas, 1.036 duelos simulados; ver docs/BALANCEAMENTO_V145.md.
+
+# v144 · 23/12/2026
+
+- Seis aros de invocação por mundo renderizados em camada apropriada; escudo, ATK e bloqueio suspensos ao lado das tropas com compactação responsiva.
+- Preservados modelos, animações, regra e arena.
+
+# v143.3 · 23/12/2026
+
+- Cabelos e roupa revistos, Tobi/Sasori/Ichiraku preservados, Bee/Jiraya/Kaguya restaurados; nove malhas com textura e marcadores.
+- Proprietário aprovou cabelos e animações no Studio. Nova revisão funcional mantém a estética aprovada.
+
+# v143.2 / v143.1
+
+- Correções de encaixe, materiais e limite de Source; versões de desenvolvimento supersedidas por v143.3.
+
+# v143 · 22/12/2026
+
+- 12 tropas T1 novas, duas famílias nomeadas iniciais por mundo, habilidades de escudo/buff/paralisia; combate e efeitos por família.
+- Catálogo, cartas/viewports, modelos nativos, cabelos esculpidos e testes de regressão.
+
+# v142 · 22/12/2026
+
+- Fundo local do duelo: estádio original, plataforma escura em painéis, anéis ciano/dourado, arquibancada, silhuetas, letreiro e portais.
+- Não altera mapa, Lighting, tabuleiro, modelos, animações, HUD, IA ou regras.
+- Cenografia nativa estática, sem colisão, consulta de raio, novos ativos ou partículas contínuas. Modo toque com menos peças.
+
+# v141 · 22/12/2026
+
+- Guia visual temporário da ação: origem, alvos autorizados, setas e estimativa de dano/cura, indicação de ataque direto e habilidades. Não executa RNG nem altera resultado.
+- Treino: menu Fácil, Normal e Difícil; escolha validada pelo servidor; estratégias distintas e estado de dificuldade vinculado à sessão.
+- A Arena mantém 30 HP, catálogo, modelos, regras, animações e aparência. Identidade mecânica dos mundos somente como proposta.
+
+# v140 · 22/12/2026
+
+- Arena: vida inicial/máxima 30 HP por jogador, provisória, legados 12.
+- Seleção em campo: consulta limitada à geometria selecionável das tropas e casas; marcas e efeitos não roubam clique da ficha. Correção do atalho da espada e aros elegíveis.
+- Dano, cura, turnos, mana, modelos, HUD, arena, animações e contratos preservados.
+
+# v139.1 · 22/12/2026
+
+- Corrige painéis brancos observados no Studio com EditableImage desativado: os oito panoramas usam mosaicos de cor direta em vez de gradientes simultâneos.
+- Conserva a logo, a arte HD, a arena, animações, modelos e servidor.
+
+# v139 · 22/12/2026
+
+- Naruto Sábio: revisão corporal do Rasengan, preservando o modelo e a sequência autorizada.
+- HUD: identidade gráfica e pixel art preservadas, com revisão de nitidez nas imagens.
+- Arena: espaço entre tropas e mais detalhes nos oito biomas, mantendo as posições e regras originais.
+- Nenhuma alteração de servidor, catálogo, ataque/dano ou animações v138 aprovadas. Validação visual v139 pendente no Studio.
+
+# v138 · 22/12/2026
+
+- Todas as formas restantes receberam coreografias corporais específicas, com antecipação, transferência de peso, impacto e recuperação.
+- Proprietário aprovou todas as coreografias v138 em Studio. Sábio original não havia sido alterado.
+
+# v137 · 22/12/2026
+
+- Paletas com mais contraste e texturas pigmentadas, usando Sábio como referência.
+- Naruto Base: clones com impulso, rotação aérea, kunai e pouso articulado. Aprovado pelo proprietário.
+
+# v136 · 22/12/2026
+
+- Gaara Shippuden: ataque corporal com transferência de peso e impacto, aprovado pelo proprietário.
+- Cabelo e orientação revisados em Gaara, Haku e Tsunade; materiais do Shukaku detalhados, pacote complementar.
+
 # v135 · 22/12/2026
 
 - Retorno do proprietário: qualidade visual melhor; articulação corporal ainda limitada. Próxima revisão: ampliar movimento das juntas e do corpo inteiro.
@@ -70,3 +142,19 @@ Veja [ALTERACOES.txt](ALTERACOES.txt), [GUIA.md](GUIA.md) e [VALIDACAO.txt](VALI
 ## Organização para colaboração
 
 Documentação, manifesto de importação e script de build independente adicionados sem mudar o gameplay. Não atribuir um número de versão de jogo novo apenas por esta reorganização.
+
+## Entrega local v138
+- 12 formas restantes: coreografias corporais por família, distintas para ataques, habilidades, curas e transformação.
+- AcaoCorporal138 + cinco módulos visuais; integração no cliente com registro de 95 scripts. Sem mudança de servidor, modelos ou paletas.
+- Naruto Base v137 e Gaara Shippuden v136 aprovados em Studio e preservados; v138 testada offline, visual Studio pendente.
+
+## v143
+- Doze cartas T1 nomeadas, 27 formas visualizáveis, dois personagens nomeados por mundo na abertura.
+- Escudo (Teuchi), bônus ATK (Kaguya) e bloqueio de ataque (Shikamaru), autoritativos e com indicadores.
+- Doze novos modelos autorais, onze cabelos esculpidos texturizados, treze coreografias de ataque/apoio e duas defesas visuais.
+- Prévia rolável do elenco; Raikiri com impacto monocromático não estroboscópico.
+- Preserva v142, as interações e o elenco anterior; não cria evoluções não aprovadas.
+- Verificação offline executada; homologação em Roblox Studio pendente.
+
+## v143.1
+- Divide dados de cabelos em três módulos abaixo de 150 KB; pré-validação do limite de Source em ambos instaladores. Nenhuma alteração de arte ou regra.

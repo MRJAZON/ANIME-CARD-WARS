@@ -99,3 +99,15 @@ códigos de erro versionados nesta versão.
   cancelamento da fila, não desistência explícita na HUD do duelo.
 - A animação do Rasengan continua representando um único ataque de 5 de
   dano base do Naruto, sem aplicar dano adicional.
+
+## Extensão compatível v141 — dificuldade do bot
+- `start`: campo opcional `difficulty` exclusivamente se `mode="bot"`.
+  Valores aceitos: `"facil"`, `"normal"`, `"dificil"`; falta do campo
+  implica Normal, compatível com clientes antigos. Valores desconhecidos ou
+  em modos local/online são rejeitados. Sessão existente conserva sua escolha.
+- Snapshot do bot inclui `botDifficulty` com valor validado. Não aparece
+  em duelos locais/online. A ação `bot` não recebe uma dificuldade nova:
+  a tomada de decisão utiliza somente a configuração da sessão.
+- A prévia de dano e as setas do cliente são exclusivamente locais; usam
+  `Regras.options` e dados visíveis e não submetem estimativa ao servidor.
+  O servidor continua validando a ação e calculando o resultado real.

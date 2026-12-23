@@ -11,7 +11,7 @@ function M.prepare(g:T.Match)
  for owner,p in ipairs(g.players) do
   p.worlds={2,1,6,5};p.offered={};p.picks={};p.hand={};p.power="Aurora"
   p.mana=44;p.granted=44;p.entries=0;p.spent=0
-  for _,v in ipairs(roster) do if not v.exclusive then table.insert(p.hand,v.id) end end
+  for _,v in ipairs(roster) do if not v.exclusive and not v.world then table.insert(p.hand,v.id) end end
   local function place(lane:number,id:string,hp:number?)
    g.serial+=1
    local c=C[id]

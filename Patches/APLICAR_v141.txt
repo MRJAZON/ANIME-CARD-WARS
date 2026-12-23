@@ -1,0 +1,875 @@
+-- ANIME CARD WARS v141: guia de combate e dificuldades do bot.
+assert(not game:GetService("RunService"):IsRunning(),"Pare o Play antes de executar")
+local sp=game.StarterPlayer:FindFirstChild("StarterPlayerScripts")
+local client=sp and sp:FindFirstChild("AnimeCarssArenaV111")
+local server=game:GetService("ServerScriptService"):FindFirstChild("AnimeCarssServidorV111")
+assert(client and server,"Cliente ou servidor ativo não encontrado. Nada alterado.")
+local roots={client=client,server=server}
+local manifest={
+{scope="server",name="MatchRPC",cls="ModuleScript",before=930293744,after=2639149584,edits={{8333,20,[====[
+    a=Bot.choose(g,s.botDifficulty)
+]====]},{6362,39,[====[
+    s=make(mode,{userId},profile,luck,if mode=="bot" then (requested or "normal") else nil)
+]====]},{5664,0,[====[
+   local requested=args.difficulty
+   if requested~=nil and (mode~="bot" or (requested~="facil" and requested~="normal" and requested~="dificil")) then
+    return false,"Dificuldade inválida."
+   end
+]====]},{3469,215,[====[
+ local function make(mode:string,users:{number},profile:string,luck:string,difficulty:Bot.Difficulty?):Session
+  local s:Session={id=newId(),g=R.new(Config.make(profile,luck)),mode=mode,botDifficulty=difficulty,users=users,last=nil,history={},receipts={},left=false}
+]====]},{1573,73,[====[
+  matchId=s.id,botDifficulty=s.botDifficulty,choosing=g.choosing,players={},turn=g.turn,round=g.round,
+]====]},{451,152,[====[
+type Session={id:string,g:T.Match,mode:string,botDifficulty:Bot.Difficulty?,users:{number},last:Last?,history:{[number]:History.Queue},receipts:{[number]:ReceiptCache},left:boolean}
+]====]}}},
+{scope="server",name="BotAI",cls="ModuleScript",before=2912016657,after=1696660136,edits={{3205,95,[====[
+  local n=math.min(handLimit,FUSION_LIMIT)
+  for i=1,n-1 do
+   for j=i+1,n do
+    local score=3
+    if hard then
+     local id=Fusion.preview(p,i,j)
+     if id then
+      local result=C[id];local input=C[p.hand[i]]
+      if result.cost<=p.mana-reserve and result.world then
+       local world=table.find(p.worlds,result.world)
+       if world then
+        local opening=false
+        for lane=(world-1)*6+1,world*6 do if not p.field[lane] then opening=true;break end end
+        if opening then score+=math.max(0,result.atk-input.atk)*2+math.max(0,result.pv-input.pv) end
+       end
+      end
+     end
+    end
+    consider({kind="fusion",card=i,second=j},score)
+   end
+]====]},{2981,0,[====[
+   if hard then
+    if not own then
+     -- Compre presença por mana: encher posições livres ganha ações nos próximos turnos.
+     score+=70+8*(card.atk+card.pv)/card.cost-(card.atk+card.pv)*2
+    end
+    if enemy and not own then score+=C[enemy.id].atk*4 end
+    if card.heal and not own and supportNeeded then score+=7 end
+    if p.mana-card.cost<reserve and not (enemy and not own) then score-=6 end
+   end
+]====]},{2563,55,[====[
+  for slot=1,handLimit do
+   local card=C[p.hand[slot]]
+]====]},{1461,87,[====[
+    local lethal=C[own.id].atk>=victim.pv
+    local waste=0
+    if hard and lethal then
+     -- Poupe o golpe forte se outro atacante pronto da mesma frente consegue romper a guarda.
+     local myAttack=C[own.id].atk
+     local first=math.floor((i-1)/3)*3+1
+     for lane=first,math.min(g.lanes,first+2) do
+      local ally=p.field[lane]
+      if ally and ally~=own and R.ready(g,ally) then
+       local attack=C[ally.id].atk
+       if attack>=victim.pv and attack<myAttack then waste=math.max(waste,myAttack-attack) end
+      end
+     end
+    end
+    return (if lethal then 120+C[victim.id].atk else 80+C[own.id].atk)
+     +(if hard then (if lethal then 5*C[victim.id].atk-10*waste else C[victim.id].atk) else 0)
+]====]},{840,0,[====[
+  if hard then
+   if p.power=="Aurora" and p.hpAtual<=p.hpMaximo-2 then
+    if p.hpAtual<=8 then score+=105 end
+    for lane=1,g.lanes do
+     local u=p.field[lane]
+     if u and u.pv<C[u.id].pv then score+=math.min(2,C[u.id].pv-u.pv)*12 end
+    end
+   elseif p.power=="Meteoro" then
+    for lane=1,g.lanes do
+     local u=rival.field[lane];if u and u.pv<=3 then score+=C[u.id].atk*7 end
+    end
+   end
+  end
+]====]},{545,0,[====[
+ if easy then
+  -- Treino de iniciante: limita o volume de decisões, não as regras do
+  -- jogo. Guarda mana e deixa algumas oportunidades de ataque passarem.
+  local entryBudget=if g.round<5 then 2 else 3
+  local attackBudget=if g.round<4 then 2 elseif g.round<7 then 3 else 5
+  local acted=0
+  for _,unit in pairs(p.field) do if unit.acted==g.round then acted+=1 end end
+  -- Desenvolvimento simples: primeiro espaço livre, primeira carta compatível.
+  if g.cfg.profile~="Arena" or p.entries<entryBudget then
+   for lane=1,g.lanes do
+    if not p.field[lane] then
+     for slot=1,math.min(8,handLimit) do
+      local a:T.Action={kind="summon",lane=lane,card=slot}
+      if R.check(g,g.turn,a)==nil then return a end
+     end
+    end
+   end
+  end
+  if g.cfg.profile=="Arena" and acted>=attackBudget then return best end
+  for lane=1,g.lanes do
+   local u=p.field[lane]
+   if u and R.ready(g,u) then
+    local options,need=R.options(g,g.turn,lane,"attack")
+    local a,b=options[1],options[2]
+    if a then
+     local intent:T.Action={kind="attack",lane=lane,uid=u.uid,target=a.lane,targetOwner=a.owner,targetUid=a.uid,target2=if need==2 and b then b.lane else nil,uid2=if need==2 and b then b.uid else nil}
+     if R.check(g,g.turn,intent)==nil then return intent end
+    end
+   end
+  end
+  return best
+ end
+ local reserve=0
+ local supportNeeded=false
+ if hard and g.cfg.profile=="Arena" then
+  local danger=0
+  for lane=1,g.lanes do
+   local ally=p.field[lane]
+   if ally and ally.pv<C[ally.id].pv then supportNeeded=true end
+   local u=rival.field[lane]
+   if u and not R.defender(g,g.turn,lane) then danger+=C[u.id].atk end
+  end
+  local power=Powers.catalog[p.power]
+  if power and (danger>=p.hpAtual/2 or (p.power=="Ruptura" and rival.hpAtual<=7)) then reserve=power.cost end
+ end
+]====]},{279,0,[====[
+ local handLimit=math.min(#p.hand,HAND_LIMIT)
+]====]},{177,42,[====[
+local Fusion=require(script.Parent.Fusao)
+local Powers=require(script.Parent.PoderBase)
+export type Difficulty="facil"|"normal"|"dificil"
+local HAND_LIMIT=64
+local FUSION_LIMIT=24
+local function choose(g:T.Match,difficulty:Difficulty?):T.Action
+ local easy=difficulty=="facil"
+ local hard=difficulty=="dificil"
+]====]}}},
+{scope="server",name="TestsArena",cls="ModuleScript",before=4119715786,after=4270555435,edits={{5758,0,[====[
+ local function key(a:T.Action):string
+  return table.concat({a.kind,tostring(a.lane),tostring(a.card),tostring(a.second),tostring(a.target),tostring(a.target2),tostring(a.uid),tostring(a.targetUid),tostring(a.targetOwner),tostring(a.uid2)},":")
+ end
+ local levels:{Bot.Difficulty}={"facil","normal","dificil"}
+ local function duel(left:Bot.Difficulty,right:Bot.Difficulty):(string,number,number)
+  local game=fresh()
+  local trace:{string}={}
+  for n=1,600 do
+   if game.choosing~=0 then selectWorlds(game) end
+   local level=if game.turn==1 then left else right
+   local selected=Bot.choose(game,level)
+   local rival=game.players[3-game.turn]
+   local hand,deck,offered,unseen,picks=rival.hand,rival.deck,rival.offered,rival.unseen,rival.picks
+   rival.hand={"desconhecida"};rival.deck={"outra"};rival.offered={8};rival.unseen={7};rival.picks={6}
+   assert(key(selected)==key(Bot.choose(game,level)),"Escolha depende de informação privada do rival")
+   rival.hand,rival.deck,rival.offered,rival.unseen,rival.picks=hand,deck,offered,unseen,picks
+   assert(R.check(game,game.turn,selected)==nil)
+   trace[n]=key(selected)
+   act(game,selected)
+   if game.winner~=0 then
+    assert(game.players[3-game.winner].hpAtual==0)
+    return table.concat(trace,"|"),game.winner,n
+   end
+  end
+  error("O duelo não terminou: "..left.."/"..right)
+ end
+ for i,left in ipairs(levels) do
+  local right=levels[i%#levels+1]
+  local trace,winner,steps=duel(left,right)
+  assert(trace==duel(left,right),"Trajetória do bot não é reproduzível")
+  table.insert(passed,left.." x "..right..": vencedor "..winner..", "..steps.." ações válidas e reproduzíveis")
+  local reverse,reverseWinner,reverseSteps=duel(right,left)
+  assert(reverse==duel(right,left),"Trajetória invertida não é reproduzível")
+  table.insert(passed,right.." x "..left..": vencedor "..reverseWinner..", "..reverseSteps.." ações válidas e reproduzíveis")
+ end
+ local tactical=fresh()
+ tactical.round=2
+ local tacticalOwn,tacticalRival=tactical.players[1],tactical.players[2]
+ tacticalOwn.hand={};tacticalOwn.mana=0
+ tacticalOwn.field[1]={id="Akari@1:1",uid=1,owner=1,lane=1,pv=2,born=1,acted=0,farmed=0}
+ tacticalOwn.field[2]={id="Goro@1:1",uid=2,owner=1,lane=2,pv=6,born=1,acted=0,farmed=0}
+ tacticalRival.field[1]={id="Goro@1:1",uid=3,owner=2,lane=1,pv=1,born=1,acted=0,farmed=0}
+ local ordinary=Bot.choose(tactical,"normal")
+ local strategic=Bot.choose(tactical,"dificil")
+ assert(ordinary.kind=="attack" and ordinary.lane==1)
+ assert(strategic.kind=="attack" and strategic.lane==2)
+ act(tactical,strategic)
+ assert(not tacticalRival.field[1] and R.ready(tactical,tacticalOwn.field[1]))
+ local follow=Bot.choose(tactical,"dificil")
+ act(tactical,follow)
+ assert(tacticalRival.hpAtual==tacticalRival.hpMaximo-4)
+ table.insert(passed,"Difícil limpa a guarda com 1 ATK e preserva 4 ATK para o golpe direto")
+ local crowded=fresh()
+ for _=1,10000 do table.insert(crowded.players[1].hand,"Akari@1:1") end
+ for _,level in ipairs(levels) do
+  local action=Bot.choose(crowded,level)
+  assert(R.check(crowded,1,action)==nil)
+ end
+ table.insert(passed,"Todos os níveis validam uma decisão mesmo com 10 mil cartas extras")
+]====]},{1651,0,[====[
+ local novice=fresh()
+ assert(Bot.choose(novice,"facil").kind=="summon")
+ act(novice,Bot.choose(novice,"facil"));act(novice,Bot.choose(novice,"facil"))
+ assert(novice.players[1].entries==2 and novice.players[1].mana==1)
+ assert(Bot.choose(novice,"facil").kind=="endTurn")
+ assert(Bot.choose(novice,"normal").kind=="summon")
+ assert(R.check(novice,1,Bot.choose(novice,"normal"))==nil)
+ table.insert(passed,"Fácil reduz o ritmo voluntariamente; terceira invocação continua legal pelas regras")
+]====]}}},
+{scope="server",name="TestsMatchRPC",cls="ModuleScript",before=3584062283,after=3463128142,edits={{7301,0,[====[
+ assert(bot.botDifficulty=="normal")
+ for i,difficulty in ipairs({"facil","normal","dificil"}) do
+  local user=400+i
+  local b=ok(user,"start",{mode="bot",difficulty=difficulty})
+  assert(b.botDifficulty==difficulty)
+  b=ok(user,"select",{actor=1,rev=b.rev,a=1,b=2,power="Meteoro"})
+  b=action(user,b,{kind="endTurn"})
+  local a=ok(user,"bot",{rev=b.rev,difficulty="expert"})
+  assert(a.last.actor==2 and a.botDifficulty==difficulty and a.rev>b.rev)
+ end
+ table.insert(passed,"Níveis do bot validados na entrada e preservados no snapshot e na decisão")
+]====]},{7262,0,[====[
+ assert(not call(88,"start",{mode="bot",difficulty=true}))
+ assert(not call(88,"start",{mode="bot",difficulty="expert"}))
+ assert(not call(88,"start",{mode="local",difficulty="facil"}))
+ assert(not call(88,"start",{mode="online",difficulty="normal"}))
+]====]}}},
+{scope="client",name="BotAI",cls="ModuleScript",before=2912016657,after=1696660136,edits={{3205,95,[====[
+  local n=math.min(handLimit,FUSION_LIMIT)
+  for i=1,n-1 do
+   for j=i+1,n do
+    local score=3
+    if hard then
+     local id=Fusion.preview(p,i,j)
+     if id then
+      local result=C[id];local input=C[p.hand[i]]
+      if result.cost<=p.mana-reserve and result.world then
+       local world=table.find(p.worlds,result.world)
+       if world then
+        local opening=false
+        for lane=(world-1)*6+1,world*6 do if not p.field[lane] then opening=true;break end end
+        if opening then score+=math.max(0,result.atk-input.atk)*2+math.max(0,result.pv-input.pv) end
+       end
+      end
+     end
+    end
+    consider({kind="fusion",card=i,second=j},score)
+   end
+]====]},{2981,0,[====[
+   if hard then
+    if not own then
+     -- Compre presença por mana: encher posições livres ganha ações nos próximos turnos.
+     score+=70+8*(card.atk+card.pv)/card.cost-(card.atk+card.pv)*2
+    end
+    if enemy and not own then score+=C[enemy.id].atk*4 end
+    if card.heal and not own and supportNeeded then score+=7 end
+    if p.mana-card.cost<reserve and not (enemy and not own) then score-=6 end
+   end
+]====]},{2563,55,[====[
+  for slot=1,handLimit do
+   local card=C[p.hand[slot]]
+]====]},{1461,87,[====[
+    local lethal=C[own.id].atk>=victim.pv
+    local waste=0
+    if hard and lethal then
+     -- Poupe o golpe forte se outro atacante pronto da mesma frente consegue romper a guarda.
+     local myAttack=C[own.id].atk
+     local first=math.floor((i-1)/3)*3+1
+     for lane=first,math.min(g.lanes,first+2) do
+      local ally=p.field[lane]
+      if ally and ally~=own and R.ready(g,ally) then
+       local attack=C[ally.id].atk
+       if attack>=victim.pv and attack<myAttack then waste=math.max(waste,myAttack-attack) end
+      end
+     end
+    end
+    return (if lethal then 120+C[victim.id].atk else 80+C[own.id].atk)
+     +(if hard then (if lethal then 5*C[victim.id].atk-10*waste else C[victim.id].atk) else 0)
+]====]},{840,0,[====[
+  if hard then
+   if p.power=="Aurora" and p.hpAtual<=p.hpMaximo-2 then
+    if p.hpAtual<=8 then score+=105 end
+    for lane=1,g.lanes do
+     local u=p.field[lane]
+     if u and u.pv<C[u.id].pv then score+=math.min(2,C[u.id].pv-u.pv)*12 end
+    end
+   elseif p.power=="Meteoro" then
+    for lane=1,g.lanes do
+     local u=rival.field[lane];if u and u.pv<=3 then score+=C[u.id].atk*7 end
+    end
+   end
+  end
+]====]},{545,0,[====[
+ if easy then
+  -- Treino de iniciante: limita o volume de decisões, não as regras do
+  -- jogo. Guarda mana e deixa algumas oportunidades de ataque passarem.
+  local entryBudget=if g.round<5 then 2 else 3
+  local attackBudget=if g.round<4 then 2 elseif g.round<7 then 3 else 5
+  local acted=0
+  for _,unit in pairs(p.field) do if unit.acted==g.round then acted+=1 end end
+  -- Desenvolvimento simples: primeiro espaço livre, primeira carta compatível.
+  if g.cfg.profile~="Arena" or p.entries<entryBudget then
+   for lane=1,g.lanes do
+    if not p.field[lane] then
+     for slot=1,math.min(8,handLimit) do
+      local a:T.Action={kind="summon",lane=lane,card=slot}
+      if R.check(g,g.turn,a)==nil then return a end
+     end
+    end
+   end
+  end
+  if g.cfg.profile=="Arena" and acted>=attackBudget then return best end
+  for lane=1,g.lanes do
+   local u=p.field[lane]
+   if u and R.ready(g,u) then
+    local options,need=R.options(g,g.turn,lane,"attack")
+    local a,b=options[1],options[2]
+    if a then
+     local intent:T.Action={kind="attack",lane=lane,uid=u.uid,target=a.lane,targetOwner=a.owner,targetUid=a.uid,target2=if need==2 and b then b.lane else nil,uid2=if need==2 and b then b.uid else nil}
+     if R.check(g,g.turn,intent)==nil then return intent end
+    end
+   end
+  end
+  return best
+ end
+ local reserve=0
+ local supportNeeded=false
+ if hard and g.cfg.profile=="Arena" then
+  local danger=0
+  for lane=1,g.lanes do
+   local ally=p.field[lane]
+   if ally and ally.pv<C[ally.id].pv then supportNeeded=true end
+   local u=rival.field[lane]
+   if u and not R.defender(g,g.turn,lane) then danger+=C[u.id].atk end
+  end
+  local power=Powers.catalog[p.power]
+  if power and (danger>=p.hpAtual/2 or (p.power=="Ruptura" and rival.hpAtual<=7)) then reserve=power.cost end
+ end
+]====]},{279,0,[====[
+ local handLimit=math.min(#p.hand,HAND_LIMIT)
+]====]},{177,42,[====[
+local Fusion=require(script.Parent.Fusao)
+local Powers=require(script.Parent.PoderBase)
+export type Difficulty="facil"|"normal"|"dificil"
+local HAND_LIMIT=64
+local FUSION_LIMIT=24
+local function choose(g:T.Match,difficulty:Difficulty?):T.Action
+ local easy=difficulty=="facil"
+ local hard=difficulty=="dificil"
+]====]}}},
+{scope="client",name="Duelo",cls="LocalScript",before=316303675,after=1057730521,edits={{31336,88,[====[
+ if portrait~=narrow and (page=="worlds" or page=="botOptions") and root.Visible and not busy then render() end
+]====]},{31046,97,[====[
+ if io.KeyCode==Enum.KeyCode.Escape and root.Visible then
+  if page=="duel" then cancelSelection()
+  elseif page=="botOptions" and not busy then page="menu";notice="";render() end
+ end
+]====]},{27937,86,[====[
+ UI.tile(root,"Treino contra bot · "..MenuBot.label(botDifficulty),.12,.50,.37,.14,UI.ally,function() if not busy then notice="";page="botOptions";render() end end)
+]====]},{24010,0,[====[
+ if page=="botOptions" then
+  MenuBot.draw(root,botDifficulty,function(level)
+   if busy then return end
+   botDifficulty=level;notice="";render()
+  end,function() start(true) end,function()
+   if busy then return end
+   notice="";page="menu";render()
+  end,notice)
+  return
+ end
+]====]},{7127,134,[====[
+ local args=MenuBot.request(solo,online,profile,luck,botDifficulty)
+ local ok,msg,data,assigned=rpc("start",args)
+]====]},{5364,57,[====[
+ if solo then return if i==1 then "Você" else "Bot · "..MenuBot.label(activeBotDifficulty) end
+]====]},{3143,0,[====[
+ activeBotDifficulty=if MenuBot.valid(data.botDifficulty) then data.botDifficulty :: MenuBot.Difficulty else "normal"
+]====]},{1669,0,[====[
+local botDifficulty:MenuBot.Difficulty="normal"
+local activeBotDifficulty:MenuBot.Difficulty="normal"
+]====]},{397,0,[====[
+local MenuBot=require(script.Parent.MenuBot)
+]====]}}},
+{scope="client",name="Mesa3D",cls="ModuleScript",before=4270997828,after=3261204866,edits={{46306,170,[====[
+ motion=function(value:boolean) reduced=value;inspectedPose=nil;restoreDecor();if guideAtt~=0 then refreshGuide() end end,hitAt=hitAt,region=function() return focus end,ending=function(w:number) result=w end}
+]====]},{45722,186,[====[
+  restoreDecor();Guide.close(guide);ImpactFX.destroy(feedback);destroyed=true;A.destroy(rival);A.destroy(own);conn:Disconnect();mouse:Disconnect();touch:Disconnect();hoverConn:Disconnect();scene:Destroy()
+]====]},{39617,27,[====[
+  clearGuide();ImpactFX.reset(feedback)
+]====]},{27041,0,[====[
+  if guideAtt~=0 and guideRev~=g.rev then clearGuide() end
+]====]},{25852,0,[====[
+  if guideAtt~=0 and guideHover~=nextTarget then guideHover=nextTarget;refreshGuide() end
+]====]},{25651,195,[====[
+  local nextTarget:T.Target?=nil
+  if hit and hit:GetAttribute("SlotArena")==true then
+   local lane,side=hit:GetAttribute("Coluna"),hit:GetAttribute("Lado")
+   if type(lane)=="number" and type(side)=="number" then
+    nextMarker=markers[key(side,lane)]
+    local owner=if side==1 then seat else 3-seat
+    for _,d in ipairs(guideOptions) do if d.owner==owner and d.lane==lane then nextTarget=d;break end end
+   end
+]====]},{25460,108,[====[
+  if io.UserInputType~=Enum.UserInputType.MouseMovement or (selectedSlot==0 and guideAtt==0) or not formation then return end
+]====]},{20025,0,[====[
+  end
+  local sourceUnit=if att>0 then g.players[seat].field[att] else nil
+  if att>0 and not err and sourceUnit then
+   guideAtt=att;guideRev=g.rev;guideNeed=need;guideKind=action;guideUid=sourceUnit.uid;guideOptions=options
+   for _,d in ipairs(chosen or {}) do
+    for _,valid in ipairs(options) do
+     if d.owner==valid.owner and d.lane==valid.lane and d.uid==valid.uid then table.insert(guideChosen,valid);break end
+    end
+   end
+   if formation then sourceMarker=markers[key(1,att)];if sourceMarker then Slot.source(sourceMarker,true) end end
+   refreshGuide()
+]====]},{18256,57,[====[
+  local need:number=0;local err:string?=nil
+  if att>0 then options,need,err=R.options(g,seat,att,action) end
+]====]},{18166,0,[====[
+  clearGuide()
+]====]},{17985,75,[====[
+  clearGuide();restoreDecor();inspectedOwner,inspectedLane=owner,lane;inspectedPose=nil
+]====]},{17935,0,[====[
+ local guide=Guide.new(scene)
+ local guideAtt,guideRev,guideNeed=0,-1,0
+ local guideKind="attack"
+ local guideUid:number?=nil
+ local guideOptions:{T.Target}={}
+ local guideChosen:{T.Target}={}
+ local guideHover:T.Target?=nil
+ local sourceMarker:Slot.Marker?=nil
+ local function clearGuide()
+  if sourceMarker then Slot.source(sourceMarker,false);sourceMarker=nil end
+  if guideAtt~=0 then
+   -- Revogação imediata dos aros antigos, também se o snapshot mudou
+   -- antes que o controlador termine de reconstruir a seleção.
+   for _,d in ipairs(guideOptions) do
+    local side=if d.owner==seat then 1 else 2
+    local marker=markers[key(side,d.lane)]
+    if marker then Slot.set(marker,false,false,false,g.players[d.owner].away[d.lane]~=nil) end
+   end
+   table.clear(validPads);selecting=false
+  end
+  Guide.clear(guide);guideAtt=0;guideRev=-1;guideNeed=0;guideUid=nil;guideHover=nil
+  table.clear(guideOptions);table.clear(guideChosen)
+ end
+ local function refreshGuide()
+  if guideAtt==0 or guideRev~=g.rev then clearGuide();return end
+  local sourceUnit=g.players[seat].field[guideAtt]
+  if not sourceUnit or sourceUnit.uid~=guideUid then clearGuide();return end
+  local src=padFor(seat,guideAtt)
+  local figure=figures[key(seat,guideAtt)]
+  local targetsVisual:{Guide.Target}={}
+  local used:{[string]:boolean}={}
+  local function add(d:T.Target,picked:boolean)
+   local id=if d.direct then "direct" else d.owner..":"..d.lane
+   if used[id] then return end
+   local preview=Preview.describe(g,seat,guideAtt,guideKind,d)
+   if not preview then return end
+   local pad=padFor(d.owner,d.lane)
+   local point=if d.direct then origin+V(opponentX,1.45,(if d.owner==seat then 1 else -1)*(if formation then P.halfDepth+.65 else 8))
+    else pad.Position+V(0,.62,0)
+   table.insert(targetsVisual,{pad=pad,point=point,text=preview.text,selected=picked,direct=d.direct==true})
+   used[id]=true
+  end
+  for _,d in ipairs(guideChosen) do add(d,true) end
+  if #targetsVisual<guideNeed then
+   if guideHover then add(guideHover,false)
+   elseif #guideOptions==1 or (#guideOptions>0 and guideOptions[1].direct) then add(guideOptions[1],false) end
+  end
+  local sourceText:string?=nil
+  if guideKind=="transform" then
+   local info=Preview.describe(g,seat,guideAtt,guideKind,nil);sourceText=if info then info.text else nil
+  end
+  Guide.draw(guide,src,if figure then figure.rig.model else nil,guideKind,targetsVisual,sourceText,reduced,Input.TouchEnabled)
+ end
+]====]},{3152,0,[====[
+local Preview=require(script.Parent.PreviaCombate)
+local Guide=require(script.Parent.GuiaCombate)
+]====]}}},
+{scope="client",name="TestsArena",cls="ModuleScript",before=4119715786,after=4270555435,edits={{5758,0,[====[
+ local function key(a:T.Action):string
+  return table.concat({a.kind,tostring(a.lane),tostring(a.card),tostring(a.second),tostring(a.target),tostring(a.target2),tostring(a.uid),tostring(a.targetUid),tostring(a.targetOwner),tostring(a.uid2)},":")
+ end
+ local levels:{Bot.Difficulty}={"facil","normal","dificil"}
+ local function duel(left:Bot.Difficulty,right:Bot.Difficulty):(string,number,number)
+  local game=fresh()
+  local trace:{string}={}
+  for n=1,600 do
+   if game.choosing~=0 then selectWorlds(game) end
+   local level=if game.turn==1 then left else right
+   local selected=Bot.choose(game,level)
+   local rival=game.players[3-game.turn]
+   local hand,deck,offered,unseen,picks=rival.hand,rival.deck,rival.offered,rival.unseen,rival.picks
+   rival.hand={"desconhecida"};rival.deck={"outra"};rival.offered={8};rival.unseen={7};rival.picks={6}
+   assert(key(selected)==key(Bot.choose(game,level)),"Escolha depende de informação privada do rival")
+   rival.hand,rival.deck,rival.offered,rival.unseen,rival.picks=hand,deck,offered,unseen,picks
+   assert(R.check(game,game.turn,selected)==nil)
+   trace[n]=key(selected)
+   act(game,selected)
+   if game.winner~=0 then
+    assert(game.players[3-game.winner].hpAtual==0)
+    return table.concat(trace,"|"),game.winner,n
+   end
+  end
+  error("O duelo não terminou: "..left.."/"..right)
+ end
+ for i,left in ipairs(levels) do
+  local right=levels[i%#levels+1]
+  local trace,winner,steps=duel(left,right)
+  assert(trace==duel(left,right),"Trajetória do bot não é reproduzível")
+  table.insert(passed,left.." x "..right..": vencedor "..winner..", "..steps.." ações válidas e reproduzíveis")
+  local reverse,reverseWinner,reverseSteps=duel(right,left)
+  assert(reverse==duel(right,left),"Trajetória invertida não é reproduzível")
+  table.insert(passed,right.." x "..left..": vencedor "..reverseWinner..", "..reverseSteps.." ações válidas e reproduzíveis")
+ end
+ local tactical=fresh()
+ tactical.round=2
+ local tacticalOwn,tacticalRival=tactical.players[1],tactical.players[2]
+ tacticalOwn.hand={};tacticalOwn.mana=0
+ tacticalOwn.field[1]={id="Akari@1:1",uid=1,owner=1,lane=1,pv=2,born=1,acted=0,farmed=0}
+ tacticalOwn.field[2]={id="Goro@1:1",uid=2,owner=1,lane=2,pv=6,born=1,acted=0,farmed=0}
+ tacticalRival.field[1]={id="Goro@1:1",uid=3,owner=2,lane=1,pv=1,born=1,acted=0,farmed=0}
+ local ordinary=Bot.choose(tactical,"normal")
+ local strategic=Bot.choose(tactical,"dificil")
+ assert(ordinary.kind=="attack" and ordinary.lane==1)
+ assert(strategic.kind=="attack" and strategic.lane==2)
+ act(tactical,strategic)
+ assert(not tacticalRival.field[1] and R.ready(tactical,tacticalOwn.field[1]))
+ local follow=Bot.choose(tactical,"dificil")
+ act(tactical,follow)
+ assert(tacticalRival.hpAtual==tacticalRival.hpMaximo-4)
+ table.insert(passed,"Difícil limpa a guarda com 1 ATK e preserva 4 ATK para o golpe direto")
+ local crowded=fresh()
+ for _=1,10000 do table.insert(crowded.players[1].hand,"Akari@1:1") end
+ for _,level in ipairs(levels) do
+  local action=Bot.choose(crowded,level)
+  assert(R.check(crowded,1,action)==nil)
+ end
+ table.insert(passed,"Todos os níveis validam uma decisão mesmo com 10 mil cartas extras")
+]====]},{1651,0,[====[
+ local novice=fresh()
+ assert(Bot.choose(novice,"facil").kind=="summon")
+ act(novice,Bot.choose(novice,"facil"));act(novice,Bot.choose(novice,"facil"))
+ assert(novice.players[1].entries==2 and novice.players[1].mana==1)
+ assert(Bot.choose(novice,"facil").kind=="endTurn")
+ assert(Bot.choose(novice,"normal").kind=="summon")
+ assert(R.check(novice,1,Bot.choose(novice,"normal"))==nil)
+ table.insert(passed,"Fácil reduz o ritmo voluntariamente; terceira invocação continua legal pelas regras")
+]====]}}},
+{scope="client",name="SlotFeedback",cls="ModuleScript",before=2912077676,after=3464828263,edits={{2082,0,[====[
+end
+-- A origem usa um aro ciano distinto, sem se tornar alvo disponível.
+function S.source(m:Marker,on:boolean)
+ m.outer:SetAttribute("Origem",on)
+ if on then
+  m.gui.Enabled=true;m.glow.Enabled=true;m.stroke.Enabled=true;m.second.Enabled=true
+  m.stroke.Color=Color3.fromRGB(116,222,255);m.second.Color=Color3.fromRGB(198,241,255);m.glow.Transparency=.42
+ elseif not m.valid then
+  m.gui.Enabled=m.clock.Visible;m.glow.Enabled=false;m.stroke.Enabled=false;m.second.Enabled=false
+ end
+]====]},{2017,0,[====[
+ m.stroke.Color=Color3.fromRGB(255,207,73);m.second.Color=Color3.fromRGB(255,207,73)
+]====]},{1654,107,[====[
+ m.valid=valid;m.outer:SetAttribute("Origem",false);m.outer:SetAttribute("Disponivel",valid);m.outer:SetAttribute("Escolhido",picked and valid)
+]====]}}},
+{scope="client",name="TestsPosicoes",cls="ModuleScript",before=2575271583,after=3862630786,edits={{5118,17,[====[
+-- Teste visual do guia pelo método Scene.highlight (Studio cliente).
+-- Não faz solicitações RPC nem modifica a partida real.
+local function guia():{string}
+ assert(Run:IsClient() and not workspace:FindFirstChild("AnimeCarss_MesaLocal"))
+ local Scenario=require(script.Parent.CenarioLocal)
+ local H=require(script.Parent.Habilidades)
+ local g=R.new(Config.make("Arena"));Scenario.prepare(g)
+ local st=Scene.open(g,1,function(_owner:number,_lane:number) end)
+ local ok,err=pcall(function()
+  task.wait(1.1)
+  local root=assert(workspace:FindFirstChild("AnimeCarss_MesaLocal"))
+  local guide=assert(root:FindFirstChild("Guia de combate"))
+  local function counts():(number,number)
+   local beams,bills=0,0
+   for _,o in ipairs(guide:GetDescendants()) do
+    if o:IsA("Beam") then beams+=1 elseif o:IsA("BillboardGui") then bills+=1 end
+    assert(not o:IsA("BasePart"),"Guia tem objeto consultável")
+   end
+   return beams,bills
+  end
+  st.highlight(0,4,0,"attack",{})
+  local beams,bills=counts();assert(beams==3 and bills==1,"Um alvo deve mostrar uma prévia")
+  local sources,valid=0,0
+  for _,o in ipairs(root:GetDescendants()) do
+   if o:GetAttribute("Origem")==true then sources+=1 end
+   if o:GetAttribute("Disponivel")==true then valid+=1 end
+  end
+  assert(sources==1 and valid==1)
+  st.highlight(0,0,0)
+  beams,bills=counts();assert(beams==0 and bills==0)
+  -- Todas as três casas vazias da faixa representam um mesmo ataque direto.
+  for i=4,6 do g.players[2].field[i]=nil end
+  st.sync(1);st.highlight(0,4,0,"attack",{})
+  beams,bills=counts();assert(beams==3 and bills==1,"A faixa vazia deve mostrar só uma rota direta")
+  st.highlight(0,0,0)
+  g.players[1].field[7].id=H.shukaku
+  st.sync(1)
+  local choices,need=R.options(g,1,7,"attack");assert(need==2)
+  st.highlight(0,7,0,"attack",{choices[1],choices[2]})
+  beams,bills=counts();assert(beams==6 and bills==2)
+  -- Simula revisão remota durante a escolha e observa a limpeza no RenderStepped.
+  g.rev+=1;task.wait(.15)
+  assert(#guide:GetChildren()==0)
+  for _,o in ipairs(root:GetDescendants()) do assert(o:GetAttribute("Origem")~=true and o:GetAttribute("Disponivel")~=true,"Guia antigo após revisão") end
+ end)
+ st.close();assert(ok,tostring(err))
+ return {"Guia de ação: alvo único, direto sem duplicatas, dois alvos, cancelamento e revisão."}
+end
+return {run=run,guia=guia}
+]====]}}},
+{scope="client",name="Placar",cls="ModuleScript",before=2948248755,after=760881621,edits={{1097,95,[====[
+ end) else UI.label(face,if string.sub(name,1,3)=="Bot" then "BOT" else string.sub(name,1,1),0,.1,1,.8,14) end
+]====]}}},
+{scope="client",name="MenuBot",cls="ModuleScript",before=nil,after=2244564531,source=[====[
+--!strict
+-- Tela de configuração do treino. Só escolhe um nível; quem decide é o servidor.
+local UI=require(script.Parent.AnimeUI)
+local M={}
+export type Difficulty="facil"|"normal"|"dificil"
+export type Option={id:Difficulty,title:string,description:string}
+local options:{Option}={
+ {id="facil",title="Fácil",description="Aprenda as regras. Ataques e invocações limitados, sem exigir estratégias avançadas."},
+ {id="normal",title="Normal",description="Duelo equilibrado. Usa mana, fusões, defesa, cura e ataques de forma razoável."},
+ {id="dificil",title="Difícil",description="Desafio tático. Analisa ameaças, recursos, alvos, sinergias e habilidades."},
+}
+function M.valid(value:any):boolean
+ return value=="facil" or value=="normal" or value=="dificil"
+end
+function M.request(solo:boolean,online:boolean,profile:string,luck:string,difficulty:Difficulty):{[string]:any}
+ local mode=if online then "online" elseif solo then "bot" else "local"
+ local args:{[string]:any}={mode=mode,profile=profile,luck=luck}
+ if mode=="bot" then args.difficulty=difficulty end
+ return args
+end
+function M.label(id:Difficulty):string
+ for _,option in ipairs(options) do if option.id==id then return option.title end end
+ return "Normal"
+end
+function M.draw(root:Frame,current:Difficulty,choose:(Difficulty)->(),start:()->(),back:()->(),notice:string?)
+ UI.tile(root,"Treino contra bot",.09,.052,.82,.086,UI.panel,nil)
+ UI.tile(root,"Escolha o nível de desafio",.08,.15,.84,.053,UI.panel,nil)
+ local narrow=root.AbsoluteSize.X<root.AbsoluteSize.Y
+ for i,option in ipairs(options) do
+  local x,y,w,h:number,number,number,number
+  if narrow then
+   x,y,w,h=.075,.23+(i-1)*.145,.85,.135
+  else
+   x,y,w,h=.07+(i-1)*.29,.235,.28,.365
+  end
+  local selected=current==option.id
+  local button=UI.tile(root,option.title..(if selected then "\nSelecionado" else ""),x,y,w,if narrow then h*.44 else h*.34,if selected then UI.gold else UI.ally,function() choose(option.id) end)
+  button.Name="Dificuldade_"..option.id;button:SetAttribute("Selecionado",selected)
+  -- Texto separado e passivo: não captura o toque, não altera a partida.
+  local description=UI.label(root,option.description,x+.015,y+(if narrow then h*.44 else h*.35),w-.03,if narrow then h*.53 else h*.58,if narrow then 17 else 20,nil,true)
+  description.Name="Descricao_"..option.id
+ end
+ UI.tile(root,"Iniciar treino · "..M.label(current),.18,.69,.64,.105,UI.gold,start).Name="IniciarTreino"
+ UI.tile(root,"Voltar",.31,.82,.38,.085,UI.panel,back).Name="VoltarTreino"
+ if notice and notice~="" then UI.tile(root,notice,.08,.916,.84,.07,UI.panel,nil) end
+end
+return M
+]====]},
+{scope="client",name="PreviaCombate",cls="ModuleScript",before=nil,after=1061857912,source=[====[
+--!strict
+-- Previsão somente de leitura: não chama Regras.apply, hooks ou RNG.
+local R=require(script.Parent.Regras)
+local T=require(script.Parent.Types)
+local C=require(script.Parent.CardCatalog).cards
+local H=require(script.Parent.Habilidades)
+local P={}
+export type Estimate={text:string,minimum:number?,maximum:number?,uncertain:boolean}
+local function damage(n:number,factor:number,before:number):number
+ return math.min(before,math.max(0,math.floor(n*factor+.5)))
+end
+function P.describe(g:T.Match,actor:number,lane:number,kind:string,target:T.Target?):Estimate?
+ local options,need,err=R.options(g,actor,lane,kind)
+ if err then return nil end
+ local u=g.players[actor].field[lane]
+ if not u then return nil end
+ if kind=="transform" and need==0 then return {text="Shukaku · "..C[H.shukaku].pv.." DEF",uncertain=false} end
+ if not target then return nil end
+ local d:T.Target?=nil
+ for _,choice in ipairs(options) do
+  if choice.owner==target.owner and choice.lane==target.lane and choice.uid==target.uid then d=choice;break end
+ end
+ if not d then return nil end
+ local victim=g.players[d.owner].field[d.lane]
+ if kind=="banish" then return {text="Retorna R"..(g.round+H.absence),uncertain=false} end
+ if kind=="support" and victim then
+  local gain=math.max(0,math.min(C[victim.id].pv-victim.pv,C[u.id].heal or 0))
+  return {text="+"..gain.." PV",minimum=gain,maximum=gain,uncertain=false}
+ end
+ if kind~="attack" then return nil end
+ local base=C[u.id].atk
+ local before=if d.direct then g.players[d.owner].hpAtual elseif victim then victim.pv else 0
+ local suffix=if d.direct then " PV · direto" else " DEF"
+ if #(g.hooks.onBeforeDamage or {})>0 or #(g.hooks.onAttackDeclared or {})>0 then
+  return {text="Base "..base..suffix.."*",uncertain=true}
+ end
+ if g.cfg.luck=="Desativada" then
+  local n=damage(base,1,before)
+  return {text="−"..n..suffix,minimum=n,maximum=n,uncertain=false}
+ end
+ local cfg=g.cfg
+ local low=damage(base,(1-cfg.variation)*(if cfg.critical>=1 then cfg.multiplier else 1),before)
+ local high=damage(base,(1+cfg.variation)*(if cfg.critical>0 then cfg.multiplier else 1),before)
+ local result=if low==high then "−"..low else "−"..low.."–"..high
+ if cfg.dodge>=1 then return {text="Esquiva · 0",minimum=0,maximum=0,uncertain=true} end
+ return {text=result..suffix..(if cfg.dodge>0 then " · esquiva possível" else " · sorte"),minimum=if cfg.dodge>0 then 0 else low,maximum=high,uncertain=true}
+end
+return P
+]====]},
+{scope="client",name="GuiaCombate",cls="ModuleScript",before=nil,after=3794280546,source=[====[
+--!strict
+-- Guia de intenção local. Não compartilha peças com os efeitos de combate.
+local G={}
+local V=Vector3.new
+local color=Color3.fromRGB
+export type Guide={folder:Folder,attachments:{Attachment}}
+export type Target={pad:BasePart,point:Vector3,text:string,selected:boolean,direct:boolean}
+function G.new(parent:Instance):Guide
+ local f=Instance.new("Folder");f.Name="Guia de combate";f.Parent=parent
+ return {folder=f,attachments={}}
+end
+function G.clear(g:Guide)
+ for _,a in ipairs(g.attachments) do a:Destroy() end
+ table.clear(g.attachments);g.folder:ClearAllChildren()
+end
+function G.close(g:Guide) G.clear(g);g.folder:Destroy() end
+local function anchor(g:Guide,pad:BasePart,point:Vector3):Attachment
+ local a=Instance.new("Attachment");a.Name="Guia (visual)";a.Position=pad.CFrame:PointToObjectSpace(point);a.Parent=pad
+ table.insert(g.attachments,a);return a
+end
+local function beam(g:Guide,a:Attachment,b:Attachment,tint:Color3,width:number,selected:boolean)
+ local e=Instance.new("Beam");e.Name="Trajetória de intenção";e.Attachment0=a;e.Attachment1=b
+ e.FaceCamera=true;e.Width0=width;e.Width1=width;e.Color=ColorSequence.new(tint)
+ e.Transparency=NumberSequence.new(if selected then .12 else .38);e.LightEmission=.55;e.Segments=1;e.Parent=g.folder
+end
+local function label(g:Guide,a:Attachment,text:string,tint:Color3,touch:boolean)
+ local sign=Instance.new("BillboardGui");sign.Name="Prévia de ação";sign.Adornee=a
+ sign.AlwaysOnTop=true;sign.Active=false;sign.LightInfluence=0;sign.MaxDistance=240
+ sign.Size=UDim2.fromOffset(if touch then 128 else 166,if touch then 31 else 38);sign.Parent=g.folder
+ local txt=Instance.new("TextLabel");txt.Size=UDim2.fromScale(1,1);txt.BackgroundColor3=color(19,26,39);txt.BackgroundTransparency=.14
+ txt.Text=text;txt.TextScaled=true;txt.TextWrapped=true;txt.Font=Enum.Font.GothamBold;txt.TextColor3=tint;txt.Active=false;txt.Parent=sign
+ local round=Instance.new("UICorner");round.CornerRadius=UDim.new(0,6);round.Parent=txt
+ local stroke=Instance.new("UIStroke");stroke.Color=tint;stroke.Thickness=1.3;stroke.Transparency=.18;stroke.Parent=txt
+ local padding=Instance.new("UIPadding");padding.PaddingLeft=UDim.new(0,4);padding.PaddingRight=UDim.new(0,4);padding.Parent=txt
+end
+function G.draw(g:Guide,source:BasePart,model:Model?,kind:string,targets:{Target},sourceText:string?,reduced:boolean,touch:boolean)
+ G.clear(g)
+ local tint=if kind=="support" then color(117,246,180) elseif kind=="banish" then color(207,154,255) else color(255,205,97)
+ if model then
+  local hi=Instance.new("Highlight");hi.Name="Tropa selecionada";hi.Adornee=model
+  hi.FillColor=tint;hi.FillTransparency=.87;hi.OutlineColor=tint;hi.OutlineTransparency=.06;hi.DepthMode=Enum.HighlightDepthMode.Occluded;hi.Parent=g.folder
+ end
+ local start=source.CFrame.Position+V(0,.62,0)
+ if sourceText then label(g,anchor(g,source,source.CFrame.Position+V(0,4.95,0)),sourceText,tint,touch) end
+ for _,target in ipairs(targets) do
+  local finish=target.point
+  local delta=V(finish.X-start.X,0,finish.Z-start.Z)
+  if delta.Magnitude>.35 then
+   local dir=delta.Unit;local side=V(dir.Z,0,-dir.X)
+   local a=anchor(g,source,start+dir*.85)
+   local b=anchor(g,target.pad,finish-dir*.55)
+   local width=if reduced then .13 elseif target.selected then .26 else .19
+   beam(g,a,b,tint,width,target.selected)
+   -- Cabeça da seta no destino, independente da duração das animações.
+   for _,sign in ipairs({-1,1}) do
+    local wing=anchor(g,target.pad,finish-dir*1.37+side*(sign*.48))
+    beam(g,wing,b,tint,width,target.selected)
+   end
+  end
+  local y=if target.direct then 1.40 else 3.7
+  label(g,anchor(g,target.pad,finish+V(0,y,0)),target.text,tint,touch)
+ end
+end
+return G
+]====]},
+{scope="client",name="CenarioLocal",cls="ModuleScript",before=nil,after=134092925,source=[====[
+--!strict
+-- Dados de teste privados, habilitados em Servidor.server somente em Studio + Duelo local.
+local T=require(script.Parent.Types)
+local C=require(script.Parent.CardCatalog).cards
+local roster=require(script.Parent.Elenco)
+local H=require(script.Parent.Habilidades)
+local M={}
+function M.prepare(g:T.Match)
+ assert(g.cfg.profile=="Arena")
+ g.choosing=0;g.lanes=24;g.round=12;g.turn=1
+ for owner,p in ipairs(g.players) do
+  p.worlds={2,1,6,5};p.offered={};p.picks={};p.hand={};p.power="Aurora"
+  p.mana=44;p.granted=44;p.entries=0;p.spent=0
+  for _,v in ipairs(roster) do if not v.exclusive then table.insert(p.hand,v.id) end end
+  local function place(lane:number,id:string,hp:number?)
+   g.serial+=1
+   local c=C[id]
+   p.field[lane]={uid=g.serial,owner=owner,lane=lane,id=id,form=c.form,pv=hp or c.pv,
+    born=9,acted=0,farmed=0,charge=if id==H.baryon then H.charge else 0}
+  end
+  place(1,H.baryon);place(4,"Akari@2:2");place(7,H.beast);place(10,"Akari@1:3",3)
+  place(13,"Goro@6:1");place(14,"Goro@6:3");place(19,"Yuna@5:3");place(22,"Yuna@5:1")
+ end
+end
+return M
+]====]}
+}
+local function source(m) return m.Source:gsub("\r\n","\n") end
+local function hash(s)
+ local n=0
+ for i=1,#s do n=(n*31+string.byte(s,i))%4294967296 end
+ return n
+end
+local changes,additions={},{}
+-- Preflight completo nas DUAS pastas. Nenhuma fonte é alterada se qualquer
+-- versão estiver divergente; o estado final é verificado por hash.
+for _,e in ipairs(manifest) do
+ local root=roots[e.scope]
+ local live=root:FindFirstChild(e.name)
+ if live then
+  assert(live:IsA(e.cls),"Classe incorreta: "..e.scope.."/"..e.name)
+  local before=source(live)
+  if hash(before)==e.after then continue end
+  assert(e.before and hash(before)==e.before,"Fonte divergente v140: "..e.scope.."/"..e.name..". Nada alterado; envie a Saída.")
+  local result=before
+  for _,patch in ipairs(e.edits) do
+   local offset,count,replacement=patch[1],patch[2],patch[3]
+   result=result:sub(1,offset)..replacement..result:sub(offset+count+1)
+  end
+  assert(hash(result)==e.after,"Falha de verificação: "..e.scope.."/"..e.name)
+  table.insert(changes,{module=live,before=live.Source,after=result,expected=e.after})
+ else
+  assert(e.before==nil and e.source and e.cls=="ModuleScript","Fonte ausente: "..e.scope.."/"..e.name)
+  assert(hash(e.source)==e.after,"Fonte nova incompleta: "..e.name)
+  table.insert(additions,{parent=root,name=e.name,source=e.source,expected=e.after})
+ end
+end
+if #changes==0 and #additions==0 then print("[ACW V141] Já instalada.");return end
+local history=game:GetService("ChangeHistoryService")
+pcall(function() history:SetWaypoint("Antes v141") end)
+local changed,created={},{}
+local ok,err=pcall(function()
+ for _,a in ipairs(additions) do
+  local m=Instance.new("ModuleScript");table.insert(created,m)
+  m.Name=a.name;m.Source=a.source;m.Parent=a.parent
+  assert(hash(source(m))==a.expected)
+ end
+ for _,a in ipairs(changes) do
+  table.insert(changed,a);a.module.Source=a.after
+  assert(hash(source(a.module))==a.expected)
+ end
+end)
+if not ok then
+ for i=#changed,1,-1 do pcall(function() changed[i].module.Source=changed[i].before end) end
+ for i=#created,1,-1 do pcall(function() created[i]:Destroy() end) end
+ error("Instalação interrompida; restauração tentada: "..tostring(err))
+end
+pcall(function() history:SetWaypoint("Depois v141") end)
+print("[ACW V141] Instalada! Guia de combate e bot com três dificuldades. "..#changed.." fontes atualizadas; "..#created.." novas.")

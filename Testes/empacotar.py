@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parent.parent
 subprocess.check_call([sys.executable,str(root/'Testes/manifesto.py'),'--check'])
 subprocess.check_call([sys.executable,str(root/'Testes/build_imports.py')])
 subprocess.check_call([sys.executable,str(root/'Testes/build_imports.py'),'--check'])
-spec=json.loads((root/'IMPORTS.json').read_text());version=re.search(r'-v(\d+)\.rbxmx',next(iter(spec))).group(1)
+spec=json.loads((root/'IMPORTS.json').read_text());version=re.search(r'-v(\d+)\.rbxmx',next(k for k in spec if 'Arena3D' in k)).group(1)
 subprocess.check_call([sys.executable,str(root/"Testes/validar_partida135.py")])
 name=root.parent/f'AnimeCarss-v{version}-Fontes.zip'
 with zipfile.ZipFile(name,'w',zipfile.ZIP_DEFLATED,compresslevel=8) as z:

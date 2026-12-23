@@ -45,10 +45,16 @@ for _,v in ipairs(roster) do
  if v.exclusive then
   cards[v.id]={name=v.form,role="Duelista",atk=v.atk,pv=v.def,cost=0,minRound=9,world=1,exclusive=true}
  end
+ if v.world then
+  cards[v.id]={name=v.family,role=assert(v.role),atk=v.atk,pv=v.def,cost=1,minRound=1,world=v.world,special=v.special}
+ end
  local c=cards[v.id]
  c.series="Naruto";c.family=v.family;c.form=v.form;c.visual=v.key
- c.name=if v.exclusive then v.form elseif v.key=="NarutoSage" then "Naruto — Modo Sábio" else v.family.." "..v.form
+ c.name=if v.exclusive then v.form elseif v.key=="NarutoSage" then "Naruto — Modo Sábio" elseif v.form=="" then v.family else v.family.." "..v.form
  c.atk=v.atk;c.pv=v.def;c.heal=v.heal
+ if v.special=="shield" then c.shieldAmount=3;c.cooldown=2
+ elseif v.special=="buff" then c.buffAttack=2;c.duration=2
+ elseif v.special=="paralyze" then c.duration=1 end
  if not v.exclusive then
   local prior=previous[v.family]
   if prior then
@@ -62,7 +68,7 @@ for _,v in ipairs(roster) do
 end
 for _,c in pairs(cards) do
  c.category=category(c)
- if c.category=="Suporte" then c.heal=c.heal or H.legacyHeal end
+ if c.category=="Suporte" and not c.special then c.heal=c.heal or H.legacyHeal end
  if c.world and not c.exclusive then
   c.minRound=({1,3,5,9})[c.cost]
   if c.series=="Legado" and c.cost<4 then
@@ -81,13 +87,21 @@ local function eligible(world:number,tier:number,start:number):string
  end
  error("Catálogo sem família elegível para "..world.." / T"..tier)
 end
+-- Abertura de duas famílias nomeadas por mundo. Compras seguintes alternam
+-- as famílias T1 nomeadas com as cartas legadas (sem novas evoluções fictícias).
+local named:{[number]:{string}}={}
+for _,v in ipairs(roster) do
+ local c=cards[v.id]
+ if c.world and c.cost==1 and not c.exclusive then
+  local pool=named[c.world] or {};named[c.world]=pool;table.insert(pool,v.id)
+ end
+end
 local maxTier=Progress.maxTier
 local function deal(p:T.Side,round:number,offset:number)
  if round==1 then
   for _,world in ipairs(p.worlds) do
-   local f=featured[world] or (world-1)%4+1
-   table.insert(p.hand,eligible(world,1,f))
-   table.insert(p.hand,eligible(world,1,if f==1 then 3 else f%4+1))
+   local pool=assert(named[world]);assert(#pool==2)
+   table.insert(p.hand,pool[1]);table.insert(p.hand,pool[2])
   end
   return
  end
@@ -97,7 +111,11 @@ local function deal(p:T.Side,round:number,offset:number)
   local world=p.worlds[(round-2+i+offset)%#p.worlds+1]
   local level=if i<guaranteed then tier else (round+i+offset)%math.max(1,tier-(if guaranteed>0 then 1 else 0))+1
   local family=if i<guaranteed then featured[world] else nil
-  table.insert(p.hand,eligible(world,level,family or ((math.floor(round/4)+world+i+offset)%4+1)))
+  if level==1 and (round+i+offset)%3~=0 then
+   local pool=assert(named[world]);table.insert(p.hand,pool[(round+i+offset)%2+1])
+  else
+   table.insert(p.hand,eligible(world,level,family or ((math.floor(round/4)+world+i+offset)%4+1)))
+  end
  end
 end
 local function fusion(a:string,b:string):(string?,string?)

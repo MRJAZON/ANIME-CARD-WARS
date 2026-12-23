@@ -1,3 +1,5 @@
+> **Atualização v145:** a Arena agora inicia com 40 HP, alterna a iniciativa entre rodadas, concede +1 mana por fusão válida e usa os poderes atualizados. Consulte [balanceamento v145](BALANCEAMENTO_V145.md); o texto abaixo registra a versão histórica quando houver divergência. A implantação no Studio permanece pendente.
+
 > Referência anterior à entrega de Arena. Para a versão atual, consulte o [guia](../GUIA.md), as [regras e o protocolo atuais](PARTIDA.md) e o [relatório de validação](RELATORIO.md).
 
 # Testes e homologação
@@ -37,7 +39,7 @@ print(table.concat(require(p.TestsFusao).run(),"\n"))
 
 Verifique as assinaturas dos módulos ao atualizar a versão. Teste também em duas janelas de cliente do mesmo servidor: pareamento, mundo, turno, ações, segredo da mão, desconexão. Verifique Saída e Script Analysis Luau. Valide:
 
-- [ ] Início: 12 HP, 3 mana, 4 cartas e 2 mundos.
+- [ ] Início (Arena v140): 30 HP, 3 mana, 4 cartas e 2 mundos.
 - [ ] Progressão 3/5/7/9, compra, mundos e saldo acumulado.
 - [ ] Todos os oito biomas: 6 casas distintas, 0/1/2/5/6 ocupadas, afinidade, troca confirmada e retaguarda.
 - [ ] Fusão compatível/incompatível, mudança de alvo, clique duplo lógico, suporte e poderes.

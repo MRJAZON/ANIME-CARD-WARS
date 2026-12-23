@@ -1,5 +1,5 @@
 {
-  "AnimeCarss-Servidor-v135.rbxmx": {
+  "AnimeCarss-Servidor-v145.rbxmx": {
     "folder": "AnimeCarssServidorV111",
     "scripts": [
       {
@@ -144,7 +144,7 @@
       }
     ]
   },
-  "AnimeCarss-Arena3D-v135.rbxmx": {
+  "AnimeCarss-Arena3D-v145.rbxmx": {
     "folder": "AnimeCarssArenaV111",
     "scripts": [
       {
@@ -591,6 +591,161 @@
         "name": "ImpactoFX",
         "source": "ImpactoFX.luau",
         "class": "ModuleScript"
+      },
+      {
+        "name": "AcaoCorporal138",
+        "class": "ModuleScript",
+        "source": "AcaoCorporal138.luau"
+      },
+      {
+        "name": "AnimNaruto138",
+        "class": "ModuleScript",
+        "source": "AnimNaruto138.luau"
+      },
+      {
+        "name": "AnimGaara138",
+        "class": "ModuleScript",
+        "source": "AnimGaara138.luau"
+      },
+      {
+        "name": "AnimHaku138",
+        "class": "ModuleScript",
+        "source": "AnimHaku138.luau"
+      },
+      {
+        "name": "AnimTsunade138",
+        "class": "ModuleScript",
+        "source": "AnimTsunade138.luau"
+      },
+      {
+        "name": "AnimShukaku138",
+        "class": "ModuleScript",
+        "source": "AnimShukaku138.luau"
+      },
+      {
+        "name": "ArteDadosHD1139",
+        "class": "ModuleScript",
+        "source": "ArteDadosHD1139.luau"
+      },
+      {
+        "name": "ArteDadosHD2139",
+        "class": "ModuleScript",
+        "source": "ArteDadosHD2139.luau"
+      },
+      {
+        "name": "ArteDadosHD3139",
+        "class": "ModuleScript",
+        "source": "ArteDadosHD3139.luau"
+      },
+      {
+        "name": "SelecaoArena",
+        "class": "ModuleScript",
+        "source": "SelecaoArena.luau"
+      },
+      {
+        "name": "MenuBot",
+        "class": "ModuleScript",
+        "source": "MenuBot.luau"
+      },
+      {
+        "name": "PreviaCombate",
+        "class": "ModuleScript",
+        "source": "PreviaCombate.luau"
+      },
+      {
+        "name": "GuiaCombate",
+        "class": "ModuleScript",
+        "source": "GuiaCombate.luau"
+      },
+      {
+        "name": "CenarioLocal",
+        "class": "ModuleScript",
+        "source": "CenarioLocal.luau"
+      },
+      {
+        "name": "CenarioDuelo",
+        "class": "ModuleScript",
+        "source": "CenarioDuelo.luau"
+      },
+      {
+        "name": "ModelosWest143",
+        "class": "ModuleScript",
+        "source": "ModelosWest143.luau"
+      },
+      {
+        "name": "ModelosRock143",
+        "class": "ModuleScript",
+        "source": "ModelosRock143.luau"
+      },
+      {
+        "name": "ModelosSky143",
+        "class": "ModuleScript",
+        "source": "ModelosSky143.luau"
+      },
+      {
+        "name": "ModelosDark143",
+        "class": "ModuleScript",
+        "source": "ModelosDark143.luau"
+      },
+      {
+        "name": "AnimWest143",
+        "class": "ModuleScript",
+        "source": "AnimWest143.luau"
+      },
+      {
+        "name": "AnimRock143",
+        "class": "ModuleScript",
+        "source": "AnimRock143.luau"
+      },
+      {
+        "name": "AnimSky143",
+        "class": "ModuleScript",
+        "source": "AnimSky143.luau"
+      },
+      {
+        "name": "AnimDark143",
+        "class": "ModuleScript",
+        "source": "AnimDark143.luau"
+      },
+      {
+        "name": "FXWest143",
+        "class": "ModuleScript",
+        "source": "FXWest143.luau"
+      },
+      {
+        "name": "FXRock143",
+        "class": "ModuleScript",
+        "source": "FXRock143.luau"
+      },
+      {
+        "name": "FXSky143",
+        "class": "ModuleScript",
+        "source": "FXSky143.luau"
+      },
+      {
+        "name": "FXDark143",
+        "class": "ModuleScript",
+        "source": "FXDark143.luau"
+      },
+      {
+        "name": "Cabelos143Dados",
+        "class": "ModuleScript",
+        "source": "Cabelos143Dados.luau"
+      },
+      {
+        "name": "Cabelos143DadosA",
+        "class": "ModuleScript",
+        "source": "Cabelos143DadosA.luau"
+      },
+      {
+        "name": "Cabelos143DadosB",
+        "class": "ModuleScript",
+        "source": "Cabelos143DadosB.luau"
+      },
+      {
+        "name": "Cabelos143DadosC",
+        "class": "ModuleScript",
+        "source": "Cabelos143DadosC.luau"
       }
     ]
   }

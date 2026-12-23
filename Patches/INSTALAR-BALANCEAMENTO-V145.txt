@@ -1,0 +1,372 @@
+-- ANIME CARD WARS v145: balanceamento, base v144.
+assert(not game:GetService("RunService"):IsRunning(),"Pare o Play antes de executar")
+local sp=game.StarterPlayer:FindFirstChild("StarterPlayerScripts")
+local client=sp and sp:FindFirstChild("AnimeCarssArenaV111")
+local server=game:GetService("ServerScriptService"):FindFirstChild("AnimeCarssServidorV111")
+assert(client and server,"Cliente ou servidor ativo não encontrado. Nada alterado.")
+local roots={client=client,server=server}
+local manifest={
+{scope="server",name="Config",cls="ModuleScript",before=3685008815,after=2028002574,edits={{666,23,[====[
+  c.hp=40;c.hpMax=c.hp
+]====]}}},
+{scope="server",name="CardCatalog",cls="ModuleScript",before=1968542680,after=3090838649,edits={{2405,59,[====[
+ if v.special=="shield" then c.shieldAmount=3;c.cooldown=2
+]====]}}},
+{scope="server",name="PoderBase",cls="ModuleScript",before=2325659709,after=36782342,edits={{1756,123,[====[
+    local after,absorbed=Combat.damageAfter(u,u.pv,math.max(0,-def.troopPV))
+    if healing then after=math.min(u.pv+def.troopPV,C[u.id].pv);absorbed=0 end
+]====]},{1433,78,[====[
+  side.hpAtual=math.clamp(before+def.playerHP,0,side.hpMaximo)
+]====]},{247,351,[====[
+ Meteoro={name="Meteoro",cost=8,cooldown=3,description="3 de dano a todas as tropas inimigas.",playerHP=0,troopPV=-3},
+ Aurora={name="Aurora",cost=7,cooldown=3,description="Cura 9 HP e 3 PV de cada aliado.",playerHP=9,troopPV=3},
+ Ruptura={name="Ruptura",cost=10,cooldown=3,description="12 de dano direto ao rival.",playerHP=-12,troopPV=0},
+} :: {[string]:{name:string,cost:number,cooldown:number,description:string,playerHP:number,troopPV:number}}
+]====]}}},
+{scope="server",name="Regras",cls="ModuleScript",before=2577898293,after=570053280,edits={{6521,111,[====[
+  local beforeMana=p.mana
+  p.mana=math.min(g.cfg.cap,p.mana+1)
+  local fusionEvent=Skills.event(g,"",actor,0,id)
+  fusionEvent.before=beforeMana;fusionEvent.after=p.mana
+  Skills.emit(g,"onFusion",fusionEvent)
+  return true,"Evolução: "..Catalog.cards[id].name.." · +1 mana"
+]====]},{6253,80,[====[
+  -- Arena alterna a iniciativa: R1 1,2; R2 2,1; R3 1,2.
+  -- Cada lado ainda recebe exatamente um turno e uma compra por rodada.
+  local lastActor=if g.cfg.profile=="Arena" and g.round%2==0 then 1 else 2
+  if actor==lastActor then
+   g.round+=1
+   if g.cfg.profile=="Arena" then g.turn=actor end
+   startRound(g)
+  else turnEvent(g,"onTurnStart") end
+]====]}}},
+{scope="server",name="BotAI",cls="ModuleScript",before=2474277689,after=414889780,edits={{3499,77,[====[
+     if u and u.pv<C[u.id].pv then score+=math.min(assert(def).troopPV,C[u.id].pv-u.pv)*12 end
+]====]},{3349,57,[====[
+   if p.power=="Aurora" then
+]====]},{3260,74,[====[
+  elseif p.power=="Aurora" and p.hpAtual<=p.hpMaximo-assert(def).playerHP then score=105 end
+]====]},{3087,61,[====[
+  local def=Powers.catalog[p.power]
+  if p.power=="Ruptura" and def then
+   local damage=-def.playerHP
+   score=if rival.hpAtual<=damage then 1200 else 85
+]====]},{2924,110,[====[
+  if power and (danger>=p.hpAtual/2 or (p.power=="Ruptura" and rival.hpAtual<=-power.playerHP+3)) then reserve=power.cost end
+]====]}}},
+{scope="server",name="TestsArena",cls="ModuleScript",before=4270555435,after=3222609146,edits={{5258,81,[====[
+ act(g,{kind="power"});assert(p.hpAtual==16 and p.field[2].pv==4 and p.mana==13)
+]====]},{4732,0,[====[
+ assert(g.turn==2);act(g,{kind="endTurn"});assert(g.turn==1)
+]====]},{4222,119,[====[
+ table.insert(passed,"Fusão +1 mana, consumo de duas cartas, preview, evolução antecipada e custo de invocação")
+]====]},{3873,56,[====[
+ act(g,{kind="summon",card=3,lane=4});assert(p.mana==2)
+]====]},{3718,91,[====[
+ act(g,{kind="fusion",card=1,second=3});assert(#p.hand==3 and p.hand[3]==id and p.mana==4)
+]====]},{2184,101,[====[
+ assert(p.hpAtual==40 and p.hpMaximo==40 and g.players[2].hpAtual==40 and g.players[2].hpMaximo==40)
+]====]},{1511,140,[====[
+ assert(healer.hpAtual==40 and healer.hpMaximo==40)
+ table.insert(passed,"Arena com teto de cura em 40 HP; perfis legados seguem em 12 HP")
+]====]},{1427,55,[====[
+ healer.power="Aurora";healer.mana=7;healer.hpAtual=39
+]====]},{1371,0,[====[
+ -- Alternância autoritativa em toda a partida, inclusive nas expansões.
+ local initiative=fresh()
+ local expected={1,2,2,1,1,2,2,1,1,2,2,1,1,2,2,1,1,2,2,1}
+ for step,owner in ipairs(expected) do
+  assert(initiative.turn==owner and initiative.round==math.ceil(step/2))
+  local rev=initiative.rev
+  assert(not R.apply(initiative,3-owner,rev,{kind="endTurn"}))
+  local a,b=initiative.players[1],initiative.players[2]
+  local mana,hand=a.mana,#a.hand
+  act(initiative,{kind="endTurn"})
+  assert(not R.apply(initiative,owner,rev,{kind="endTurn"}))
+  if initiative.choosing~=0 then selectWorlds(initiative) end
+  if step%2==1 then assert(a.mana==mana and #a.hand==hand and b.mana==mana and #b.hand==hand)
+  else assert(a.mana==mana+a.granted and #a.hand==hand+3 and b.mana==a.mana and #b.hand==#a.hand) end
+ end
+ table.insert(passed,"Iniciativa R1–R10, turno exclusivo, uma compra e um ganho por rodada, expansão e replay")
+ assert(C.cards["Sasuke@8:1"].atk==5 and C.cards["Sasuke@8:1"].pv==2)
+ assert(C.cards["Yuna@5:1"].atk==0 and C.cards["Yuna@5:1"].pv==4 and C.cards["Yuna@5:1"].heal==3)
+ assert(C.cards["Akari@1:4"].atk==7 and C.cards["Akari@1:4"].pv==7)
+ assert(C.cards["Teuchi@2:1"].shieldAmount==3)
+ table.insert(passed,"Sasuke 5/2, Tsunade 0/4, Gaara Beast 7/7, escudo Teuchi 3")
+ local powers=fresh();local owner,foe=powers.players[1],powers.players[2]
+ owner.power="Ruptura";owner.mana=20;foe.hpAtual=40
+ act(powers,{kind="power"})
+ assert(owner.mana==10 and foe.hpAtual==28 and powers.winner==0)
+ assert(not R.apply(powers,1,powers.rev,{kind="power"}))
+ local powerResult=assert(assert(powers.lastEvent).results)[1]
+ assert(powerResult.before==40 and powerResult.after==28 and powerResult.direct)
+ for _=1,3 do advance(powers) end
+ if powers.turn==2 then act(powers,{kind="endTurn"}) end
+ act(powers,{kind="power"});assert(foe.hpAtual==16)
+ table.insert(passed,"Ruptura 12 HP por 10 mana, evento correto, recarga preservada")
+ local fusionGame=fresh();local fusionSide=fusionGame.players[1]
+ fusionSide.mana=0;fusionSide.hand={"Akari@1:1","Rei@2:1","Rei@2:2"}
+ for i=1,2 do
+  local rev=fusionGame.rev
+  act(fusionGame,{kind="fusion",card=if i==1 then 1 else 2,second=if i==1 then 2 else 1})
+  assert(fusionSide.mana==i and #fusionSide.hand==3-i)
+  assert(not R.apply(fusionGame,1,rev,{kind="fusion",card=1,second=2}))
+ end
+ assert(fusionSide.hand[1]=="Akari@1:3" and fusionSide.spent==0)
+ assert(not R.apply(fusionGame,1,fusionGame.rev,{kind="fusion",card=1,second=1}) and fusionSide.mana==2)
+ table.insert(passed,"Fusão em cadeia concede +1 por fusão válida, sem gasto ou prêmio duplicado")
+]====]}}},
+{scope="server",name="TestsFusao",cls="ModuleScript",before=3933814610,after=1019341112,edits={{1740,67,[====[
+ assert(#p.hand==4 and p.hand[4]=="Akari@1:2" and p.mana==balance+1)
+]====]}}},
+{scope="server",name="TestsNaruto",cls="ModuleScript",before=347533640,after=182974029,edits={{1222,0,[====[
+ assert(g.turn==2);assert(R.apply(g,2,g.rev,{kind="endTurn"}));assert(g.turn==1)
+]====]},{979,119,[====[
+ assert(R.apply(g,1,g.rev,{kind="summon",card=1,lane=7}));assert(p.mana==2 and p.field[7].id==id and p.field[7].pv==4)
+]====]},{806,111,[====[
+ assert(R.apply(g,1,g.rev,{kind="fusion",card=1,second=2}));assert(#p.hand==1 and p.hand[1]==id and p.mana==4)
+]====]}}},
+{scope="server",name="TestsMatchRPC",cls="ModuleScript",before=3238991001,after=2749672519,edits={{8748,50,[====[
+ assert(localGame.round==2 and localGame.turn==2)
+]====]},{4312,0,[====[
+  if first.turn==2 then first=action(22,first,{kind="endTurn"}) end
+  assert(first.turn==1 and first.round==round)
+  first=ok(11,"state",{})
+]====]},{3918,84,[====[
+  while first.round<round do
+   first=action(if first.turn==1 then 11 else 22,first,{kind="endTurn"})
+  end
+]====]},{3762,117,[====[
+ assert(hp==40 and first.players[2].hpMaximo==40 and first.players[1].hpAtual==40 and first.players[1].hpMaximo==40)
+]====]},{3382,64,[====[
+ assert(first.players[1].mana==2 and #first.players[1].hand==2)
+]====]},{2546,64,[====[
+ assert(#first.players[1].hand==3 and first.players[1].mana==4)
+]====]}}},
+{scope="server",name="Elenco",cls="ModuleScript",before=3771978558,after=1331507457,edits={{2278,153,[====[
+table.insert(list,{id="Sasuke@8:1",family="Sasuke",form="Shippuden",key="SasukeShippuden",model="Sasuke_Shippuden",atk=5,def=2,world=8,role="Duelista"})
+]====]},{1333,71,[====[
+add("Yuna@5:1","Tsunade","Senju","TsunadeSenju","Tsunade_Senju",0,4,3)
+]====]},{1063,69,[====[
+add("Akari@1:4","Gaara","Beast Mode","GaaraBeast","Gaara_Beast",7,7)
+]====]}}},
+{scope="server",name="TestsHabilidades",cls="ModuleScript",before=1512758528,after=148581836,edits={{8908,78,[====[
+  if kind=="attack" then act(g,{kind="transform",lane=7});nextRoundFor(g,1) end
+]====]},{7775,164,[====[
+ pass(g);assert(g.round==13 and g.turn==1 and not enemy.field[1]);pass(g)
+ reject(g,{kind="summon",card=1,lane=1});act(g,{kind="power"});assert(not p.field[19])
+ pass(g)
+]====]},{7310,43,[====[
+ assert(g.round==12 and g.turn==2 and p.field[19].pv==1);pass(g)
+]====]},{7234,71,[====[
+  if r==11 then pass(g) end
+]====]},{7060,0,[====[
+  if r==10 then
+   assert(g.turn==2);act(g,{kind="attack",lane=20,target=19});pass(g)
+  end
+  assert(g.turn==1)
+]====]},{4930,51,[====[
+  act(g,{kind="transform",lane=7});nextRoundFor(g,1)
+]====]},{4572,18,[====[
+  nextRoundFor(g,owner)
+]====]},{3327,119,[====[
+ reject(g,{kind="swap",lane=7,card=5})
+ nextRoundFor(g,2);p.field[7].pv=1;act(g,{kind="attack",lane=7,target=7})
+]====]},{877,66,[====[
+ local g=R.new(Config.make("Arena"));Scenario.prepare(g);g.round=11;return g
+]====]},{847,0,[====[
+local function nextRoundFor(g:T.Match,owner:number)
+ local r=g.round
+ while g.round==r or g.turn~=owner do pass(g) end
+end
+]====]}}},
+{scope="client",name="BotAI",cls="ModuleScript",before=2474277689,after=414889780,edits={{3499,77,[====[
+     if u and u.pv<C[u.id].pv then score+=math.min(assert(def).troopPV,C[u.id].pv-u.pv)*12 end
+]====]},{3349,57,[====[
+   if p.power=="Aurora" then
+]====]},{3260,74,[====[
+  elseif p.power=="Aurora" and p.hpAtual<=p.hpMaximo-assert(def).playerHP then score=105 end
+]====]},{3087,61,[====[
+  local def=Powers.catalog[p.power]
+  if p.power=="Ruptura" and def then
+   local damage=-def.playerHP
+   score=if rival.hpAtual<=damage then 1200 else 85
+]====]},{2924,110,[====[
+  if power and (danger>=p.hpAtual/2 or (p.power=="Ruptura" and rival.hpAtual<=-power.playerHP+3)) then reserve=power.cost end
+]====]}}},
+{scope="client",name="CardCatalog",cls="ModuleScript",before=1968542680,after=3090838649,edits={{2405,59,[====[
+ if v.special=="shield" then c.shieldAmount=3;c.cooldown=2
+]====]}}},
+{scope="client",name="Config",cls="ModuleScript",before=3685008815,after=2028002574,edits={{666,23,[====[
+  c.hp=40;c.hpMax=c.hp
+]====]}}},
+{scope="client",name="Duelo",cls="LocalScript",before=274176735,after=28147706,edits={{23593,88,[====[
+  if not solo and not online and a.kind=="endTurn" and g.turn~=seat then page="pass";render();return end
+]====]}}},
+{scope="client",name="Regras",cls="ModuleScript",before=2577898293,after=570053280,edits={{6521,111,[====[
+  local beforeMana=p.mana
+  p.mana=math.min(g.cfg.cap,p.mana+1)
+  local fusionEvent=Skills.event(g,"",actor,0,id)
+  fusionEvent.before=beforeMana;fusionEvent.after=p.mana
+  Skills.emit(g,"onFusion",fusionEvent)
+  return true,"Evolução: "..Catalog.cards[id].name.." · +1 mana"
+]====]},{6253,80,[====[
+  -- Arena alterna a iniciativa: R1 1,2; R2 2,1; R3 1,2.
+  -- Cada lado ainda recebe exatamente um turno e uma compra por rodada.
+  local lastActor=if g.cfg.profile=="Arena" and g.round%2==0 then 1 else 2
+  if actor==lastActor then
+   g.round+=1
+   if g.cfg.profile=="Arena" then g.turn=actor end
+   startRound(g)
+  else turnEvent(g,"onTurnStart") end
+]====]}}},
+{scope="client",name="TestsArena",cls="ModuleScript",before=4270555435,after=3222609146,edits={{5258,81,[====[
+ act(g,{kind="power"});assert(p.hpAtual==16 and p.field[2].pv==4 and p.mana==13)
+]====]},{4732,0,[====[
+ assert(g.turn==2);act(g,{kind="endTurn"});assert(g.turn==1)
+]====]},{4222,119,[====[
+ table.insert(passed,"Fusão +1 mana, consumo de duas cartas, preview, evolução antecipada e custo de invocação")
+]====]},{3873,56,[====[
+ act(g,{kind="summon",card=3,lane=4});assert(p.mana==2)
+]====]},{3718,91,[====[
+ act(g,{kind="fusion",card=1,second=3});assert(#p.hand==3 and p.hand[3]==id and p.mana==4)
+]====]},{2184,101,[====[
+ assert(p.hpAtual==40 and p.hpMaximo==40 and g.players[2].hpAtual==40 and g.players[2].hpMaximo==40)
+]====]},{1511,140,[====[
+ assert(healer.hpAtual==40 and healer.hpMaximo==40)
+ table.insert(passed,"Arena com teto de cura em 40 HP; perfis legados seguem em 12 HP")
+]====]},{1427,55,[====[
+ healer.power="Aurora";healer.mana=7;healer.hpAtual=39
+]====]},{1371,0,[====[
+ -- Alternância autoritativa em toda a partida, inclusive nas expansões.
+ local initiative=fresh()
+ local expected={1,2,2,1,1,2,2,1,1,2,2,1,1,2,2,1,1,2,2,1}
+ for step,owner in ipairs(expected) do
+  assert(initiative.turn==owner and initiative.round==math.ceil(step/2))
+  local rev=initiative.rev
+  assert(not R.apply(initiative,3-owner,rev,{kind="endTurn"}))
+  local a,b=initiative.players[1],initiative.players[2]
+  local mana,hand=a.mana,#a.hand
+  act(initiative,{kind="endTurn"})
+  assert(not R.apply(initiative,owner,rev,{kind="endTurn"}))
+  if initiative.choosing~=0 then selectWorlds(initiative) end
+  if step%2==1 then assert(a.mana==mana and #a.hand==hand and b.mana==mana and #b.hand==hand)
+  else assert(a.mana==mana+a.granted and #a.hand==hand+3 and b.mana==a.mana and #b.hand==#a.hand) end
+ end
+ table.insert(passed,"Iniciativa R1–R10, turno exclusivo, uma compra e um ganho por rodada, expansão e replay")
+ assert(C.cards["Sasuke@8:1"].atk==5 and C.cards["Sasuke@8:1"].pv==2)
+ assert(C.cards["Yuna@5:1"].atk==0 and C.cards["Yuna@5:1"].pv==4 and C.cards["Yuna@5:1"].heal==3)
+ assert(C.cards["Akari@1:4"].atk==7 and C.cards["Akari@1:4"].pv==7)
+ assert(C.cards["Teuchi@2:1"].shieldAmount==3)
+ table.insert(passed,"Sasuke 5/2, Tsunade 0/4, Gaara Beast 7/7, escudo Teuchi 3")
+ local powers=fresh();local owner,foe=powers.players[1],powers.players[2]
+ owner.power="Ruptura";owner.mana=20;foe.hpAtual=40
+ act(powers,{kind="power"})
+ assert(owner.mana==10 and foe.hpAtual==28 and powers.winner==0)
+ assert(not R.apply(powers,1,powers.rev,{kind="power"}))
+ local powerResult=assert(assert(powers.lastEvent).results)[1]
+ assert(powerResult.before==40 and powerResult.after==28 and powerResult.direct)
+ for _=1,3 do advance(powers) end
+ if powers.turn==2 then act(powers,{kind="endTurn"}) end
+ act(powers,{kind="power"});assert(foe.hpAtual==16)
+ table.insert(passed,"Ruptura 12 HP por 10 mana, evento correto, recarga preservada")
+ local fusionGame=fresh();local fusionSide=fusionGame.players[1]
+ fusionSide.mana=0;fusionSide.hand={"Akari@1:1","Rei@2:1","Rei@2:2"}
+ for i=1,2 do
+  local rev=fusionGame.rev
+  act(fusionGame,{kind="fusion",card=if i==1 then 1 else 2,second=if i==1 then 2 else 1})
+  assert(fusionSide.mana==i and #fusionSide.hand==3-i)
+  assert(not R.apply(fusionGame,1,rev,{kind="fusion",card=1,second=2}))
+ end
+ assert(fusionSide.hand[1]=="Akari@1:3" and fusionSide.spent==0)
+ assert(not R.apply(fusionGame,1,fusionGame.rev,{kind="fusion",card=1,second=1}) and fusionSide.mana==2)
+ table.insert(passed,"Fusão em cadeia concede +1 por fusão válida, sem gasto ou prêmio duplicado")
+]====]}}},
+{scope="client",name="PoderBase",cls="ModuleScript",before=2325659709,after=36782342,edits={{1756,123,[====[
+    local after,absorbed=Combat.damageAfter(u,u.pv,math.max(0,-def.troopPV))
+    if healing then after=math.min(u.pv+def.troopPV,C[u.id].pv);absorbed=0 end
+]====]},{1433,78,[====[
+  side.hpAtual=math.clamp(before+def.playerHP,0,side.hpMaximo)
+]====]},{247,351,[====[
+ Meteoro={name="Meteoro",cost=8,cooldown=3,description="3 de dano a todas as tropas inimigas.",playerHP=0,troopPV=-3},
+ Aurora={name="Aurora",cost=7,cooldown=3,description="Cura 9 HP e 3 PV de cada aliado.",playerHP=9,troopPV=3},
+ Ruptura={name="Ruptura",cost=10,cooldown=3,description="12 de dano direto ao rival.",playerHP=-12,troopPV=0},
+} :: {[string]:{name:string,cost:number,cooldown:number,description:string,playerHP:number,troopPV:number}}
+]====]}}},
+{scope="client",name="TestsFusao",cls="ModuleScript",before=3933814610,after=1019341112,edits={{1740,67,[====[
+ assert(#p.hand==4 and p.hand[4]=="Akari@1:2" and p.mana==balance+1)
+]====]}}},
+{scope="client",name="TestsNaruto",cls="ModuleScript",before=347533640,after=182974029,edits={{1222,0,[====[
+ assert(g.turn==2);assert(R.apply(g,2,g.rev,{kind="endTurn"}));assert(g.turn==1)
+]====]},{979,119,[====[
+ assert(R.apply(g,1,g.rev,{kind="summon",card=1,lane=7}));assert(p.mana==2 and p.field[7].id==id and p.field[7].pv==4)
+]====]},{806,111,[====[
+ assert(R.apply(g,1,g.rev,{kind="fusion",card=1,second=2}));assert(#p.hand==1 and p.hand[1]==id and p.mana==4)
+]====]}}},
+{scope="client",name="Elenco",cls="ModuleScript",before=3771978558,after=1331507457,edits={{2278,153,[====[
+table.insert(list,{id="Sasuke@8:1",family="Sasuke",form="Shippuden",key="SasukeShippuden",model="Sasuke_Shippuden",atk=5,def=2,world=8,role="Duelista"})
+]====]},{1333,71,[====[
+add("Yuna@5:1","Tsunade","Senju","TsunadeSenju","Tsunade_Senju",0,4,3)
+]====]},{1063,69,[====[
+add("Akari@1:4","Gaara","Beast Mode","GaaraBeast","Gaara_Beast",7,7)
+]====]}}},
+{scope="client",name="CharacterPreviewStudio",cls="ModuleScript",before=2462246452,after=879205539,edits={{14909,326,[====[
+    display.Text=if action=="HEAL" then (if current.special=="shield" then "Escudo +"..tostring(Catalog[current.id].shieldAmount) elseif current.special=="buff" then "ATK +2" elseif current.special=="paralyze" then "Sombra · bloqueio" else "Cura · contato") elseif action=="TRANSFORM" then "Transformação" elseif #dests==2 then "Contato simultâneo" else "Contato"
+]====]},{370,0,[====[
+local Catalog=require(script.Parent.CardCatalog).cards
+]====]}}}
+}
+local function source(m) return m.Source:gsub("\r\n","\n") end
+local function hash(s)
+ local n=0
+ for i=1,#s do n=(n*31+string.byte(s,i))%4294967296 end
+ return n
+end
+local changes,additions={},{}
+-- Preflight completo nas DUAS pastas. Nenhuma fonte é alterada se qualquer
+-- versão estiver divergente; o estado final é verificado por hash.
+for _,e in ipairs(manifest) do
+ local root=roots[e.scope]
+ local live=root:FindFirstChild(e.name)
+ if live then
+  assert(live:IsA(e.cls),"Classe incorreta: "..e.scope.."/"..e.name)
+  local before=source(live)
+  if hash(before)==e.after then continue end
+  assert(e.before and hash(before)==e.before,"Fonte divergente v144: "..e.scope.."/"..e.name..". Nada alterado; envie a Saída.")
+  local result=before
+  for _,patch in ipairs(e.edits) do
+   local offset,count,replacement=patch[1],patch[2],patch[3]
+   result=result:sub(1,offset)..replacement..result:sub(offset+count+1)
+  end
+  assert(#result<200000,"Source acima do limite: "..e.name)
+  assert(hash(result)==e.after,"Falha de verificação: "..e.scope.."/"..e.name)
+  table.insert(changes,{module=live,before=live.Source,after=result,expected=e.after})
+ else
+  assert(e.before==nil and e.source and e.cls=="ModuleScript","Fonte ausente: "..e.scope.."/"..e.name)
+  assert(#e.source<200000,"Source acima do limite: "..e.name)
+  assert(hash(e.source)==e.after,"Fonte nova incompleta: "..e.name)
+  table.insert(additions,{parent=root,name=e.name,source=e.source,expected=e.after})
+ end
+end
+if #changes==0 and #additions==0 then print("[ACW V145] Já instalada.");return end
+local history=game:GetService("ChangeHistoryService")
+pcall(function() history:SetWaypoint("Antes v145") end)
+local changed,created={},{}
+local ok,err=pcall(function()
+ for _,a in ipairs(additions) do
+  local m=Instance.new("ModuleScript");table.insert(created,m)
+  m.Name=a.name;m.Source=a.source;m.Parent=a.parent
+  assert(hash(source(m))==a.expected)
+ end
+ for _,a in ipairs(changes) do
+  table.insert(changed,a);a.module.Source=a.after
+  assert(hash(source(a.module))==a.expected)
+ end
+end)
+if not ok then
+ for i=#changed,1,-1 do pcall(function() changed[i].module.Source=changed[i].before end) end
+ for i=#created,1,-1 do pcall(function() created[i]:Destroy() end) end
+ error("Instalação interrompida; restauração tentada: "..tostring(err))
+end
+pcall(function() history:SetWaypoint("Depois v145") end)
+print("[ACW V145] Instalada! Balanceamento atualizado. Nenhuma importação 3D necessária. "..#changed.." fontes atualizadas; "..#created.." novas.")

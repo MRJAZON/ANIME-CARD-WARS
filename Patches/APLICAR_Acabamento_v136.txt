@@ -1,0 +1,385 @@
+-- ANIME CARD WARS — acabamento v136. Não altera modelos anteriores nem animações.
+assert(not game:GetService("RunService"):IsRunning(),"Pare o Play antes de executar")
+local root=game.StarterPlayer.StarterPlayerScripts:FindFirstChild("AnimeCarssArenaV111")
+assert(root,"Pasta cliente AnimeCarssArenaV111 ausente")
+local m=root:FindFirstChild("Cabelos")
+assert(m and m:IsA("ModuleScript"),"Cabelos ausente")
+local rs=game:GetService("ReplicatedStorage")
+local pack=rs:FindFirstChild("AnimeCarssAcabamentoV136") or rs:FindFirstChild("AnimeCarss-Acabamento-v136")
+assert(pack,"Importe o GLB novo em ReplicatedStorage e nomeie AnimeCarssAcabamentoV136")
+local function exists(name)
+ for _,n in {name,name.."_Node",name.."_Mesh",name.."_Node_Mesh",name..".001"} do
+  local x=pack:FindFirstChild(n,true)
+  if x and x:IsA("Model") then x=x:FindFirstChildWhichIsA("MeshPart",true) end
+  if x and x:IsA("MeshPart") then return true end
+ end
+ return false
+end
+for _,k in {"ACW_Origin","ACW_Front","ACW_Up","ACW_Right","Hair_GaaraShippuden","Hair_GaaraFerido","Hair_GaaraGuerra","Hair_GaaraBeast","Hair_HakuClassico","Hair_HakuFerida","Hair_HakuEdo","Hair_TsunadeSenju","Hair_TsunadeHokage","Hair_TsunadeGuerra","Hair_ShuBody","Hair_ShuHead","Hair_ShuLimb","Hair_ShuTail","Hair_ShuFeet"} do
+ assert(exists(k),"Malha ausente ou mesclada: "..k)
+end
+local old=m.Source
+assert(old:find("function H.sourceStatus",1,true) and old:find("local function replace",1,true),"Cabelos não corresponde à base v135")
+local source=[====[
+--!strict
+-- Malhas reais com faces coloridas, sem depender de assets publicados pelo autor.
+-- A via opcional importada existe para jogos nos quais EditableMesh não está autorizado.
+-- As matrizes nativas e o Sábio não são mutados.
+local RS=game:GetService("ReplicatedStorage")
+local assets=game:GetService("AssetService")
+type Record={centro:{number},size:{number},n:number,cores:string,dados:string}
+local data:{[string]:Record}={}
+for _,family in ipairs({require(script.Parent.CabelosNaruto),require(script.Parent.CabelosGaara),
+ require(script.Parent.CabelosHaku),require(script.Parent.CabelosTsunade),require(script.Parent.CabelosComum)}) do
+ for key,record in pairs(family) do data[key]=record end
+end
+local H={}
+local alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local decoder:{[number]:number}={}
+for i=1,#alphabet do decoder[string.byte(alphabet,i)]=i-1 end
+local function bytes(s:string):buffer
+ local n=#s*3/4-(if s:sub(-2)=="==" then 2 elseif s:sub(-1)=="=" then 1 else 0)
+ local b=buffer.create(n)
+ for j=1,#s,4 do
+  local a,c,d,e=string.byte(s,j,j+3)
+  local z=decoder[a]*262144+decoder[c]*4096+(decoder[d] or 0)*64+(decoder[e] or 0)
+  local k=(j-1)*.75
+  for shift=0,2 do if k+shift<n then buffer.writeu8(b,k+shift,bit32.extract(z,16-shift*8,8)) end end
+ end
+ return b
+end
+local V=Vector3.new
+local cf=CFrame.new
+local function vec(arr:{number}):Vector3 return V(arr[1],arr[2],arr[3]) end
+local localParts:{[string]:MeshPart}={}
+local imported:{[string]:MeshPart}={}
+local held:{EditableMesh}={}
+local rawHair:{[string]:boolean}={Copa=true,Nuca=true,Ponta=true,["Têmpora"]=true,Mecha=true,Franja=true,["Rabo de cabelo"]=true,Coque=true,Fita=true,["Elástico"]=true}
+local core:{[string]:boolean}={Head=true,["Cabeça"]=true,Quadril=true,Colete=true,Manga=true,["Antebraço"]=true,["Mão"]=true,["Calça"]=true,Perneira=true,["Sandália"]=true,Sola=true,Punho=true,Bota=true,["Túnica"]=true,Luva=true,Ombro=true}
+local state="não iniciado"
+local function packPart(key:string,version:number):MeshPart?
+ local pack=RS:FindFirstChild("AnimeCarssCabelosV"..version) or RS:FindFirstChild("AnimeCarss-Cabelos-v"..version)
+ if not pack then return nil end
+ local cached=imported[key..":"..version]
+ if cached and cached:IsDescendantOf(pack) then return cached end
+ local base="Hair_"..key
+ local part=pack:FindFirstChild(base,true) or pack:FindFirstChild(base.."_Node",true)
+ if part and part:IsA("Model") then part=part:FindFirstChildWhichIsA("MeshPart",true) end
+ if not part then
+  for _,candidate in ipairs(pack:GetDescendants()) do
+   if candidate:IsA("MeshPart") and (candidate.Name==base.."_Mesh" or candidate.Name==base.."_Node" or candidate.Name==base.."_Node_Mesh" or candidate.Name==base..".001") then part=candidate;break end
+  end
+ end
+ if part and part:IsA("MeshPart") and part.Archivable then imported[key..":"..version]=part;return part end
+ return nil
+end
+-- v136: malhas esculpidas e texturizadas em um pacote separado. A orientação
+-- é medida por marcadores do próprio GLB após a importação, não adivinhada.
+local finishData:{[string]:{center:Vector3,size:Vector3}}={
+ GaaraShippuden={center=V(-0.004208,2.373397,0.018622),size=V(0.891584,0.716296,0.897040)},
+ GaaraFerido={center=V(-0.004208,2.385097,0.018622),size=V(0.891584,0.739696,0.897040)},
+ GaaraGuerra={center=V(-0.004208,2.373397,0.018622),size=V(0.891584,0.716296,0.897040)},
+ GaaraBeast={center=V(-0.004208,2.385097,0.018622),size=V(0.891584,0.739696,0.897040)},
+ HakuClassico={center=V(0.000000,2.148329,-0.035563),size=V(0.895482,1.199195,0.841394)},
+ HakuFerida={center=V(0.000000,2.148329,-0.035563),size=V(0.895482,1.199195,0.841394)},
+ HakuEdo={center=V(0.000000,2.148329,-0.035563),size=V(0.895482,1.199195,0.841394)},
+ TsunadeSenju={center=V(-0.002786,1.933184,-0.018453),size=V(0.936257,1.408903,0.898893)},
+ TsunadeHokage={center=V(-0.002786,1.933184,-0.018453),size=V(0.936257,1.408903,0.898893)},
+ TsunadeGuerra={center=V(-0.002786,1.933184,-0.018453),size=V(0.936257,1.408903,0.898893)},
+}
+local function finishPack():Instance?
+ return RS:FindFirstChild("AnimeCarssAcabamentoV136") or RS:FindFirstChild("AnimeCarss-Acabamento-v136")
+end
+local function node(root:Instance,name:string):MeshPart?
+ for _,n in {name,name.."_Node",name.."_Mesh",name.."_Node_Mesh",name..".001"} do
+  local x=root:FindFirstChild(n,true)
+  if x and x:IsA("Model") then x=x:FindFirstChildWhichIsA("MeshPart",true) end
+  if x and x:IsA("MeshPart") and x.Archivable then return x end
+ end
+ return nil
+end
+local function calibrated(key:string):(MeshPart?,CFrame?)
+ local pack=finishPack()
+ if not pack then return nil,nil end
+ local source=node(pack,"Hair_"..key)
+ local origin=node(pack,"ACW_Origin");local front=node(pack,"ACW_Front")
+ local up=node(pack,"ACW_Up");local right=node(pack,"ACW_Right")
+ if not source or not origin or not front or not up or not right then return nil,nil end
+ local x=source.CFrame:VectorToObjectSpace(right.CFrame.Position-origin.CFrame.Position)
+ local y=source.CFrame:VectorToObjectSpace(up.CFrame.Position-origin.CFrame.Position)
+ local z=source.CFrame:VectorToObjectSpace(front.CFrame.Position-origin.CFrame.Position)
+ if math.min(x.Magnitude,y.Magnitude,z.Magnitude)<.001 then return nil,nil end
+ x=x.Unit;y=y.Unit;z=z.Unit
+ if math.abs(x:Dot(y))>.03 or math.abs(y:Dot(z))>.03 or math.abs(z:Dot(x))>.03 then return nil,nil end
+ -- Garante uma base ortonormal direita. Frente e cima têm prioridade
+ -- se o importador refletiu o eixo X.
+ x=y:Cross(z).Unit
+ local correction=CFrame.fromMatrix(Vector3.zero,x,y,z):Inverse()
+ return source,correction
+end
+local function orientedSize(rotation:CFrame,size:Vector3):Vector3
+ -- Se o importador trocou eixos, as dimensões acompanham a correção.
+ local r,u,b=rotation.RightVector,rotation.UpVector,-rotation.LookVector
+ return V(math.abs(r.X)*size.X+math.abs(r.Y)*size.Y+math.abs(r.Z)*size.Z,
+  math.abs(u.X)*size.X+math.abs(u.Y)*size.Y+math.abs(u.Z)*size.Z,
+  math.abs(b.X)*size.X+math.abs(b.Y)*size.Y+math.abs(b.Z)*size.Z)
+end
+local function finishReady(key:string):boolean
+ local source,rotation=calibrated(key)
+ return source~=nil and rotation~=nil
+end
+local function findSource(key:string):MeshPart?
+ local revised=if finishData[key] then calibrated(key) else nil
+ return revised or packPart(key,135) or localParts[key] or packPart(key,134)
+end
+local function sourceVersion(key:string):string
+ if finishData[key] and finishReady(key) then return "v136 calibrado" end
+ if packPart(key,135) then return "v135 importado" end
+ if localParts[key] then return "v135 local" end
+ if packPart(key,134) then return "v134 importado" end
+ return "modelo de contingência"
+end
+local function build(key:string,r:Record):()
+ local mesh=assert(assets:CreateEditableMesh(),"EditableMesh indisponível ou sem orçamento")
+ -- O objeto é mantido enquanto as MeshParts clonadas estiverem em uso.
+ local ok,err=pcall(function()
+  local b=bytes(r.dados)
+  local vertices:{number}={};local points:{Vector3}={};local colors:{[number]:number}={}
+  for i=0,r.n-1 do
+   local at=i*6
+   local p=V(buffer.readi16(b,at),buffer.readi16(b,at+2),buffer.readi16(b,at+4))/8192
+   points[i+1]=p;vertices[i+1]=mesh:AddVertex(p)
+  end
+  for i=r.n*6,buffer.len(b)-1,7 do
+   local a,c,d=buffer.readu16(b,i)+1,buffer.readu16(b,i+2)+1,buffer.readu16(b,i+4)+1
+   local index=buffer.readu8(b,i+6)
+   if not colors[index] then colors[index]=mesh:AddColor(Color3.fromHex(r.cores:sub(index*6+1,index*6+6)),1) end
+   local color=colors[index]
+   local normal=mesh:AddNormal((points[c]-points[a]):Cross(points[d]-points[a]).Unit)
+   local f=mesh:AddTriangle(vertices[a],vertices[c],vertices[d])
+   mesh:SetFaceColors(f,{color,color,color});mesh:SetFaceNormals(f,{normal,normal,normal})
+  end
+  mesh:RemoveUnused()
+  local part=assets:CreateMeshPartAsync(Content.fromObject(mesh),{CollisionFidelity=Enum.CollisionFidelity.Box})
+  part.Name="Hair_"..key;part.Color=Color3.new(1,1,1);part.Material=Enum.Material.SmoothPlastic
+  part.Anchored=true;part.CanCollide=false;part.CanTouch=false;part.CanQuery=false;part.CastShadow=false
+  part.Size=vec(r.size);part.CFrame=cf(vec(r.centro))
+  localParts[key]=part;table.insert(held,mesh)
+ end)
+ if not ok then mesh:Destroy();error(err) end
+end
+-- Ensaio puramente numérico, útil sem permissão de EditableMesh.
+function H.validateData():(number,number)
+ local models,triangles=0,0
+ for key,r in pairs(data) do
+  local buf=bytes(r.dados)
+  assert((buffer.len(buf)-r.n*6)%7==0 and r.n>0,key)
+  local points:{Vector3}={}
+  for i=0,r.n-1 do
+   local at=i*6;points[i+1]=V(buffer.readi16(buf,at),buffer.readi16(buf,at+2),buffer.readi16(buf,at+4))/8192
+  end
+  for i=r.n*6,buffer.len(buf)-1,7 do
+   local a,b,c=buffer.readu16(buf,i)+1,buffer.readu16(buf,i+2)+1,buffer.readu16(buf,i+4)+1
+   local index=buffer.readu8(buf,i+6)
+   assert(a<=r.n and b<=r.n and c<=r.n and index<#r.cores/6,key)
+   assert((points[b]-points[a]):Cross(points[c]-points[a]).Magnitude>1e-10,key)
+   triangles+=1
+  end
+  models+=1
+ end
+ return models,triangles
+end
+function H.preload()
+ if state~="não iniciado" then return end
+ state="carregando"
+ task.spawn(function()
+  local order={"HeadRoblox","VolumeBisel","SandWave","SandWall","SandSwirl","NarutoBase","GaaraShippuden","TsunadeSenju","HakuClassico","NarutoKurama1","NarutoBaryon","GaaraFerido","GaaraGuerra","GaaraBeast","HakuFerida","HakuEdo","TsunadeHokage","TsunadeGuerra","Legado"}
+  for _,key in ipairs(order) do
+   if (finishData[key] and finishReady(key)) or packPart(key,135) or localParts[key] then continue end
+   local ok,why=pcall(build,key,data[key])
+   if not ok then
+    state="restrito"
+    warn("[ANIME] Malhas locais de cabelo indisponíveis. Importe Originais3D/Cabelos/AnimeCarss-Cabelos-v135.glb em ReplicatedStorage/AnimeCarssCabelosV135. "..tostring(why))
+    return
+   end
+  end
+  state="pronto"
+ end)
+end
+function H.status():string return state end
+local function style(key:string):string
+ if key=="Shukaku" then return if finishReady("ShuBody") then "Areia3D" else "Areia nativa" end
+ if not data[key] then return "" end
+ return (if findSource(key) then "Cabelo3D" else "Nativo")..(if findSource("HeadRoblox") then "+Cabeca" else "")..(if findSource("VolumeBisel") then "+Bisel" else "")
+end
+function H.visualStatus(key:string):string return style(key) end
+function H.effectTemplate(key:string):MeshPart?
+ if key~="SandWave" and key~="SandWall" and key~="SandSwirl" then return nil end
+ return findSource(key)
+end
+local function revision(key:string):string
+ if key=="Shukaku" then
+  local flags={}
+  for _,k in {"ShuBody","ShuHead","ShuLimb","ShuTail","ShuFeet"} do table.insert(flags,if finishReady(k) then "v136" else "nativo") end
+  return table.concat(flags,"|")
+ end
+ return sourceVersion(key).."|"..sourceVersion("HeadRoblox").."|"..sourceVersion("VolumeBisel")
+end
+function H.sourceStatus(key:string):string return revision(key) end
+function H.changed(model:Model):boolean
+ local key=model:GetAttribute("AnimeHairKey")
+ if typeof(key)~="string" then return false end
+ if state=="carregando" and not findSource(key) then return false end
+ return model:GetAttribute("AnimeHairState")~=style(key) or model:GetAttribute("AnimeHairRevision")~=revision(key)
+end
+function H.waiting(model:Model):boolean
+ return typeof(model:GetAttribute("AnimeHairKey"))=="string" and state=="carregando"
+end
+local function tint(p:MeshPart,color:Color3)
+ p.Color=color
+ for _,a in ipairs(p:GetDescendants()) do
+  if a:IsA("SurfaceAppearance") then
+   -- Importação manual contém atlas neutro nos volumes compartilhados.
+   a.Color=color;p.Color=Color3.new(1,1,1)
+  end
+ end
+end
+local function replace(p:BasePart,source:MeshPart):()
+ local parent=p.Parent;if not parent then return end
+ local part=source:Clone()
+ if not part then return end
+ part.Name=p.Name;part.CFrame=p.CFrame;part.Size=p.Size
+ -- HeadRoblox/VolumeBisel são geometria neutra. O SurfaceAppearance
+ -- importado parece branco em alguns clientes. A cor pertence à peça original.
+ for _,a in ipairs(part:GetDescendants()) do if a:IsA("SurfaceAppearance") then a:Destroy() end end
+ part.TextureID="";part.Color=p.Color;part.Material=p.Material;part.Transparency=p.Transparency
+ part.Anchored=p.Anchored;part.CanCollide=p.CanCollide;part.CanTouch=p.CanTouch;part.CanQuery=p.CanQuery;part.CastShadow=p.CastShadow
+ for name,value in pairs(p:GetAttributes()) do part:SetAttribute(name,value) end
+ for _,child in ipairs(p:GetChildren()) do
+  if child:IsA("Attachment") then child:Clone().Parent=part end
+ end
+ part.Parent=parent;p:Destroy()
+end
+local function hair(parent:Instance,key:string,base:CFrame,scale:number):MeshPart?
+ local record=data[key];local source=findSource(key)
+ if not record or not source then return nil end
+ local part=source:Clone()
+ if not part then return nil end
+ tint(part,Color3.new(1,1,1))
+ local yaw=0
+ if source:IsDescendantOf(RS) then
+  local pack:Instance?=source
+  while pack and pack.Parent~=RS do pack=pack.Parent end
+  yaw=tonumber(source:GetAttribute("AnimeHairYawDegrees")) or (if pack then tonumber(pack:GetAttribute("AnimeHairYawDegrees")) else nil) or 0
+  if yaw~=yaw or math.abs(yaw)>360 then yaw=0 end
+ end
+ part.Name="Cabelo esculpido"
+ local newSource,rotation=calibrated(key)
+ local layout=finishData[key]
+ if layout and newSource==source and rotation then
+  part.CFrame=base*cf(layout.center*scale)*rotation
+  part.Size=orientedSize(rotation,layout.size*scale)
+  part:SetAttribute("AnimeCalibradoV136",true)
+ else
+  part.CFrame=base*cf(vec(record.centro)*scale)*CFrame.Angles(0,math.rad(yaw),0);part.Size=vec(record.size)*scale
+ end
+ part.Anchored=true;part.CanCollide=false;part.CanTouch=false;part.CanQuery=false;part.CastShadow=false
+ part:SetAttribute("AnimeJoint","Hair");part:SetAttribute("HairMesh",true);part.Parent=parent
+ return part
+end
+-- Paleta inerente ao modelo, mesmo sem pacote. PBR de areia usa pigmentos
+-- baked no GLB, não o tint das peças de cabeça/chanfro.
+local sandColors:{[string]:Color3}={
+ Barriga=Color3.fromHex("dbb77a"),Peito=Color3.fromHex("c28a4f"),Head=Color3.fromHex("d1a766"),
+ Focinho=Color3.fromHex("eac88f"),Ombro=Color3.fromHex("c39459"),Punho=Color3.fromHex("b67c49"),
+ Garra=Color3.fromHex("c89555"),Anca=Color3.fromHex("b07b46"),Pata=Color3.fromHex("b78248"),
+ Cauda=Color3.fromHex("b17a49"),Unha=Color3.fromHex("eed1a1"),Marca=Color3.fromHex("383052"),
+ ["Marcas de areia escura"]=Color3.fromHex("342a49"),["Selo da cauda"]=Color3.fromHex("403452"),
+ ["Órbita"]=Color3.fromHex("251e32"), Selo=Color3.fromHex("392b50"), ["Traço"]=Color3.fromHex("483252"),
+}
+local function sandKey(p:BasePart):string?
+ if p.Name=="Barriga" or p.Name=="Peito" then return "ShuBody" end
+ if p.Name=="Head" or p.Name=="Focinho" then return "ShuHead" end
+ if p.Name=="Cauda" then return "ShuTail" end
+ if p.Name=="Pata" then return "ShuFeet" end
+ if p.Name=="Ombro" or p.Name=="Punho" or p.Name=="Garra" or p.Name=="Anca" then return "ShuLimb" end
+ return nil
+end
+local function hasTexture(source:MeshPart):boolean
+ if source.TextureID~="" then return true end
+ for _,obj in ipairs(source:GetDescendants()) do
+  if obj:IsA("SurfaceAppearance") then return true end
+ end
+ return false
+end
+local function shukaku(model:Model)
+ for _,p in ipairs(model:GetDescendants()) do
+  if not p:IsA("BasePart") then continue end
+  local fallback=sandColors[p.Name]
+  if fallback then p.Color=fallback end
+  local key=sandKey(p)
+  if not key then continue end
+  local source,rotation=calibrated(key)
+  if not source or not rotation or not hasTexture(source) then continue end
+  local parent=p.Parent
+  if not parent then continue end
+  local part=source:Clone()
+  if not part then continue end
+  part.Name=p.Name;part.CFrame=p.CFrame*rotation;part.Size=orientedSize(rotation,p.Size)
+  part.Color=Color3.new(1,1,1);part.Material=p.Material;part.Transparency=p.Transparency
+  part.Anchored=p.Anchored;part.CanCollide=p.CanCollide;part.CanTouch=p.CanTouch;part.CanQuery=p.CanQuery;part.CastShadow=p.CastShadow
+  for name,value in pairs(p:GetAttributes()) do part:SetAttribute(name,value) end
+  part:SetAttribute("AnimeSandMaterialV136",key)
+  for _,child in ipairs(p:GetChildren()) do
+   if child:IsA("Attachment") then
+    local mark=child:Clone();mark.CFrame=rotation:Inverse()*child.CFrame;mark.Parent=part
+   end
+  end
+  part.Parent=parent;p:Destroy()
+ end
+ model:SetAttribute("AnimeHairKey","Shukaku");model:SetAttribute("AnimeHairState",style("Shukaku"));model:SetAttribute("AnimeHairRevision",revision("Shukaku"))
+end
+-- Os modelos ficam na escala final da tropa, a raiz antes da primeira pose é o piso.
+function H.apply(model:Model,key:string,scale:number)
+ if key=="Shukaku" then shukaku(model);return end
+ if not data[key] or key=="NarutoSage" then return end
+ local head=findSource("HeadRoblox");local volume=findSource("VolumeBisel")
+ local copy=hair(model,key,model:GetPivot(),scale)
+ for _,p in ipairs(model:GetDescendants()) do
+  if not p:IsA("BasePart") or p==copy then continue end
+  local j=p:GetAttribute("AnimeJoint")
+  if copy and j=="Hair" and rawHair[p.Name] then p:Destroy()
+  elseif j=="Head" and p.Name=="Head" and head then replace(p,head)
+  elseif core[p.Name] and j~="Head" and j~="Hair" and j~="Mask" and volume and p:IsA("Part") and p.Shape==Enum.PartType.Block then replace(p,volume) end
+ end
+ model:SetAttribute("AnimeHairKey",key);model:SetAttribute("AnimeHairState",style(key));model:SetAttribute("AnimeHairRevision",revision(key))
+end
+-- As tropas genéricas partilham a base; o fallback do duelista (avatar) nunca chama esta função.
+function H.legacy(model:Model,headGroup:Model)
+ local p=headGroup:FindFirstChild("Cabeça")
+ if p and p:IsA("BasePart") then
+  local copy=hair(headGroup,"Legado",p.CFrame,p.Size.X/.7168)
+  if copy then
+   for _,old in ipairs(headGroup:GetChildren()) do
+    if old:IsA("BasePart") and old~=copy and (old.Name=="Cabelo" or old.Name=="Franja" or old.Name=="Mecha") then old:Destroy() end
+   end
+  end
+  local head=findSource("HeadRoblox");if head then replace(p,head) end
+ end
+ local vol=findSource("VolumeBisel")
+ if vol then
+  for _,part in ipairs(model:GetDescendants()) do
+   if part:IsA("Part") and part.Shape==Enum.PartType.Block and part.Parent~=headGroup and core[part.Name] then replace(part,vol) end
+  end
+ end
+ model:SetAttribute("AnimeHairKey","Legado");model:SetAttribute("AnimeHairState",style("Legado"));model:SetAttribute("AnimeHairRevision",revision("Legado"))
+end
+return H
+]====]
+if old==source then print("[ACW] Acabamento v136 já instalado");return end
+local hist=game:GetService("ChangeHistoryService")
+pcall(function() hist:SetWaypoint("Antes acabamento v136") end)
+local ok,err=pcall(function() m.Source=source;assert(m.Source:gsub("\r\n","\n")==source) end)
+if not ok then pcall(function() m.Source=old end);error("Instalação falhou, confira o backup: "..tostring(err)) end
+pcall(function() hist:SetWaypoint("Depois acabamento v136") end)
+print("[ACW] Acabamento v136 instalado. Cabelos calibrados + Shukaku texturizado. Animações e regras intactas.")

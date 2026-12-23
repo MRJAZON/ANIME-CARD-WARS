@@ -13,3 +13,6 @@ Toda tropa atual ou futura de ANIME CARD WARS deve seguir [docs/IDENTIDADE_VISUA
 - Direção v135: técnicas rápidas e expressivas, com aceleração, impacto e recuperação; efeitos em camadas, poeira, fragmentos e iluminação. Areia sem esferas, inclusive no fallback: cristas curvas, lâminas, paredes, espirais e grãos. Cores e silhuetas próprias de cada tropa, com acabamento inclusive nas costas. Preservar desempenho, modo reduzido, Sábio e regras.
 
 - Próxima revisão (feedback do proprietário, 22/12): o resultado da v135 melhorou, mas as tropas parecem engessadas. Priorizar articulação do corpo inteiro, amplitude das juntas, transferência de peso, torção do tronco, movimento de quadril e pernas, antecipação, seguimento e recuperação. Efeitos não substituem movimento corporal. Preservar as proporções R6 clássicas, identidade sem rosto, Sábio original e regras. Não implementar nesta consolidação.
+
+- Direção v143.3 aprovada: preservar modelos/cabelos/poses/animações existentes. Tobi, Sasori e Ichiraku nativos aprovados, Bee/Jiraya/Kaguya restaurados. Não remodelar sem pedido; ampliar elenco conforme novas fichas.
+- Direção v145: regras vigentes em docs/BALANCEAMENTO_V145.md. Preservar melhorias locais do cenário holográfico do proprietário, ainda não exportadas. O patch v145 só altera regras, valores, feedback pertinente e testes.

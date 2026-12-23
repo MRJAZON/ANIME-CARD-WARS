@@ -122,7 +122,7 @@ function A.diagnose(id:string):string
   local _,how=require(script.Parent.OrientacaoPersonagem).resolve(m)
   status=status.." · frente "..how
  end
- local hairStyle=if d.key=="NarutoSage" or d.key=="Shukaku" then "" else " · "..require(script.Parent.Cabelos).visualStatus(d.key).." · "..require(script.Parent.Cabelos).sourceStatus(d.key)
+ local hairStyle=if d.key=="NarutoSage" or d.key=="Shukaku" or require(script.Parent.Cabelos).visualStatus(d.key)=="" then "" else " · "..require(script.Parent.Cabelos).visualStatus(d.key).." · "..require(script.Parent.Cabelos).sourceStatus(d.key)
  return d.key.." · "..status..hairStyle.." · "..path
 end
 function A.loading(id:string):boolean

@@ -65,7 +65,9 @@ local function compose(rig:F.Rig)
    if isHead and (piece.Name=="Head" or chin==math.huge) and not (piece.Name=="Hair" or piece.Name=="Headband" or piece.Name=="Mask") then chin=math.min(chin,piece.CFrame.Position.Y-piece.Size.Y*.5);center=piece.CFrame.Position end
   end
  end
- if chin<math.huge then top=headTop;h=math.min(h,math.max((top-chin)*2.9,top-rig.base.Position.Y)) end
+ if rig.model:GetAttribute("AnimePortraitFull")==true then
+  center=rig.base.Position;headTop=top
+ elseif chin<math.huge then top=headTop;h=math.min(h,math.max((top-chin)*2.9,top-rig.base.Position.Y)) end
  local creature=rig.family=="Gaara" and rig.model.Name=="FormaShukaku"
  -- Ajustes opcionais no Model fornecido. Uma criatura pode ter proporções próprias.
  local source=if rig.imported then rig.model:FindFirstChildWhichIsA("Model") or rig.model else rig.model

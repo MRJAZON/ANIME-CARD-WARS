@@ -19,7 +19,7 @@ A altura do corpo não inclui caudas, chapéus, cabaça ou aura. Shukaku conserv
 
 1. Preserve o ID, catálogo e ficha aprovados. Cadastre o vínculo da forma com autorização do programador do servidor em Elenco/CatalogoVisual. Não invente dano, cura ou efeito lógico.
 2. Em Originais3D/esculpir.py, adicione o traje, cabelo, armas e acessórios ao rig; use corpo_roblox.humanoid para todos os humanoides. Escolha grupos AnimeJoint e pontos Anime…Pivot; reutilize o conjunto de ombro, cotovelo, mão, quadril, joelho e pé. O gerador filtra as feições e mantém marcas de máscara/bandana. Para uma criatura declare a anatomia própria.
-3. Em Fonte/Gestos.luau, defina guarda, respiração de 3,5–5,0 segundos, movimentos secundários e gesto característico. Não altere o Sábio aprovado. Em Movimentos.luau, use a duração em segundos reais e os marcadores do contato. Em Encenacao.luau, sincronize deslocamento e peso do corpo em fases. Em Efeitos3D.luau, mantenha o efeito na mão/arma conforme a técnica.
+3. Em Fonte/Gestos.luau, defina guarda, respiração de 3,5–5,0 segundos, movimentos secundários e gesto característico. Não altere a matriz do Sábio; por solicitação de 22/12, a v139 revisa apenas sua animação corporal mantendo relógio e efeitos. Em Movimentos.luau, use a duração em segundos reais e os marcadores do contato. Em Encenacao.luau, sincronize deslocamento e peso do corpo em fases. Em Efeitos3D.luau, mantenha o efeito na mão/arma conforme a técnica.
 4. Use Figuras e Retrato3D para obter a mesma matriz em campo, seleção, retrato e inspeção; cada cópia independente. Verifique frente, costas, perfil, postura, encaixes dos acessórios, pés e máscara. Use AnimePortraitSpan, AnimePortraitFocus, AnimePortraitX apenas se necessário. Não desenhe imagem substituta.
 5. Regenerar: python3 Originais3D/esculpir.py, python3 Originais3D/exportar.py, python3 Originais3D/render.py, python3 Testes/build_modelos.py, python3 Testes/manifesto.py, python3 Testes/build_imports.py. Execute Testes/validar_identidade135.py, validar_partida135.py e validar_estudio.py. O arquivo Animado GLB é derivado para revisão externa; a partida usa as mesmas peças nativas e CFrames.
 6. Em Studio: comparar a carta na mão, a inspeção e a unidade real no tabuleiro, em ambos os lados e em 30/60 FPS, testar o ataque, cura, morte, transformação, troca de turno, duas cópias, saída durante ação, modo reduzido e duelo online. Registrar limitações se o motor não estiver disponível.
@@ -40,3 +40,29 @@ Ações devem salientar antecipação, aceleração, contato e recuperação; us
 
 ## Próxima revisão: articulação corporal
 Feedback de 22/12 após experimentar a v135: efeitos e acabamento ficaram muito melhores, mas os bonecos ainda parecem engessados, com pouca excursão de movimento e articulações limitadas. Antes da próxima entrega, intensificar ação do corpo inteiro: quadril, joelhos, tornozelos, tronco, ombros, cotovelos e punhos; antecipação, transferência de peso, rotação, deslocamento, impulso e recuperação. Conferir silhuetas em poses-chave e ausência de interpenetração, especialmente em braços cruzados. Usar câmera fixa para comparar a animação sem esconder o movimento com VFX. Não redesenhar o corpo nem alterar regras ou dano. Este é um requisito futuro, não uma implementação.
+
+### Aceite do proprietário (v136, 22/12)
+Ataque Gaara Shippuden aprovado em Roblox Studio: impacto e movimento corporal
+são o padrão mínimo da etapa seguinte. Naruto Base ainda parece deslizar no ar
+com pose congelada: antecipação, impulso, giro, seguimento e aterrissagem
+articulados são obrigatórios na futura revisão. Não advance automaticamente.
+Orientação de cabelo deve ser verificada por frente, perfil e costas; os
+marcadores do pacote AcabamentoV136 eliminam suposições sobre rotação global
+do importador. Mais pigmentos e texturas reais na criatura, sem mudar regras.
+
+### Aceite de direção v137
+O proprietário aprovou a forma atual dos corpos mesmo não correspondendo
+exatamente a um avatar Roblox clássico; não remodelar. Sábio é a referência
+exata de contraste e textura, particularmente seus quatro tons de pele.
+Naruto Base agora usa lançamento, giro, amortecimento e retorno com corpo
+articulado. O ataque aprovado do Gaara permanece intacto. Avançar uma tropa
+por vez conforme a orientação humana.
+
+### Padrão de animação aceito v137–v138
+O usuário aprovou expressamente o Naruto Base v137, incluindo movimento do
+corpo inteiro no impulso, voo e pouso. Junto do Gaara Shippuden v136, estas
+são referências de animação para outras tropas. A v138 distribui as demais
+coreografias por família, não deve mudar o estilo dos corpos/texturas.
+
+### Aceite v138 e próxima direção v139
+Em 22/12/2026 Yan confirmou no Roblox Studio que todas as coreografias v138 ficaram exatamente no estilo desejado. Naruto Sábio era a exceção (ainda usava sua animação antiga), por isso ele autorizou a revisão corporal v139 mantendo o modelo, o Rasengan e a duração. O logotipo e as oito ilustrações pixel do HUD foram aprovados quanto à identidade: conservar desenhos, formas e cores, somente elevar a nitidez. A arena mantém a lógica 2×3, ganha espaço real por tropa e cenografia low-poly detalhada com sombra, base, luz e destaque; não bloquear posições. Bugs de clique foram explicitamente adiados.

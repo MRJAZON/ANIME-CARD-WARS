@@ -3,6 +3,7 @@
 -- transformações CFrame determinísticas também em WorldModel. Nenhuma física/asset de animação.
 local N={}
 local Cine=require(script.Parent.Cinematica)
+local Motion=require(script.Parent.AcaoCorporal138)
 local Orientation=require(script.Parent.OrientacaoPersonagem)
 local V=Vector3.new
 local cf=CFrame.new
@@ -280,6 +281,75 @@ local function crossed(r:Rig,side:string):(Vector3,Vector3)
  local wrist=axis*distance
  return elbow.Unit,(wrist-elbow).Unit
 end
+-- Coreografia do Sábio v139. O R6 original tem pernas e braços inteiros:
+-- animamos quadril, apoio, ombros, cabeça e manto sem criar cotovelos/joelhos
+-- fictícios, separar malhas ou alterar a geometria/cabelo de Yan.
+-- Tempo, inclinação do tronco, giro, inclinação lateral, perna D/E em X,
+-- abertura D/E em Z, oscilação da cabeça e do manto. Ângulos em graus.
+local sageBody:Motion.Track={
+ {0,0,0,0,0,0,0,0,0,0},
+ {.30,2,0,0,0,0,0,0,0,0},
+ {.45,5,-9,-3,-5,4,-3,3,2,4},
+ {.66,-7,-19,7,-20,19,-6,5,3,-4},
+ {.91,18,-26,-9,-26,24,-7,5,-5,15},
+ {1.10,15,-21,-6,-25,23,-7,5,-4,7},
+ {1.42,28,-30,-12,-25,23,-7,5,-5,11},
+ {1.76,19,-14,5,-25,23,-7,5,-6,-4},
+ {2.10,10,2,4,-25,23,-7,5,3,-3},
+ {2.32,20,-13,-6,-25,23,-7,5,0,8},
+ {2.52,32,-34,-11,-35,31,-8,8,-10,11},
+ {2.65,40,-41,-12,-43,34,-9,8,-12,17},
+ {2.76,47,-26,-7,-55,38,-7,7,-15,37},
+ {2.89,56,-11,8,26,-53,-9,7,-13,44},
+ {3.00,44,4,4,-46,35,-6,6,-9,39},
+ {3.10,25,23,-5,-62,31,-8,6,-7,22},
+ {3.20,35,24,-7,-35,28,-9,9,-5,22},
+ {3.31,35,24,-7,-35,28,-9,9,-5,22},
+ {3.45,41,34,-10,-35,28,-9,9,-9,29},
+ {3.65,22,18,3,-35,28,-9,9,-4,9},
+ {3.78,-17,-12,-9,27,-47,-7,8,5,-18},
+ {3.93,-26,-20,12,-39,42,-9,8,8,-22},
+ {4.08,18,11,-4,33,-38,-7,7,-4,12},
+ {4.20,14,-6,7,-13,14,-5,3,-2,6},
+ {4.25,19,0,0,-8,8,-4,4,-4,5},
+ {4.36,8,0,0,-4,3,-2,2,-1,3},
+ {4.50,0,0,0,0,0,0,0,0,0},
+}
+-- O braço da esfera permanece à frente e para fora do peito. O esquerdo
+-- sai depois do direito, acompanha a formação e contrapõe a arrancada.
+-- Componentes da direção desejada no espaço do tronco (antes de aim).
+local sageRight:Motion.Track={
+ {0,.28,-.37,.89},{.45,.28,-.37,.89},{.86,.43,-.48,.84},
+ {1.10,.37,-.14,.93},{1.47,.30,.06,.96},{1.76,.21,.15,.97},
+ {2.10,.32,.24,.92},{2.35,.25,.04,.96},{2.65,.19,-.17,.97},
+ {2.80,.21,-.26,.94},{2.95,.25,.21,.94},{3.10,.13,.38,.93},
+ {3.20,.13,.45,.90},{3.31,.13,.45,.90},{3.45,.20,.38,.91},
+ {3.65,.28,.11,.95},{3.87,.11,-.21,.95},{4.12,.28,-.33,.89},
+ {4.50,.28,-.37,.89},
+}
+local sageLeft:Motion.Track={
+ {0,-.23,-.78,.54},{.45,-.23,-.78,.54},{.90,-.22,-.82,.51},
+ {1.10,-.25,-.54,.81},{1.47,-.24,-.48,.84},{1.76,-.32,-.59,.75},
+ {2.10,.20,-.74,.64},{2.35,.36,-.81,.36},{2.65,.45,-.79,-.16},
+ {2.83,.51,-.72,-.43},{3.00,.42,-.73,-.55},{3.20,.54,-.66,-.52},
+ {3.31,.54,-.66,-.52},{3.45,.58,-.69,-.44},{3.65,.47,-.79,-.33},
+ {3.83,.22,-.65,.60},{4.10,-.12,-.82,.49},{4.50,-.23,-.78,.54},
+}
+local function direction(track:Motion.Track,age:number):Vector3
+ local p=Motion.track(track,age)
+ return V(p[1],p[2],p[3])
+end
+-- Limite de apoio independente da altura da arena/câmera. A base do rig
+-- continua sendo a referência pública; só as malhas recebem a compensação.
+local function lowestLeg(j:Joint,rotation:CFrame):number
+ local low=math.huge
+ for _,piece in ipairs(j.pieces) do
+  local c=cf(j.pivot)*rotation*piece.rest;local half=piece.part.Size*.5
+  local y=c.Position.Y-math.abs(c.RightVector.Y)*half.X-math.abs(c.UpVector.Y)*half.Y-math.abs(c.LookVector.Y)*half.Z
+  low=math.min(low,y)
+ end
+ return low
+end
 function N.pose(r:Rig,base:CFrame,t:number,age:number?,hurt:number)
  if not r.model.Parent then return end
  r.root.CFrame=base;r.base=base
@@ -294,11 +364,30 @@ function N.pose(r:Rig,base:CFrame,t:number,age:number?,hurt:number)
   q.world=frame
   for _,piece in ipairs(q.pieces) do if piece.part.Parent then piece.part.CFrame=frame*piece.rest end end
  end
- place("Root",cf());place("Torso",rot(-attack*.08+hurt*.08,0,breath*.009),V(0,.032*r.scale*breath,0))
- place("Head",rot(breath*.012,0,-breath*.009))
+ local sageAge=age or Cine.duration
+ -- O pacote aprovado possui capa e ambos os membros mapeados. Para
+ -- importações genéricas/fundidas, mantém a pose já segura do legado.
+ local expressive=age~=nil and sageAge>0 and sageAge<Cine.duration and #j.Cape.pieces>0 and
+   #j.LeftLeg.pieces>0 and #j.RightLeg.pieces>0 and (r.rigid or r.articulated)
+ local body=if expressive then Motion.track(sageBody,sageAge) else {0,0,0,0,0,0,0,0,0}
+ local rightLeg=if expressive then Motion.angles(body[4],0,body[6]) else cf()
+ local leftLeg=if expressive then Motion.angles(body[5],0,body[7]) else cf()
+ local compensate=0
+ if expressive then
+  local original=math.min(lowestLeg(j.LeftLeg,cf()),lowestLeg(j.RightLeg,cf()))
+  local lowest=math.min(lowestLeg(j.LeftLeg,leftLeg),lowestLeg(j.RightLeg,rightLeg))
+  -- Durante a abertura da base, breve salto de pressão, e aterrissagem
+  -- antes da formação. Não há elevação genérica fora desta etapa.
+  local step=Motion.pulse(sageAge,.68,.23)*h*.105
+  compensate=original-lowest+step
+ end
+ place("Root",cf(),V(0,compensate,0))
+ local torso=if expressive then Motion.angles(body[1],body[2],body[3]) else rot(-attack*.08,0,0)
+ place("Torso",torso*rot(hurt*.08,0,breath*.009),V(0,.032*r.scale*breath,0))
+ place("Head",if expressive then Motion.angles(body[8],-body[2]*.42,-body[3]*.46)*rot(breath*.012,0,-breath*.009) else rot(breath*.012,0,-breath*.009))
  local cloth=if breath<0 then breath*(r.capeInhale or 1) else breath
- place("Cape",rot(cloth*.030+thrust*.10,0,0))
- place("LeftLeg",cf());place("RightLeg",cf())
+ place("Cape",if expressive then Motion.angles(-body[9]*.56,-body[2]*.22,-body[3]*.25)*rot(cloth*.030,0,0) else rot(cloth*.030+thrust*.10,0,0))
+ place("LeftLeg",leftLeg);place("RightLeg",rightLeg)
  for _,side in ipairs({"Left","Right"}) do
   local upper=j[side.."UpperArm"];local lower=j[side.."LowerArm"]
   local two=r.articulated and #lower.pieces>0
@@ -316,7 +405,8 @@ function N.pose(r:Rig,base:CFrame,t:number,age:number?,hurt:number)
    armWeight=if side=="Right" then Cine.smooth(attack/.5) else Cine.smooth((attack-.5)/.5)
    shoulderOffset=rigidPose.offset*(1-armWeight^4)+rigidPose.attackOffset*armWeight
   end
-  local attackUpper=if side=="Right" then V(.28,-.37,.89):Lerp(V(.08,.02,1),thrust) else V(-.23,-.78,.54)
+  local attackUpper=if expressive then direction(if side=="Right" then sageRight else sageLeft,sageAge)
+    else if side=="Right" then V(.28,-.37,.89):Lerp(V(.08,.02,1),thrust) else V(-.23,-.78,.54)
   local attackLower=if side=="Right" then V(.12,.34,.94):Lerp(V(0,0,1),thrust) else V(-.36,.2,.84)
   local armRot=if rigidPose then rigidPose.rot:Lerp(aim(upper.direction,attackUpper),armWeight) else aim(upper.direction,crossUpper:Lerp(attackUpper,attack))
   local uRot=armRot*rot(breath*.012,0,0)

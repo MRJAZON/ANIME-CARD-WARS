@@ -126,7 +126,7 @@ function UI.strip(parent:Frame,y:number,h:number,n:number,minWidth:number,offset
 end
 function UI.world(parent:Frame,id:number,name:string,selected:boolean,x:number,y:number,w:number,h:number,act:()->())
  local border=Art.draw(parent,if selected then "Tipo4" else "Tipo2",x,y,w,h,.53)
- local art=Art.land(border,id,.024,.046,.952,.908)
+ local art=Art.land(border,id,.024,.046,.952,.908,true)
  local foot=UI.frame(art,0,.52,1,.48,UI.bg)
  local fade=Instance.new("UIGradient");fade.Rotation=90;fade.Transparency=NumberSequence.new(1,.04);fade.Parent=foot
  local title=UI.tile(art,name,.04,.65,.9,.28,UI.bg,nil);title.BackgroundTransparency=1

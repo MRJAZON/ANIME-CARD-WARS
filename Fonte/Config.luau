@@ -7,6 +7,8 @@ local function make(profile:string, luck:string?):T.Config
  draw=1,keepHand=true,postLimit=nil,farmEvent="onTurnEnd",farmUsesAction=false,evolutionPV="Ferimentos",
  deck={"AkariAsc","Yuna","Rei","Goro","Akari","Yuna"}}
  if profile=="Arena" then
+  -- Ajuste temporário para alongar as partidas da Arena; os perfis legados ficam em 12.
+  c.hp=40;c.hpMax=c.hp
   c.cap=math.huge
   c.grants={3,3,3,3,5,3,7,3,9,3}
   c.draw=3

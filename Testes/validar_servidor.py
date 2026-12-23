@@ -13,7 +13,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--luau", default="luau")
 args = parser.parse_args()
 source = Path(__file__).resolve().parents[1] / "Fonte"
-suites = ("Tests", "TestsArena", "TestsFusao", "TestsNaruto", "TestsMatchRPC", "TestsHabilidades", "TestsInteracao")
+suites = ("Tests", "TestsArena", "TestsFusao", "TestsNaruto", "TestsMatchRPC", "TestsHabilidades", "TestsInteracao", "TestsFichas143")
 dependency = re.compile(r"require\(script\.Parent\.([A-Za-z0-9_]+)\)")
 
 with tempfile.TemporaryDirectory(prefix="anime-carss-servidor-") as tmp:

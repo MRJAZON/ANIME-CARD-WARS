@@ -100,8 +100,6 @@ local function mathCases():string
   Vector2.new(1024,768),Vector2.new(2340,1080),Vector2.new(2732,2048)}
  for _,viewport in ipairs(screens) do
   for _,inset in ipairs({58,36}) do
-   local area=E.strategicArea(viewport,inset)
-   local left,right,top,bottom=limits(area)
    local roof=windowY(E.hud.top,viewport.Y,inset)
    local actions=windowY(E.hud.bottom,viewport.Y,inset)
    for bands=1,4 do
@@ -112,7 +110,8 @@ local function mathCases():string
       local half=bands*P.spacing*.5
       local outline=if hair then sampleOutline(rival,P.halfDepth) else nil
       local points=E.strategicPoints(Vector3.zero,half,P.halfDepth,rival,outline)
-      local pose=E.strategic(Vector3.zero,half,P.halfDepth,rival,viewport,inset,outline)
+      local pose,_,area=E.strategic(Vector3.zero,half,P.halfDepth,rival,viewport,inset,outline)
+      local left,right,top,bottom=limits(area)
       local x0,x1,y0,y1,near=extent(pose,points,viewport)
       local eps=1e-3
       if near<.1 then table.insert(failures,tag..": ponto atrás da câmera") end

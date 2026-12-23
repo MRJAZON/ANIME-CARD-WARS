@@ -1,0 +1,162 @@
+-- ANIME CARD WARS v138 — 12 formas restantes; sem novos modelos.
+assert(not game:GetService("RunService"):IsRunning(),"Pare o Play antes de executar")
+local sp=game.StarterPlayer:FindFirstChild("StarterPlayerScripts")
+assert(sp,"StarterPlayerScripts ausente")
+local root=sp:FindFirstChild("AnimeCarssArenaV111")
+assert(root,"AnimeCarssArenaV111 ausente")
+local stage=root:FindFirstChild("AnimeCarssAnimacoesV138") or sp:FindFirstChild("AnimeCarssAnimacoesV138")
+ or game:GetService("ReplicatedStorage"):FindFirstChild("AnimeCarssAnimacoesV138")
+ or workspace:FindFirstChild("AnimeCarssAnimacoesV138")
+local newModules={{name="AcaoCorporal138",hash=3665409890},{name="AnimNaruto138",hash=46236373},{name="AnimGaara138",hash=1576013317},{name="AnimHaku138",hash=101246290},{name="AnimTsunade138",hash=2363513547},{name="AnimShukaku138",hash=90659681}}
+local patches={
+{name="Gestos",old=81257006,new=2349743163,edits={
+{[====[ end
+ return true
+end
+function G.pose(r:Rig.Rig,key:string,base:CFrame,t:number,selected:number,hurt:number,act:Action?)
+ if key=="GaaraShippuden" and gaaraPose(r,base,t,selected,hurt,act) then return end
+ if key=="NarutoBase" and narutoPose(r,base,t,selected,hurt,act) then return end
+ local cycle=t/G.period(key)
+]====],[====[ end
+ return true
+end
+
+-- v138: families individually authored. Approved poses bypass this map.
+local AnimNaruto138=require(script.Parent.AnimNaruto138)
+local AnimGaara138=require(script.Parent.AnimGaara138)
+local AnimHaku138=require(script.Parent.AnimHaku138)
+local AnimTsunade138=require(script.Parent.AnimTsunade138)
+local AnimShukaku138=require(script.Parent.AnimShukaku138)
+local novos:{[string]:{pose:(Rig.Rig,string,CFrame,number,number,number,Action?)->boolean}}={
+ NarutoKurama1=AnimNaruto138,NarutoBaryon=AnimNaruto138,
+ GaaraFerido=AnimGaara138,GaaraGuerra=AnimGaara138,GaaraBeast=AnimGaara138,
+ HakuClassico=AnimHaku138,HakuFerida=AnimHaku138,HakuEdo=AnimHaku138,
+ TsunadeSenju=AnimTsunade138,TsunadeHokage=AnimTsunade138,TsunadeGuerra=AnimTsunade138,
+ Shukaku=AnimShukaku138,
+}
+function G.pose(r:Rig.Rig,key:string,base:CFrame,t:number,selected:number,hurt:number,act:Action?)
+ local family=novos[key]
+ if family and family.pose(r,key,base,t,selected,hurt,act) then return end
+ if key=="GaaraShippuden" and gaaraPose(r,base,t,selected,hurt,act) then return end
+ if key=="NarutoBase" and narutoPose(r,base,t,selected,hurt,act) then return end
+ local cycle=t/G.period(key)
+]====]}
+}},
+{name="Encenacao",old=3352869905,new=3430300427,edits={
+{[====[function S.portal(m:Move,index:number,total:number):Vector3
+ return m.dst+m.dir*1.53+m.side*(index-(total+1)*.5)*1.76
+end
+function S.stage(m:Move,t:number):Sample
+ local key,kind=m.key,m.kind
+ local x,y=m.src,m.dst
+]====],[====[function S.portal(m:Move,index:number,total:number):Vector3
+ return m.dst+m.dir*1.53+m.side*(index-(total+1)*.5)*1.76
+end
+
+-- v138: families individually authored. Approved poses bypass this map.
+local AnimNaruto138=require(script.Parent.AnimNaruto138)
+local AnimGaara138=require(script.Parent.AnimGaara138)
+local AnimHaku138=require(script.Parent.AnimHaku138)
+local AnimTsunade138=require(script.Parent.AnimTsunade138)
+local AnimShukaku138=require(script.Parent.AnimShukaku138)
+local novos:{[string]:{stage:(Move,Sample,number)->Sample}}={
+ NarutoKurama1=AnimNaruto138,NarutoBaryon=AnimNaruto138,
+ GaaraFerido=AnimGaara138,GaaraGuerra=AnimGaara138,GaaraBeast=AnimGaara138,
+ HakuClassico=AnimHaku138,HakuFerida=AnimHaku138,HakuEdo=AnimHaku138,
+ TsunadeSenju=AnimTsunade138,TsunadeHokage=AnimTsunade138,TsunadeGuerra=AnimTsunade138,
+ Shukaku=AnimShukaku138,
+}
+function S.stage(m:Move,t:number):Sample
+ local key,kind=m.key,m.kind
+ local x,y=m.src,m.dst
+]====]},
+{[====[ local target=y+V(0,1.38,0)
+ local action:G.Action={key=key,kind=kind,t=t,weight=weight,returning=back,strike=hit,other=other,air=air,squat=squat,goal=target,reach=reach,progress=q,reduced=m.short}
+ local phase=M.sample(plan,t)
+ return {base=cf(pos)*rot(0,angle,0)*rot(tilt,0,0),alpha=opacity,act=action,phase=phase,q=q,returning=back,weight=weight}
+end
+-- Contexto exclusivamente visual da revisão v136. A entrada, morte e
+-- retorno já têm percurso/fade; Gaara recebe também pose corporal por idade.
+function S.lifecycle(key:string?,kind:string,t:number,reduced:boolean):G.Action?
+ if (key~="GaaraShippuden" and key~="NarutoBase") or reduced or t<0 then return nil end
+ return {key=key,kind=kind,t=t,weight=0,returning=0,strike=0,other=0,air=0,squat=0,reach=0,reduced=reduced}
+end
+function S.hurt(t:number,strength:number,die:boolean,banish:boolean,reduced:boolean):(number,number,number,number)
+]====],[====[ local target=y+V(0,1.38,0)
+ local action:G.Action={key=key,kind=kind,t=t,weight=weight,returning=back,strike=hit,other=other,air=air,squat=squat,goal=target,reach=reach,progress=q,reduced=m.short}
+ local phase=M.sample(plan,t)
+ local sample:Sample={base=cf(pos)*rot(0,angle,0)*rot(tilt,0,0),alpha=opacity,act=action,phase=phase,q=q,returning=back,weight=weight}
+ local family=novos[key]
+ if family and not m.short then return family.stage(m,sample,t) end
+ return sample
+end
+-- Contexto exclusivamente visual da revisão v136. A entrada, morte e
+-- retorno já têm percurso/fade; Gaara recebe também pose corporal por idade.
+function S.lifecycle(key:string?,kind:string,t:number,reduced:boolean):G.Action?
+ if key==nil or (key~="GaaraShippuden" and key~="NarutoBase" and not novos[key]) or reduced or t<0 then return nil end
+ return {key=key,kind=kind,t=t,weight=0,returning=0,strike=0,other=0,air=0,squat=0,reach=0,reduced=reduced}
+end
+function S.hurt(t:number,strength:number,die:boolean,banish:boolean,reduced:boolean):(number,number,number,number)
+]====]}
+}}
+}
+local function hash(s)
+ local n=0
+ for i=1,#s do n=(n*31+string.byte(s,i))%4294967296 end
+ return n
+end
+local function sourceOf(m) return m.Source:gsub("\r\n","\n") end
+local additions={}
+for _,m in ipairs(newModules) do
+ local existing=root:FindFirstChild(m.name)
+ if existing then
+  assert(existing:IsA("ModuleScript") and hash(sourceOf(existing))==m.hash,"Módulo existente diferente: "..m.name)
+ else
+  assert(stage,"Importe primeiro AnimeCarss-Animacoes-v138.rbxmx, sem remover o cliente atual")
+  local target=stage:FindFirstChild(m.name)
+  assert(target and target:IsA("ModuleScript") and hash(sourceOf(target))==m.hash,"Módulo da importação ausente/incorreto: "..m.name)
+  table.insert(additions,target)
+ end
+end
+local plan={}
+for _,p in ipairs(patches) do
+ local m=root:FindFirstChild(p.name)
+ assert(m and m:IsA("ModuleScript"),"ModuleScript ausente: "..p.name)
+ local source=sourceOf(m)
+ if hash(source)==p.new then print(p.name.." já atualizado")
+ else
+  assert(hash(source)==p.old,"Versão de "..p.name.." diferente da v137. Nada alterado; mande a Saída.")
+  local result=source
+  for _,edit in ipairs(p.edits) do
+   local first,last=result:find(edit[1],1,true)
+   assert(first and last and not result:find(edit[1],last+1,true),"Trecho divergente: "..p.name)
+   result=result:sub(1,first-1)..edit[2]..result:sub(last+1)
+  end
+  assert(hash(result)==p.new,"Falha de verificação: "..p.name)
+  table.insert(plan,{module=m,before=m.Source,after=result})
+ end
+end
+if #additions==0 and #plan==0 then print("[ACW V138] Já instalado.");return end
+local hist=game:GetService("ChangeHistoryService")
+pcall(function() hist:SetWaypoint("Antes v138") end)
+local created,changed={},{}
+local ok,err=pcall(function()
+ for _,m in ipairs(additions) do
+  local c=m:Clone();table.insert(created,c);c.Parent=root
+  assert(hash(sourceOf(c))==hash(sourceOf(m)))
+ end
+ for _,p in ipairs(plan) do
+  table.insert(changed,p);p.module.Source=p.after
+  assert(hash(sourceOf(p.module))==hash(p.after))
+ end
+end)
+if not ok then
+ for i=#changed,1,-1 do pcall(function() changed[i].module.Source=changed[i].before end) end
+ for i=#created,1,-1 do pcall(function() created[i]:Destroy() end) end
+ error("Instalação interrompida; restauração tentada. "..tostring(err))
+end
+-- A pasta de importação só contém fontes. Arquiva sem apagar, para evitar
+-- duplicatas de módulos na árvore que é replicada aos clientes.
+if stage then pcall(function() stage.Name="AnimeCarssAnimacoesV138_Importado";stage.Parent=game:GetService("ServerStorage") end) end
+pcall(function() hist:SetWaypoint("Depois v138") end)
+print("[ACW V138] Elenco instalado! "..#created.." módulos novos, "..#changed.." atualizados. Modelos, servidor e ataques aprovados preservados.")
