@@ -90,8 +90,8 @@ local function prepare()
  local pack=RS:FindFirstChild("AnimeCarssModelosV135")
  if not pack then warn("[ANIME] AnimeCarssModelosV135 ausente. As formas nativas serão montadas no cliente.") end
  for _,entry in ipairs(Elenco) do
-  if pack then install(troops,entry,pack) end
-  if not pack or entry.key=="NarutoSage" then prepareOne(troops,entry) end
+  if pack and entry.world==nil then install(troops,entry,pack) end
+  if entry.world==nil and (not pack or entry.key=="NarutoSage") then prepareOne(troops,entry) end
  end
 end
 return {prepare=prepare}

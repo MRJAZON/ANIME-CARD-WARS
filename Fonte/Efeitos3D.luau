@@ -4,6 +4,10 @@ local F=require(script.Parent.Figuras)
 local S=require(script.Parent.Encenacao)
 local C=require(script.Parent.Cinematica)
 local Hair=require(script.Parent.Cabelos)
+local FXWest143=require(script.Parent.FXWest143)
+local FXRock143=require(script.Parent.FXRock143)
+local FXSky143=require(script.Parent.FXSky143)
+local FXDark143=require(script.Parent.FXDark143)
 local E={}
 local V,cf,rot=Vector3.new,CFrame.new,CFrame.Angles
 local sin,cos,pi=math.sin,math.cos,math.pi
@@ -253,7 +257,9 @@ local function pane(p:Pool,x:Vector3,normal:Vector3,alpha:number)
   put(p,"Reflexo",c*cf(sign*.67,.65*sign,0)*rot(0,0,-.33),V(.064,1.12,.12),white,.45+.55*alpha)
  end
 end
-function E.guard(p:Pool,center:Vector3,dir:Vector3,t:number)
+function E.guard(p:Pool,center:Vector3,dir:Vector3,t:number,visual:string?)
+ if visual=="SasoriMarionnette" then FXWest143.guard(put,p,center,dir,t);return end
+ if visual=="Hashirama" then FXDark143.guard(put,p,center,dir,t);return end
  if t<-.07 or t>.47 then return end
  local x=center+dir*.81
  if t<.17 then
@@ -293,6 +299,7 @@ function E.entry(p:Pool,x:Vector3,t:number,restore:boolean)
  burst(p,x+V(0,q*1.38,0),q,c,9)
 end
 function E.draw(p:Pool,m:S.Move,s:S.Sample,r:F.Rig,t:number,targets:{Vector3})
+ if FXWest143.draw(put,p,m,s,r,t,targets) or FXRock143.draw(put,p,m,s,r,t,targets) or FXSky143.draw(put,p,m,s,r,t,targets) or FXDark143.draw(put,p,m,s,r,t,targets) then return end
  local q=s.q;local k=m.key;local kind=m.kind
  local dt=t-m.plan.contact
  local src=m.src;local dst=targets[1] or m.dst+V(0,1.38,0)

@@ -21,6 +21,7 @@ function B.defender(g:T.Match,owner:number,origin:number):number?
  return nil
 end
 function B.restore(g:T.Match)
+ Support.expire(g)
  for _,side in ipairs(g.players) do
   for lane,u in pairs(side.away) do
    if u.returnRound and u.returnRound<=g.round then
@@ -33,7 +34,7 @@ function B.options(g:T.Match,actor:number,lane:number,kind:string):({T.Target},n
  local list:{T.Target}={}
  if actor~=g.turn or g.winner~=0 or g.choosing~=0 then return list,0,"Aguarde seu turno." end
  local p=g.players[actor];local u=p.field[lane];local foe=3-actor
- if not u or u.owner~=actor or u.lane~=lane or not B.ready(g,u) then return list,0,"Tropa indisponível." end
+ if not u or u.owner~=actor or u.lane~=lane or (if kind=="support" then not Support.ready(g,u) else not B.ready(g,u)) then return list,0,"Tropa indisponível." end
  local function add(owner:number,i:number)
   local target=g.players[owner].field[i]
   if target and target.pv>0 and not target.returnRound and target.owner==owner and target.lane==i then
@@ -42,7 +43,8 @@ function B.options(g:T.Match,actor:number,lane:number,kind:string):({T.Target},n
  end
  if kind~="attack" and g.cfg.profile~="Arena" then return list,0,"Ação exclusiva da Arena." end
  if kind=="attack" then
-  if C[u.id].atk<=0 then return list,0,"Esta tropa só pode curar." end
+  if C[u.id].atk<=0 then return list,0,"Esta tropa não pode atacar." end
+  if u.blockedRound==g.round then return list,0,"Ataque paralisado nesta rodada." end
   if u.id==H.shukaku then
    for i=1,g.lanes,3 do
     local guard=B.defender(g,foe,i)
@@ -59,8 +61,9 @@ function B.options(g:T.Match,actor:number,lane:number,kind:string):({T.Target},n
    table.insert(list,{owner=foe,lane=i,uid=0,direct=true})
   end
  elseif kind=="support" then
-  for i=1,g.lanes do if not Support.check(g,actor,lane,i) then add(actor,i) end end
-  if #list==0 then return list,0,"Nenhuma outra aliada ferida." end
+  local owner=Support.owner(g,actor,lane)
+  for i=1,g.lanes do if not Support.check(g,actor,lane,i,owner) then add(owner,i) end end
+  if #list==0 then return list,0,"Nenhum alvo de apoio válido." end
  elseif kind=="banish" then
   if u.id~=H.baryon or (u.charge or 0)<H.charge then return list,0,"Especial sem carga." end
   for owner=1,2 do for i=1,g.lanes do
@@ -84,7 +87,7 @@ function B.check(g:T.Match,actor:number,a:T.Action):string?
   if a.target or a.target2 or a.targetOwner or a.targetUid or a.uid2 or a.ally then return "Ação sem alvo." end
   return nil
  end
- local owner=a.targetOwner or (if a.kind=="support" then actor else 3-actor)
+ local owner=a.targetOwner or (if a.kind=="support" then Support.owner(g,actor,lane) else 3-actor)
  if (need==2)~=(a.target2~=nil) or (need==1 and a.uid2) or a.target==a.target2 then return "Escolha a quantidade correta de alvos distintos." end
  if a.kind=="banish" and owner==actor and not a.ally then return "Confirme o banimento da aliada." end
  if a.ally and (a.kind~="banish" or owner~=actor) then return "Confirmação inválida." end
@@ -101,6 +104,16 @@ function B.result(owner:number,lane:number,u:T.Unit?,before:number,after:number,
  return {owner=owner,lane=lane,uid=if u then u.uid else 0,id=if u then u.id else "Jogador "..owner,
   form=if u then u.form else nil,direct=not u,before=before,after=after,removed=after==0,
   change=change,previous=if u then table.clone(u) else nil}
+end
+-- Consome a proteção antes de PV (o excedente atravessa).
+function B.damageAfter(u:T.Unit?,before:number,damage:number):(number,number)
+ local absorbed=if u then math.min(u.shield or 0,damage) else 0
+ return math.max(0,before-damage+absorbed),absorbed
+end
+function B.consumeShield(u:T.Unit,absorbed:number)
+ if absorbed<=0 then return end
+ local remaining=(u.shield or 0)-absorbed
+ u.shield=if remaining>0 then remaining else nil
 end
 function B.resolve(g:T.Match,actor:number,a:T.Action,ev:T.Event):(boolean,string)
  local lane=a.lane :: number
@@ -123,9 +136,10 @@ function B.resolve(g:T.Match,actor:number,a:T.Action,ev:T.Event):(boolean,string
   u.charge=0;u.acted=g.round
   return true,C[victim.id].name.." retorna na rodada "..tostring(victim.returnRound).."."
  elseif a.kind=="support" then
-  local ally=p.field[target]
-  local r=B.result(actor,target,ally,ally.pv,ally.pv,"heal")
-  local ok,msg=Support.apply(g,actor,lane,target)
+  local owner=a.targetOwner or Support.owner(g,actor,lane)
+  local ally=g.players[owner].field[target]
+  local r=B.result(owner,target,ally,ally.pv,ally.pv,Support.change(u.id))
+  local ok,msg=Support.apply(g,actor,lane,target,owner)
   r.after=ally.pv;r.current=table.clone(ally);table.insert(results,r)
   return ok,msg
  end
@@ -136,13 +150,15 @@ function B.resolve(g:T.Match,actor:number,a:T.Action,ev:T.Event):(boolean,string
  for _,i in ipairs(lanes) do
   local victim=enemy.field[i]
   local strike=Skills.event(g,"",actor,lane,u.id)
-  strike.base=C[u.id].atk;strike.target=if victim then victim.id else "Jogador "..owner
+  strike.base=Support.attack(g,u);strike.target=if victim then victim.id else "Jogador "..owner
   strike.before=if victim then victim.pv else enemy.hpAtual
   if #strikes==0 then Skills.emit(g,"onAttackDeclared",strike) end
-  Skills.damage(g,strike);strike.after=math.max(0,strike.before-strike.final)
+  Skills.damage(g,strike)
+  local after,absorbed=B.damageAfter(victim,strike.before,strike.final);strike.after=after
   table.insert(strikes,strike)
   local result=B.result(owner,i,victim,strike.before,strike.after,"damage")
   result.crit=strike.crit;result.dodged=strike.dodged
+  if absorbed>0 then result.absorbed=absorbed end
   table.insert(results,result)
  end
  u.acted=g.round
@@ -152,10 +168,10 @@ function B.resolve(g:T.Match,actor:number,a:T.Action,ev:T.Event):(boolean,string
   if r.direct then
    enemy.hpAtual=r.after;if r.after==0 then g.winner=actor end
   else
-   local victim=enemy.field[r.lane];victim.pv=r.after
+   local victim=enemy.field[r.lane];B.consumeShield(victim,r.absorbed or 0);victim.pv=r.after
    if r.removed then enemy.field[r.lane]=nil else r.current=table.clone(victim) end
   end
-  table.insert(lines,(if r.direct then "Jogador" else C[r.id].name).." −"..(r.before-r.after))
+  table.insert(lines,(if r.direct then "Jogador" else C[r.id].name).." −"..(r.before-r.after)..(if r.absorbed then " (escudo −"..r.absorbed..")" else ""))
  end
  for i,strike in ipairs(strikes) do
   Skills.emit(g,"onAfterDamage",strike)

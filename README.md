@@ -1,14 +1,19 @@
-# ANIME CARD WARS
+# ANIME CARD WARS — v145 (integração de desenvolvimento)
 
-**Atualização v135 · impacto, areia esculpida e acabamento**
+Jogo de cartas estratégico 3D em Roblox/Luau. Consolida v136–v145 sobre a base v135, sem reescrever a arquitetura.
 
-Próxima prioridade visual: articulação corporal mais expressiva, conforme retorno do proprietário. A versão mantém a homologação completa no Studio pendente.
+## Estado atual
+- 26 formas invocáveis nomeadas + Shukaku exclusivo, 12 novas tropas T1, modelos e animações refinados. Os cabelos v143.3 foram aprovados pelo proprietário em Play.
+- Animações corporais articuladas, efeitos detalhados, HUD HD, oito biomas com espaço entre tropas, arena RPG de fundo, seleção e feedback corrigidos.
+- Treino Fácil/Normal/Difícil, escudos/buffs/bloqueio, 40 HP, iniciativa alternada, +1 mana por fusão, novos poderes e atributos aprovados.
+- 71 verificações automatizadas Luau e 1.036 simulações da v145, incluindo combinações de poderes. Homologação da v145 no Studio e multiplayer real pendente.
+- A arena holográfica modificada diretamente pelo proprietário utilizando Codex conectado ao Studio **não foi exportada para o repositório**; a cenografia aqui é a v142 preservada pelas versões seguintes. Não substitua o lugar atual para instalar o balanceamento.
 
-Instale os três pacotes pelo [guia em português](GUIA.md). O cliente contém as formas nativas e as malhas detalhadas de cabelo/cabeça/bisel e areia da v135. Importe também o GLB combinado para garantir a estética quando EditableMesh estiver restrito. O Character Preview Studio funciona no cliente do Roblox Studio, com a mesa fechada. Leia a [identidade permanente](docs/IDENTIDADE_VISUAL.md). Veja o [relatório](docs/PARTIDA_V135.md), a [validação das 15 fichas](docs/REVISAO_3D.md) e os [pontos de recuperação](CONTINUIDADE.md).
-
-![Prancha externa dos modelos](Originais3D/Previas/Miniatura.png)
-
-[Prévia das técnicas v135](Originais3D/Previas/Animacoes-1x-v135.mp4) · [Vídeo de poses](Originais3D/Previas/Elenco.mp4) · [Sábio em Blender](ModelosTropa/Naruto_Sage_R6.blend) · [Revisão da etapa anterior](docs/RELATORIO_HUD.md)
+## Instalação
+- Já tem a v144 no Studio? Execute [INSTALAR-BALANCEAMENTO-V145.txt](Patches/INSTALAR-BALANCEAMENTO-V145.txt) na Barra de Comandos com Play parado e uma cópia de segurança. Não substitui cenário, modelos ou animações.
+- Instalação nova/reconstrução: [GUIA](GUIA.md) e [pacotes cliente v145](AnimeCarss-Arena3D-v145.rbxmx), [servidor v145](AnimeCarss-Servidor-v145.rbxmx), [modelos v135](AnimeCarss-Modelos3D-v135.rbxmx). Importe também os quatro pacotes de malha descritos no guia. Preserve o mapa original: o lugar editável não está incluído.
+- Consulte [cabelos v143.3](docs/REVISAO_V143.3.md), [tabuleiro v144](docs/REVISAO_V144.md) e [balanceamento v145](docs/BALANCEAMENTO_V145.md).
+- Fontes em `Fonte/`, manifesto em `IMPORTS.json`, catálogo em `MODELOS.json`; documentação histórica no diretório `docs/`.
 
 ## Histórico das versões de origem
 
@@ -49,16 +54,6 @@ Jogo de cartas estratégico 3D para Roblox, inspirado na linguagem visual de Car
 | [Histórico](CHANGELOG.md) | Histórico das versões, incluindo a v0.11.2 |
 | [Roadmap](docs/ROADMAP.md) | Pendências e propostas de divisão de trabalho |
 
-## Instalação completa no Roblox Studio
-
-Para esta entrega, [atualize os três pacotes](GUIA.md) em conjunto. Uma cópia antiga do cliente não envia os identificadores necessários.
-
-1. Obtenha uma cópia do mapa original com o responsável pelo projeto. **O mapa editável atual não está neste repositório**: os arquivos fornecidos são módulos de importação, não o lugar completo.
-2. Com o Play encerrado, faça backup do lugar e desabilite/remova os scripts Duelo e Servidor das versões antigas.
-3. Importe `AnimeCarss-Modelos3D-v135.rbxmx` em `ReplicatedStorage` e `AnimeCarss-Servidor-v135.rbxmx` em `ServerScriptService`.
-4. Importe `AnimeCarss-Arena3D-v135.rbxmx` em `StarterPlayer > StarterPlayerScripts`.
-5. Pressione F5, abra Cartas e escolha Arena / treino contra bot. Para online, use teste com dois clientes no mesmo servidor.
-
 ## Estrutura
 
 ```text
@@ -66,8 +61,8 @@ Fonte/                   # fonte canônica: Luau, um arquivo por módulo
 Modelos3D/               # 20 GLB originais, catálogo e geradores
 ArteV08/                 # ilustrações antigas e gerador, preservados como histórico
 Testes/                  # testes offline e ferramentas de empacotamento
-AnimeCarss-Arena3D-v135.rbxmx  # importação cliente gerada da fonte
-AnimeCarss-Servidor-v135.rbxmx # importação servidor gerada da fonte
+AnimeCarss-Arena3D-v142.rbxmx  # importação cliente gerada da fonte
+AnimeCarss-Servidor-v141.rbxmx # importação servidor gerada da fonte
 GUIA.md                  # instalação conjunta e validação no Studio
 ArteHUD/                 # estudo, vídeo, símbolos e componentes editáveis
 ModelosTropa/            # Sábio recebido, importação com UV e poses

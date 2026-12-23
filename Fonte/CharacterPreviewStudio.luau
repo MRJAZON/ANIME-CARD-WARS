@@ -5,10 +5,14 @@ assert(Run:IsStudio() and Run:IsClient(),"Ferramenta exclusiva do cliente no Rob
 local Players=game:GetService("Players")
 local Input=game:GetService("UserInputService")
 local Forms=require(script.Parent.Elenco)
+local Catalog=require(script.Parent.CardCatalog).cards
 local F=require(script.Parent.Figuras)
 local Anime=require(script.Parent.TropasAnime)
+local Hair=require(script.Parent.Cabelos)
 local Stage=require(script.Parent.Encenacao)
 local FX=require(script.Parent.Efeitos3D)
+local Feedback=require(script.Parent.ImpactoFX)
+local Impact=require(script.Parent.Impactos)
 local Shots=require(script.Parent.Direcao3D)
 local Attacks=require(script.Parent.AtaquesAnime)
 local Portrait=require(script.Parent.Retrato3D)
@@ -58,9 +62,10 @@ function controller.open()
  local scene=Instance.new("Model");scene.Name="ACW · Estúdio local";scene.Parent=workspace
  local connected:{RBXScriptConnection}={}
  local effect:Attacks.Effect?=nil
+ local feedback=Feedback.new(camera)
  local function clean()
   for _,c in connected do c:Disconnect() end
-  Attacks.destroy(effect);effect=nil;scene:Destroy()
+  Attacks.destroy(effect);effect=nil;Feedback.destroy(feedback);scene:Destroy()
   if hud and hud:IsA("ScreenGui") and hud.Parent then hud.Enabled=wasEnabled==true end
   camera.CameraType=oldType;camera.FieldOfViewMode=oldMode;camera.FieldOfView=oldFov;camera.CFrame=oldPose;camera.Focus=oldFocus
   running=nil
@@ -92,7 +97,7 @@ function controller.open()
  local strip=box(gui,.24,.014,.52,.067,T.noite)
  label(strip,"CHARACTER PREVIEW STUDIO",.026,.12,.73,.76,T.luz,22)
  button(strip,"Fechar",.79,.12,.19,.76,controller.close)
- label(left,"ELENCO    /    15",.04,.012,.92,.043,T.ouro,20)
+ label(left,"ELENCO    /    "..#Forms,.04,.012,.92,.043,T.ouro,20)
  label(right,"RETRATO  3D",.04,.012,.92,.038,T.ouro,18)
  local portrait=box(right,.063,.062,.874,.216,rgb(29,63,101))
  local status=box(gui,.24,.852,.52,.131,T.noite)
@@ -111,6 +116,7 @@ function controller.open()
  local action="IDLE"
  local choose:(boolean)->()=function() end
  local choices:{TextButton}={}
+ local scroll=Instance.new("ScrollingFrame");scroll.Name="Elenco";scroll.Position=UDim2.fromScale(.035,.065);scroll.Size=UDim2.fromScale(.93,.859);scroll.BackgroundTransparency=1;scroll.BorderSizePixel=0;scroll.ScrollBarThickness=5;scroll.ScrollBarImageColor3=T.luz;scroll.CanvasSize=UDim2.fromOffset(0,#Forms*36+4);scroll.Parent=left
  local buttons:{[string]:TextButton}={}
  local actionLabels={{"IDLE","Respirar"},{"SUMMON","Invocar"},{"SELECT","Selecionar"},{"ATTACK","Ataque"},{"SPECIAL","Especial"},{"HURT","Dano"},{"CRIT","Dano crítico"},{"HEAL","Cura"},{"TRANSFORM","Transformar"},{"BANISH","Banir"},{"RESTORE","Restaurar"},{"DEATH","Derrota"}}
  local function state(name:string):boolean
@@ -148,10 +154,11 @@ function controller.open()
   portrait:Destroy();portrait=box(right,.063,.062,.874,.216,rgb(29,63,101))
   choose=Portrait.mount(portrait,current.id,0,function() return idle end,function() return effects end)
   reset("IDLE")
+  local heal=buttons.HEAL;if heal then heal.Text=if current.special=="shield" then "Escudo" elseif current.special=="buff" then "Buff ATK" elseif current.special=="paralyze" then "Paralisar" else "Cura" end
  end
  for i,v in Forms do
-  local text=string.format("%02d   %s · %s",i,v.family,v.form)
-  choices[i]=button(left,text,.046,.063+(i-1)*.058,.908,.052,function() selectForm(i) end)
+  local text=string.format("%02d   %s%s",i,v.family,if v.form~="" then " · "..v.form else "")
+  local b=button(scroll,text,0,0,.96,0,function() selectForm(i) end);b.Position=UDim2.fromOffset(0,(i-1)*36);b.Size=UDim2.new(.96,0,0,32);choices[i]=b
  end
  local dualButton:TextButton
  dualButton=button(left,"2º alvo",.046,.937,.908,.049,function() dual=not dual end)
@@ -209,6 +216,11 @@ function controller.open()
   if age>duration+.45 and action~="IDLE" and again then reset(action) end
   local a=actor;if not a then return end
   if a.missing and Anime.template(current.id) then selectForm(index);return end
+  -- O retrato já atualizava após a chegada da malha. O ator no Workspace
+  -- agora usa a mesma revisão, sem substituir o rig no meio de um golpe.
+  if not transformed and Hair.changed(a.model) and (action=="IDLE" or (age>duration+.45 and action~="DEATH" and action~="BANISH")) then
+   reset("IDLE");return
+  end
   local m=move;local time=math.min(age,duration)
   local sample=if m then Stage.stage(m,time) else nil
   local normal=cf(focus)*rot(0,yaw,0)*rot(-pitch,0,0)*cf(0,0,distance)
@@ -218,6 +230,7 @@ function controller.open()
   camera.CFrame=normal;camera.Focus=cf(focus);camera.FieldOfView=42
   display.Text=""
   FX.begin(fx)
+  if effects and sample and m then Feedback.frame(feedback,m.plan,m.key,m.kind,time,false) else Feedback.reset(feedback) end
   if sample and m then
    if time>=m.plan.contact and action=="TRANSFORM" and not transformed then
     a.model:Destroy();a=F.make(layer,"FormaShukaku",1,false);actor=a;transformed=true;ink()
@@ -239,16 +252,16 @@ function controller.open()
     camera.CFrame=view;camera.Focus=cf(center);camera.FieldOfView=fov
    end
    if time>=m.plan.contact and time<m.plan.contact+.52 then
-    display.Text=if action=="HEAL" then "Cura · contato" elseif action=="TRANSFORM" then "Transformação" elseif #dests==2 then "Contato simultâneo" else "Contato"
+    display.Text=if action=="HEAL" then (if current.special=="shield" then "Escudo +"..tostring(Catalog[current.id].shieldAmount) elseif current.special=="buff" then "ATK +2" elseif current.special=="paralyze" then "Sombra · bloqueio" else "Cura · contato") elseif action=="TRANSFORM" then "Transformação" elseif #dests==2 then "Contato simultâneo" else "Contato"
    end
   else
    local knock,vanish,offset,dy=0,0,0,0
    local selected=0
    local entry=action=="SUMMON" or action=="RESTORE"
    if action=="HURT" or action=="CRIT" or action=="BANISH" or action=="DEATH" then
-    local guard=current.family=="Haku" and action~="BANISH"
+    local guard=(current.family=="Haku" or current.key=="SasoriMarionnette" or current.key=="Hashirama") and action~="BANISH"
     local at=time-.23
-    if guard and effects then FX.guard(fx,src+V(0,1.38,0),Vector3.zAxis,at) end
+    if guard and effects then FX.guard(fx,src+V(0,1.38,0),Vector3.zAxis,at,current.key) end
     knock,vanish,offset,dy=Stage.hurt(at-(if guard then .17 else 0),if action=="CRIT" then 1.32 else .6,action=="DEATH",action=="BANISH",false)
     if action=="BANISH" then vanish=Cine.ramp(at,.54,1.06) end
     if at>=0 and at<.43 then display.Text=if action=="CRIT" then "Crítico" else action end
@@ -257,7 +270,9 @@ function controller.open()
     vanish=1-Cine.ramp(time,0,.38)
     if effects then FX.entry(fx,src,time,action=="RESTORE") end
    elseif action=="SELECT" then selected=.62*math.sin(math.pi*Cine.ramp(time,0,.6)) end
-   F.pose(a,cf(src+V(0,dy,-offset))*rot(0,roll,0)*rot(if action=="DEATH" then vanish*1.3 else 0,0,0),idle,selected,knock,0)
+   local lifecycle=if entry then Stage.lifecycle(a.key,if action=="RESTORE" then "restore" else "summon",time,false)
+    elseif action=="DEATH" then Stage.lifecycle(a.key,"death",time-.23,false) else nil
+   F.pose(a,cf(src+V(0,dy,-offset))*rot(0,roll,0)*rot(if action=="DEATH" then vanish*1.3 else 0,0,0),idle,selected,knock,0,nil,lifecycle)
    Stage.fade(a.model,vanish)
    if effects and vanish<.03 then FX.ambient(fx,a,idle,false) end
   end
@@ -265,19 +280,25 @@ function controller.open()
   for j,dummy in targets do
    local point=if j==1 then one else two
    local hit,d,dy,fade=0,0,0,0
+   local liftRoll=0
    if m and m.kind~="support" and m.kind~="transform" and j<=#dests then
     local at=time-m.plan.contact
     local ban=m.kind=="banish"
     local force,_,dist,up=Stage.hurt(at,.76,false,ban,false)
     hit,d,dy=force,dist,up
+    if m.key=="SasoriMarionnette" and at<0 then
+     local q=time/m.plan.contact;local h,roll,shift=Impact.sasoriLift(q,false)
+     dy=h;liftRoll=roll;d=-shift
+    end
     if ban then fade=Cine.ramp(at,.32,.66);dy+=.72*Cine.ramp(time/m.plan.contact,.76,1)*(1-Cine.ramp(at,0,.43)) end
    end
-   F.pose(dummy,cf(point+V(d,dy,0))*rot(0,-1.57,0),idle+j,0,hit,0)
+   F.pose(dummy,cf(point+V(d,dy,0))*rot(0,-1.57,0)*rot(0,0,liftRoll),idle+j,0,hit,0)
    Stage.fade(dummy.model,if j==2 and not dual then 1 else fade)
   end
-  local shown=if transformed then Forms[#Forms] else current
+  local shown=current
   title.Text=if a.missing then Anime.diagnose(current.id) else tostring(a.model:GetAttribute("AnimeOriginal") or shown.family.." · "..shown.form)
   details.Text=if a.missing then "Veja GUIA.md · importação do Sábio" else string.format("%s    ·    %.2f s    ·    %.2g×     |     Arraste para orbitar",if sample then sample.phase else action,if action=="IDLE" then idle else time,rate)
+  if current.world and not a.missing then details.Text..=" · "..tostring(a.model:GetAttribute("AnimeHairRevision") or "modelo nativo") end
   pauseButton.Text=if paused then "Continuar" else "Pausar"
   for _,pairing in {{dualButton,dual},{loopButton,again},{toggle,outline},{fxButton,effects},{camButton,cinema}} do
    local b=pairing[1] :: TextButton;b.BackgroundColor3=if pairing[2] then T.azul else T.metal

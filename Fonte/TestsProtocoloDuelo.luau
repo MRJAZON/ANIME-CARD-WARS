@@ -58,7 +58,7 @@ local function run(RPC:any):{string}
 
  -- 3. Evento contíguo do rival: encenado uma vez.
  a=must(A,11,"state",{})
- local fusionArgs=P.request(A,"action",{rev=a.rev,action={kind="fusion",card=1,second=4}})
+ local fusionArgs=P.request(A,"action",{rev=a.rev,action={kind="fusion",card=1,second=3}})
  local fused,why,fusion=call(11,"action",fusionArgs)
  assert(fused,why)
  -- O mesmo actionId com a revisão atual e outra ação válida (a invocação da etapa 4): não é aplicado.

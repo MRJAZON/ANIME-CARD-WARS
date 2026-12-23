@@ -48,29 +48,41 @@ local function run():{string}
  local initial=first.rev
  table.insert(passed,"Fila e assentos, início idempotente, validação, privacidade e limite de chamadas")
 
- -- Dunas oferece Akari/Goro; Pradaria oferece Goro/Rei: Akari e Rei fundem.
- first=action(11,first,{kind="fusion",card=1,second=4},"act-fusion")
- assert(#first.players[1].hand==3 and first.players[1].mana==3)
+ -- Dunas oferece Gaara/Sasori; Pradaria oferece Naruto/Teuchi: Gaara e Naruto fundem.
+ first=action(11,first,{kind="fusion",card=1,second=3},"act-fusion")
+ assert(#first.players[1].hand==3 and first.players[1].mana==4)
  local rival=ok(22,"state",{since=initial})
  assert(rival.rev==initial+1 and rival.last.eventId==first.last.eventId)
  assert(rival.last.action.kind=="fusion" and rival.last.action.card==nil and rival.last.action.second==nil)
  for _,e in ipairs(rival.log :: {any}) do assert(e.name~="onFusion") end
  assert(not call(11,"action",{rev=first.rev,matchId=first.matchId,actionId="act-fusion",action={kind="endTurn"}}))
- assert(not call(11,"action",{rev=initial,action={kind="fusion",card=1,second=4}}))
+ assert(not call(11,"action",{rev=initial,action={kind="fusion",card=1,second=3}}))
  assert(not call(11,"action",{rev=first.rev,matchId="old-match",action={kind="endTurn"}}))
  assert(not call(11,"action",{rev=first.rev,action={kind="summon",card=3,lane=7}}))
  local damage=C[first.players[1].hand[3]].atk
  first=action(11,first,{kind="summon",card=3,lane=1})
- assert(first.players[1].mana==1 and #first.players[1].hand==2)
+ assert(first.players[1].mana==2 and #first.players[1].hand==2)
  assert(not call(11,"action",{rev=first.rev,action={kind="summon",card=1,lane=1}}))
  assert(not call(11,"action",{rev=first.rev,action={kind="attack",lane=1,target=1}}))
  table.insert(passed,"Fusão atômica e privada, duplicatas rejeitadas, afinidade e ação no turno correto")
 
- local hp=12
- for round=2,4 do
-  first=action(11,first,{kind="endTurn"})
-  first=action(22,first,{kind="endTurn"})
+ local hp=first.players[2].hpAtual
+ assert(hp==40 and first.players[2].hpMaximo==40 and first.players[1].hpAtual==40 and first.players[1].hpMaximo==40)
+ for round=2,1+math.ceil(hp/damage) do
+  while first.round<round do
+   first=action(if first.turn==1 then 11 else 22,first,{kind="endTurn"})
+  end
   assert(first.round==round)
+  if first.choosing~=0 then
+   first=ok(11,"state",{})
+   first=ok(11,"select",{actor=1,rev=first.rev,a=first.players[1].offered[1]})
+   local expanding=ok(22,"state",{})
+   ok(22,"select",{actor=2,rev=first.rev,a=expanding.players[2].offered[1]})
+   first=ok(11,"state",{})
+  end
+  if first.turn==2 then first=action(22,first,{kind="endTurn"}) end
+  assert(first.turn==1 and first.round==round)
+  first=ok(11,"state",{})
   local source=first.players[1].field[1].uid
   assert(not call(11,"action",{rev=first.rev,action={kind="attack",lane=1,target=1,targetOwner=2,targetUid=0,uid=source+1}}))
   assert(not call(11,"action",{rev=first.rev,action={kind="attack",lane=1,target=1,targetOwner=2,targetUid=0,uid=source,target3=2}}))
@@ -79,8 +91,9 @@ local function run():{string}
   local seen=received.last.event.results[1]
   assert(received.last.eventId==first.last.eventId and received.rev==first.rev and #received.players[1].hand==0)
   assert(seen.direct and seen.before==hp and seen.after==first.last.event.results[1].after and seen.owner==2)
+  local inflicted=math.min(hp,damage)
   hp=math.max(0,hp-damage)
-  assert(first.players[2].hpAtual==hp and first.last.event.final==damage and first.last.event.after==hp)
+  assert(first.players[2].hpAtual==hp and first.last.event.final==inflicted and first.last.event.after==hp)
   assert(not call(11,"action",{rev=first.rev,action={kind="attack",lane=1,target=1}}))
  end
  assert(first.winner==1 and first.endReason=="rules" and first.players[2].hpAtual==0)
@@ -130,7 +143,22 @@ local function run():{string}
  assert(ok(101,"state",{since=x.rev-2}).rev==x.rev-1)
  table.insert(passed,"Histórico contíguo e ressincronização após expirar a janela de 24 revisões")
 
+ assert(not call(88,"start",{mode="bot",difficulty=true}))
+ assert(not call(88,"start",{mode="bot",difficulty="expert"}))
+ assert(not call(88,"start",{mode="local",difficulty="facil"}))
+ assert(not call(88,"start",{mode="online",difficulty="normal"}))
  local bot=ok(88,"start",{mode="bot"})
+ assert(bot.botDifficulty=="normal")
+ for i,difficulty in ipairs({"facil","normal","dificil"}) do
+  local user=400+i
+  local b=ok(user,"start",{mode="bot",difficulty=difficulty})
+  assert(b.botDifficulty==difficulty)
+  b=ok(user,"select",{actor=1,rev=b.rev,a=1,b=2,power="Meteoro"})
+  b=action(user,b,{kind="endTurn"})
+  local a=ok(user,"bot",{rev=b.rev,difficulty="expert"})
+  assert(a.last.actor==2 and a.botDifficulty==difficulty and a.rev>b.rev)
+ end
+ table.insert(passed,"Níveis do bot validados na entrada e preservados no snapshot e na decisão")
  bot=ok(88,"select",{actor=1,rev=bot.rev,a=1,b=2,power="Meteoro"})
  assert(bot.choosing==0 and #bot.players[1].hand==4)
  assert(not call(88,"bot",{rev=bot.rev}))
@@ -143,7 +171,7 @@ local function run():{string}
  localGame=ok(99,"select",{actor=2,rev=localGame.rev,a=1,b=2,power="Meteoro"})
  localGame=action(99,localGame,{kind="endTurn"})
  localGame=action(99,localGame,{kind="endTurn"})
- assert(localGame.round==2 and localGame.turn==1)
+ assert(localGame.round==2 and localGame.turn==2)
  table.insert(passed,"Compatibilidade de entrada com treino contra bot e duelo local")
  return passed
 end

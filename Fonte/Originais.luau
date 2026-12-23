@@ -1,6 +1,9 @@
 --!strict
 -- Modelos adaptados. A chave é o vínculo lógico da carta, o nome artístico é separado.
-local data=require(script.Parent.OriginaisDados)
+local data:{[string]:any}=table.clone(require(script.Parent.OriginaisDados))
+for _,family in {require(script.Parent.ModelosWest143),require(script.Parent.ModelosRock143),require(script.Parent.ModelosSky143),require(script.Parent.ModelosDark143)} do
+ for key,v in pairs(family) do assert(not data[key],key);data[key]=v end
+end
 local cache:{[string]:Model}={}
 local O={}
 local cf=CFrame.new
@@ -17,7 +20,7 @@ function O.get(key:string):Model?
  m:SetAttribute("AnimeOriginal",d.nome);m:SetAttribute("AnimeYawDegrees",0)
  m:SetAttribute("AnimePortraitSpan",if key=="Shukaku" then .88 elseif key=="TsunadeHokage" then .74 elseif key=="NarutoBase" then .69 else .66)
  m:SetAttribute("AnimePortraitFocus",if key=="GaaraFerido" then .348 elseif key=="Shukaku" then .37 else .356)
- local k=if key=="Shukaku" then .008 else .0082
+ local k=if key=="Shukaku" then .008 elseif key=="KillerBeeShippuden" then .0095 else .0082
  local first:BasePart?=nil
  local top=0
  local bodyTop=0
@@ -39,11 +42,14 @@ function O.get(key:string):Model?
  if first then
   for name,pos in pairs(d.a) do
    local mark=Instance.new("Attachment");mark.Name="Anime"..name
-   mark.CFrame=first.CFrame:ToObjectSpace(cf(V(pos[1],pos[2],pos[3])*k));mark.Parent=first
+   local transform=cf(V(pos[1],pos[2],pos[3])*k)
+   if name=="Front" and not require(script.Parent.OriginaisDados)[key] then transform*=CFrame.Angles(0,math.pi,0) end
+   mark.CFrame=first.CFrame:ToObjectSpace(transform);mark.Parent=first
   end
  end
+ if key=="TeuchiIchiraku" or key=="SasoriMarionnette" then m:SetAttribute("AnimePortraitFull",true);m:SetAttribute("AnimePortraitSpan",1.05);m:SetAttribute("AnimePortraitFocus",.5) end
  m:SetAttribute("AnimeEnvelopeHeight",top)
- m:SetAttribute("Altura",if key=="Shukaku" or bodyTop<=0 then top else bodyTop)
+ m:SetAttribute("Altura",if key=="Shukaku" or key=="TeuchiIchiraku" or key=="SasoriMarionnette" or bodyTop<=0 then top else bodyTop)
  cache[key]=m
  return m
 end

@@ -5,6 +5,7 @@ local T=require(script.Parent.Types)
 local Worlds=require(script.Parent.Mundos)
 local R=require(script.Parent.Regras)
 local Config=require(script.Parent.Config)
+local MenuBot=require(script.Parent.MenuBot)
 local Cards=require(script.Parent.CardCatalog).cards
 local Powers=require(script.Parent.PoderBase)
 local Fusion=require(script.Parent.Fusao)
@@ -28,6 +29,8 @@ root.Visible=false
 local profile=Config.defaultProfile
 local luck="Desativada"
 local g:T.Match=R.new(Config.make(profile,luck))
+local botDifficulty:MenuBot.Difficulty="normal"
+local activeBotDifficulty:MenuBot.Difficulty="normal"
 local solo=true
 local online=false
 local userIds:{number}={}
@@ -62,11 +65,17 @@ end
 local function hydrate(data:any)
  if not data then return end
  userIds=data.users or {}
+ activeBotDifficulty=if MenuBot.valid(data.botDifficulty) then data.botDifficulty :: MenuBot.Difficulty else "normal"
  for i,q:any in ipairs(data.players) do
   local prev=g.players[i].field;local field:{[number]:T.Unit}={}
   for _,u in ipairs(q.field) do
    local existing=prev[u.lane]
    if existing and existing.id==u.id and existing.uid==u.uid then
+    -- O snapshot completo também autoriza a REMOÇÃO de estados opcionais.
+    -- Sem isto, uma proteção consumida (nil) reapareceria no próximo quadro.
+    for _,k in ipairs({"shield","buffAttack","buffUntil","blockedRound","supportRound","channelUntil","channelTargetUid","charge","returnRound","form"}) do
+     (existing :: any)[k]=(u :: any)[k]
+    end
     for k,v in pairs(u) do (existing :: any)[k]=v end
     field[u.lane]=existing
    else field[u.lane]=u end
@@ -121,7 +130,7 @@ local submit:(T.Action)->()
 local update:(number?,boolean?)->()
 local function name(i:number):string
  if online then return if i==seat then "Você" else "Rival online" end
- if solo then return if i==1 then "Você" else "Bot" end
+ if solo then return if i==1 then "Você" else "Bot · "..MenuBot.label(activeBotDifficulty) end
  return if i==1 then "Jogador A" else "Jogador B"
 end
 local function reset()
@@ -173,7 +182,8 @@ local function start(v:boolean,net:boolean?)
  if online then profile="Arena" end
  -- Uma partida nova (ou a fila) começa sem sessão conhecida; o primeiro snapshot define o matchId.
  Proto.reset(proto);endReason=nil;table.clear(journal)
- local ok,msg,data,assigned=rpc("start",{mode=if online then "online" elseif solo then "bot" else "local",profile=profile,luck=luck})
+ local args=MenuBot.request(solo,online,profile,luck,botDifficulty)
+ local ok,msg,data,assigned=rpc("start",args)
  busy=false
  if not ok then notice=msg;render();return end
  if not data then page="queue";render();return end
@@ -234,7 +244,7 @@ update=function(newAt:number?,freezeHP:boolean?)
   local threatened=false
   for lane=1,g.lanes do
    local foe=g.players[3-id].field[lane]
-   if foe and Cards[foe.id].atk>0 and not R.defender(g,id,lane) and R.ready(g,foe) then threatened=true;break end
+   if foe and Cards[foe.id].atk>0 and not R.defender(g,id,lane) and R.ready(g,foe) and foe.blockedRound~=g.round then threatened=true;break end
   end
   if not freezeHP then b(p.hpAtual,p.hpMaximo,id==g.turn,threatened,reduced) end
  end
@@ -309,7 +319,7 @@ local function startAction(lane:number,kind:string)
  if err then notice=err;update(nil);return end
  if restore then resume={rev=g.rev,lane=lane,uid=state.uid} end
  targetPick=state;att=lane
- notice=if kind=="transform" then "Shukaku entra com 14/14 DEF até morrer. Usa a ação." elseif kind=="banish" then "Banir · escolha outra tropa." elseif kind=="support" then "Escolha uma aliada ferida." elseif state.need==2 then "Marque duas tropas distintas." else "Escolha um alvo com aro dourado."
+ notice=if kind=="transform" then "Shukaku entra com 14/14 DEF até morrer. Usa a ação." elseif kind=="banish" then "Banir · escolha outra tropa." elseif kind=="support" then Inspect.instruction(Cards[g.players[seat].field[lane].id]) elseif state.need==2 then "Marque duas tropas distintas." else "Escolha um alvo com aro dourado."
  FX.play("select");update(nil)
 end
 local function attackSelect(lane:number) startAction(lane,"attack") end
@@ -422,7 +432,7 @@ local function duelHUD()
   if g.cfg.profile~="Referência" and Cards[id].cost>g.players[seat].mana then reset();slot=i;notice="Faltam "..(Cards[id].cost-g.players[seat].mana).." de mana.";update(nil);return end
   reset();slot=i;from=p;FX.play("select")
   local c=Cards[id]
-  notice=c.name.." · "..(c.category or c.role)..(if c.atk>0 then " · "..c.atk.." ATK" else "").." · "..c.pv.." DEF"..(if c.heal then " · +"..c.heal.." CURA" else "")
+  notice=c.name.." · "..(c.category or c.role)..(if c.atk>0 then " · "..c.atk.." ATK" else "").." · "..c.pv.." DEF"..Inspect.extra(c)
   local available=false;local reason="Nenhum destino legal."
   for l=1,g.lanes do
    if not c.world or c.world==g.players[seat].worlds[Worlds.world(l)] then
@@ -499,7 +509,7 @@ submit=function(a:T.Action)
    return
   end
   if st then st.sync(seat);st.cancelAnimation() end
-  if not solo and not online and a.kind=="endTurn" then page="pass";render();return end
+  if not solo and not online and a.kind=="endTurn" and g.turn~=seat then page="pass";render();return end
   update(nil)
   if solo and g.turn==2 then botTurn() end
  end)
@@ -523,6 +533,16 @@ render=function()
  if page=="queue" then
   UI.tile(root,"Aguardando outro jogador",.15,.30,.70,.15,UI.panel,nil)
   UI.tile(root,"Cancelar",.30,.55,.40,.12,UI.enemy,function() guard+=1;online=false;rpc("leave",{});page="menu";render() end);return
+ end
+ if page=="botOptions" then
+  MenuBot.draw(root,botDifficulty,function(level)
+   if busy then return end
+   botDifficulty=level;notice="";render()
+  end,function() start(true) end,function()
+   if busy then return end
+   notice="";page="menu";render()
+  end,notice)
+  return
  end
  if page=="worlds" then
   local actor=g.choosing
@@ -593,7 +613,7 @@ render=function()
  UI.tile(root,"Sorte · "..luck,.51,.33,.37,.1,UI.panel,function()
   luck=if luck=="Desativada" then "Semente" elseif luck=="Semente" then "Aleatória" else "Desativada";render()
  end)
- UI.tile(root,"Treino contra bot",.12,.50,.37,.14,UI.ally,function() start(true) end)
+ UI.tile(root,"Treino contra bot · "..MenuBot.label(botDifficulty),.12,.50,.37,.14,UI.ally,function() if not busy then notice="";page="botOptions";render() end end)
  UI.tile(root,"Duelo local",.51,.50,.37,.14,UI.enemy,function() start(false) end)
  UI.tile(root,"Duelo online",.31,.66,.38,.08,UI.gold,function() start(false,true) end)
  UI.tile(root,"Voltar ao mapa",.31,.78,.38,.09,UI.panel,leave)
@@ -644,12 +664,15 @@ task.spawn(function()
  end
 end)
 local esc=Input.InputBegan:Connect(function(io,used)
- if io.KeyCode==Enum.KeyCode.Escape and root.Visible and page=="duel" then cancelSelection() end
+ if io.KeyCode==Enum.KeyCode.Escape and root.Visible then
+  if page=="duel" then cancelSelection()
+  elseif page=="botOptions" and not busy then page="menu";notice="";render() end
+ end
 end)
 local portrait=root.AbsoluteSize.Y>root.AbsoluteSize.X
 local resized=root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
  local narrow=root.AbsoluteSize.Y>root.AbsoluteSize.X
- if portrait~=narrow and page=="worlds" and root.Visible and not busy then render() end
+ if portrait~=narrow and (page=="worlds" or page=="botOptions") and root.Visible and not busy then render() end
  portrait=narrow
 end)
 local function cleanup()

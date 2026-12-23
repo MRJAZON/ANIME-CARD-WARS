@@ -7,7 +7,7 @@ local Config=require(script.Parent.Config)
 local function run():{string}
  local ids:{string}={}
  for id,c in pairs(C.cards) do if c.world and not c.exclusive then table.insert(ids,id) end end
- assert(#ids==126)
+ assert(#ids==138)
  local accepted,rejected=0,0
  for _,a in ipairs(ids) do for _,b in ipairs(ids) do
   local x,y=C.cards[a],C.cards[b]
@@ -31,7 +31,7 @@ local function run():{string}
  assert(not R.apply(g,1,rev,{kind="fusion",card=1,second=99}))
  assert(g.rev==rev and p.mana==balance and table.concat(p.hand,"|")==original)
  assert(R.apply(g,1,rev,{kind="fusion",card=1,second=3}))
- assert(#p.hand==4 and p.hand[4]=="Akari@1:2" and p.mana==balance)
+ assert(#p.hand==4 and p.hand[4]=="Akari@1:2" and p.mana==balance+1)
  assert(not R.apply(g,1,rev,{kind="fusion",card=1,second=3}))
  return {"Pares aceitos: "..accepted,"Pares recusados: "..rejected,"Fusão autoritativa, sem perda e sem repetição de revisão"}
 end

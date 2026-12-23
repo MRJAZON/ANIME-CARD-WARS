@@ -76,7 +76,7 @@ local art=require("./ArteHUD")
 for name,d in pairs(require("./ArteDados").images) do
  assert(buffer.len(art.decode(name))==d.w*d.h*4)
  local panel=art.draw(workspace,name,0,0,1,1)
- assert(panel:FindFirstChildWhichIsA("UIGradient",true))
+ assert(if name=="Letreiro" then #panel:GetDescendants()>100 else panel:FindFirstChildWhichIsA("UIGradient",true)~=nil)
  local other=art.draw(workspace,name,0,0,1,1)
  assert(#panel:GetDescendants()==#other:GetDescendants())
  panel:Destroy();other:Destroy()

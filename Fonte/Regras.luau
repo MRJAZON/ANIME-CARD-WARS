@@ -156,14 +156,25 @@ function R.apply(g:T.Match,actor:number,rev:number,a:T.Action):(boolean,string)
  if a.kind=="endTurn" then
   turnEvent(g,"onTurnEnd")
   g.turn=3-actor
-  if actor==2 then g.round+=1;startRound(g) else turnEvent(g,"onTurnStart") end
+  -- Arena alterna a iniciativa: R1 1,2; R2 2,1; R3 1,2.
+  -- Cada lado ainda recebe exatamente um turno e uma compra por rodada.
+  local lastActor=if g.cfg.profile=="Arena" and g.round%2==0 then 1 else 2
+  if actor==lastActor then
+   g.round+=1
+   if g.cfg.profile=="Arena" then g.turn=actor end
+   startRound(g)
+  else turnEvent(g,"onTurnStart") end
   return true,"Novo turno."
  end
  if a.kind=="fusion" then
   local i,j=a.card :: number,a.second :: number
   local id=assert(Fusion.apply(p,i,j));ev.card=id;ev.form=Catalog.cards[id].form
-  Skills.emit(g,"onFusion",Skills.event(g,"",actor,0,id))
-  return true,"Evolução: "..Catalog.cards[id].name
+  local beforeMana=p.mana
+  p.mana=math.min(g.cfg.cap,p.mana+1)
+  local fusionEvent=Skills.event(g,"",actor,0,id)
+  fusionEvent.before=beforeMana;fusionEvent.after=p.mana
+  Skills.emit(g,"onFusion",fusionEvent)
+  return true,"Evolução: "..Catalog.cards[id].name.." · +1 mana"
  end
  if a.kind=="power" then
   ev.card=p.power

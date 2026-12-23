@@ -6,13 +6,13 @@ local M={}
 export type Timeline={duration:number,contact:number,prepare:number,release:number,pulses:{number},state:string}
 local states:{[string]:{[string]:boolean}}={}
 local beats:{[string]:{number}}={
- NarutoBaryon={.56,.78,1},HakuEdo={.56,.78,1},Shukaku={.56,.78,1},GaaraBeast={.56,.78,1},TsunadeGuerra={.68,1}
+ NarutoBaryon={.56,.78,1},HakuEdo={.56,.78,1},Shukaku={.56,.78,1},GaaraBeast={.56,.78,1},TsunadeGuerra={.68,1},KillerBeeShippuden={.60,.80,1}
 }
 for _,v in ipairs(forms) do
  local attacks=v.atk>0
  local entry:{[string]:boolean}={IDLE=true,BANISH=true,RESTORE=true,SUMMON=not v.exclusive,SELECT=true,
   ATTACK_PREPARE=attacks,ATTACK=attacks,IMPACT=true,RETURN=true,HURT=true,DEATH=true,
-  HEAL=v.heal~=nil,SPECIAL=v.key=="NarutoBaryon",TRANSFORM=v.key=="GaaraBeast" or v.key=="Shukaku"}
+  HEAL=v.heal~=nil or v.special~=nil,SPECIAL=v.key=="NarutoBaryon",TRANSFORM=v.key=="GaaraBeast" or v.key=="Shukaku"}
  table.freeze(entry);states[v.key]=entry
 end
 M.states=table.freeze(states)
@@ -28,8 +28,12 @@ local timings:{[string]:{number}}={
  GaaraShippuden={1.95,1.06},GaaraFerido={2.55,1.62},GaaraGuerra={2.65,1.70},
  GaaraBeast={3.20,2.20},Shukaku={3.45,2.43},
  HakuClassico={1.80,.93},HakuFerida={2.38,1.46},HakuEdo={2.90,1.96},
- TsunadeHokage={2.35,1.42},TsunadeGuerra={2.72,1.76}
+ TsunadeHokage={2.35,1.42},TsunadeGuerra={2.72,1.76},
+ TeuchiIchiraku={2.20,1.38},SasoriMarionnette={3.15,2.22},KillerBeeShippuden={2.95,1.98},
+ JirayaClassico={3.00,1.98},SasukeShippuden={2.32,1.45},Tobi={2.85,1.91},
+ KonanShippuden={2.40,1.38},Hashirama={2.65,1.83},MadaraUchiha={2.60,1.56},Orochimaru={2.32,1.43}
 }
+local supportTimings:{[string]:{number}}={TeuchiIchiraku={2.25,1.45},KaguyaOtsutsuki={2.35,1.27},ShikamaruShippuden={2.65,1.48}}
 function M.plan(key:string,kind:string,count:number,reduced:boolean,sage:boolean):Timeline
  local pulses=M.beats(key,kind)
  local long=#pulses>1 or kind=="transform" or kind=="banish" or count==2
@@ -38,7 +42,7 @@ function M.plan(key:string,kind:string,count:number,reduced:boolean,sage:boolean
   return {duration=Cine.duration,contact=Cine.impact,prepare=Cine.prepare,release=Cine.impactEnd,pulses=pulses,state=action}
  end
  if not reduced then
-  local tune=if kind=="support" then (if key=="TsunadeGuerra" then {2.25,1.30} else {2.00,1.10}) elseif kind=="banish" then {3.30,2.22} elseif kind=="transform" then {3.10,2.08} else timings[key]
+  local tune=if kind=="support" then (supportTimings[key] or (if key=="TsunadeGuerra" then {2.25,1.30} else {2.00,1.10})) elseif kind=="banish" then {3.30,2.22} elseif kind=="transform" then {3.10,2.08} else timings[key]
   if tune then
    local impact=tune[2]
    return {duration=tune[1],contact=impact,prepare=math.min(.32,.19*impact),release=impact+.085,pulses=pulses,state=action}

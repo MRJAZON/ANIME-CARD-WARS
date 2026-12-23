@@ -56,7 +56,11 @@ local Biomes=require(script.Parent.Biomas)
 local Framing=require(script.Parent.EnquadramentoCamera)
 local P=require(script.Parent.PosicoesArena)
 local Slot=require(script.Parent.SlotFeedback)
+local SelectRay=require(script.Parent.SelecaoArena)
+local Preview=require(script.Parent.PreviaCombate)
+local Guide=require(script.Parent.GuiaCombate)
 local Scene={}
+local Background=require(script.Parent.CenarioDuelo)
 local Impact=require(script.Parent.Impactos)
 local Motion=require(script.Parent.Movimentos)
 local Stage=require(script.Parent.Encenacao)
@@ -77,20 +81,9 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
  local function block(name:string,size:Vector3,pos:Vector3,color:Color3)
   return F.part(scene,name,size,cf(origin+pos),color)
  end
- -- Pavilhão de fantasia isolado, sem alterar Lighting nem o mapa original.
- block("Piso do pavilhão",V(210,1,135),V(0,-6.8,-6),rgb(116,139,89))
- block("Tapete de folhas",V(78,.22,42),V(0,-6.18,4),rgb(172,192,116))
- local function rugLine(a:Vector3,b:Vector3,width:number,col:Color3)
-  F.part(scene,"Traço de tapete",V(width,.03,(b-a).Magnitude),cf(origin+(a+b)*.5,origin+b),col)
- end
- for _,sign in ipairs({-1,1}) do
-  rugLine(V(sign*24,-6.05,-16),V(sign*36,-6.05,23),.25,rgb(91,129,75))
-  for i=1,5 do
-   local z=-15+i*6.2;local x=sign*(24+i*2.1)
-   rugLine(V(x,-6.05,z),V(x-sign*8,-6.05,z-4),.18,rgb(104,147,80))
-   rugLine(V(x,-6.05,z),V(x+sign*5,-6.05,z-3),.18,rgb(104,147,80))
-  end
- end
+ -- Estádio original exclusivamente local, fora do tabuleiro. O mapa e
+ -- Lighting ficam intactos; peças sem consulta/colisão não roubam seleção.
+ Background.build(scene,origin,Input.TouchEnabled)
  -- As cadeiras substituem os estrados que deixavam os avatares em pé e afastados.
  local ids=userIds or {}
  local rival=A.make(scene,ids[3-seat],"Rival")
@@ -100,8 +93,9 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
  local figures:{[number]:Figure}={}
  local baseColors:{[number]:Color3}={}
  local labels:{[number]:TextLabel}={}
- local reactions:{[number]:{dir:Vector3,delay:number,strength:number,guard:boolean,die:boolean,banish:boolean}}={}
+ local reactions:{[number]:{dir:Vector3,delay:number,strength:number,guard:boolean,visualGuard:string?,sasoriLift:boolean?,die:boolean,banish:boolean}}={}
  local effects=Instance.new("Folder");effects.Name="Sequência";effects.Parent=scene
+ local shadows:{[number]:{edge:Part,body:Part}}={}
  local move:Stage.Move?=nil
  local copies:Stage.Copies={}
  local returned:{[number]:boolean}={}
@@ -309,7 +303,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
       Biomes.paint(floor,world)
       local wm=worlds[i].model;local old=wm:FindFirstChild("Bioma"..side);if old then old:Destroy() end
       local temp=Instance.new("Model");temp.WorldPivot=cf();temp.Parent=wm
-      Biomes.decorate(temp,world,side);temp:PivotTo(wm:GetPivot())
+      Biomes.decorate(temp,world,side,reduced or Input.TouchEnabled);temp:PivotTo(wm:GetPivot())
       local folder=temp:FindFirstChild("Bioma"..side);if folder then folder.Parent=wm end;temp:Destroy()
       decorated[dk]=world
      end
@@ -337,7 +331,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
      f.rig.model:Destroy();if f.sword then f.sword:Destroy() end;figures[k]=nil end
     if u then
      if not figures[k] then
-      local rig=F.make(scene,u.id,(if formation then P.scale else 1)*(1+.065*math.max(0,C[u.id].cost-1)),false)
+      local rig=F.make(scene,u.id,(if formation then P.troopScale else 1)*(1+.065*math.max(0,C[u.id].cost-1)),false)
       figures[k]={rig=rig,unit=u,sword=nil,born=if preservedBorn then preservedBorn elseif actionKind=="transform" then -10 else os.clock(),restore=returned[k]==true,last=-1}
       returned[k]=nil
       rig.model:SetAttribute("AnimeUID",u.uid)
@@ -347,8 +341,14 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
      end
      local instance=figures[k].rig.model
      local side=if owner==seat then 1 else 2
-     if instance:GetAttribute("Lado")~=side then
+     -- Sincroniza todas as peças: acabamento tardio pode adicionar cabelo
+     -- sem alterar o lado do Model.
+     do
       instance:SetAttribute("Lado",side)
+      instance:SetAttribute("AnimeShadowActive",u.channelUntil~=nil and u.channelUntil>g.round)
+      instance:SetAttribute("AnimeShield",u.shield or 0)
+      instance:SetAttribute("AnimeBuff",if u.buffUntil and u.buffUntil>g.round then u.buffAttack or 0 else 0)
+      instance:SetAttribute("AnimeBlocked",u.blockedRound==g.round)
       for _,part in ipairs(instance:GetDescendants()) do
        if part:IsA("BasePart") then
         part.CanQuery=part.Transparency<.95 and part:GetAttribute("Auxiliar")~=true
@@ -358,21 +358,85 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
      end
      local fNow=figures[k]
      if fNow.rig.missing or Hair.waiting(fNow.rig.model) or Hair.changed(fNow.rig.model) then pendingMaterial=true end
-     local ready=C[u.id].atk>0 and owner==seat and g.turn==seat and g.winner==0 and g.choosing==0 and R.ready(g,u)
-     if ready and not fNow.sword then local sword=Mark.sword(scene,1,i);sword:ScaleTo(if formation then P.scale else 1);sword:PivotTo(cf(padFor(owner,i).Position+V(.93,1.15,0)*P.scale));fNow.sword=sword
+     local ready=C[u.id].atk>0 and owner==seat and g.turn==seat and g.winner==0 and g.choosing==0 and R.ready(g,u) and u.blockedRound~=g.round
+     if ready and not fNow.sword then local sword=Mark.sword(scene,1,i);sword:ScaleTo(if formation then P.troopScale else 1);sword:PivotTo(cf(padFor(owner,i).Position+V(.93,1.15,0)*P.troopScale));fNow.sword=sword
      elseif not ready and fNow.sword then fNow.sword:Destroy();fNow.sword=nil end
+    end
+    if formation then
+     local marker=markers[key(if owner==seat then 1 else 2,i)]
+     if marker then
+      local current=figures[k]
+      Slot.bind(marker,if u and current then current.rig.model else nil)
+      Slot.effects(marker,if u then u.shield or 0 else 0,if u and u.buffUntil and u.buffUntil>g.round then u.buffAttack or 0 else 0,u~=nil and u.blockedRound==g.round)
+     end
     end
    end
   end
  end
+ local guide=Guide.new(scene)
+ local guideAtt,guideRev,guideNeed=0,-1,0
+ local guideKind="attack"
+ local guideUid:number?=nil
+ local guideOptions:{T.Target}={}
+ local guideChosen:{T.Target}={}
+ local guideHover:T.Target?=nil
+ local sourceMarker:Slot.Marker?=nil
+ local function clearGuide()
+  if sourceMarker then Slot.source(sourceMarker,false);sourceMarker=nil end
+  if guideAtt~=0 then
+   -- Revogação imediata dos aros antigos, também se o snapshot mudou
+   -- antes que o controlador termine de reconstruir a seleção.
+   for _,d in ipairs(guideOptions) do
+    local side=if d.owner==seat then 1 else 2
+    local marker=markers[key(side,d.lane)]
+    if marker then Slot.set(marker,false,false,false,g.players[d.owner].away[d.lane]~=nil) end
+   end
+   table.clear(validPads);selecting=false
+  end
+  Guide.clear(guide);guideAtt=0;guideRev=-1;guideNeed=0;guideUid=nil;guideHover=nil
+  table.clear(guideOptions);table.clear(guideChosen)
+ end
+ local function refreshGuide()
+  if guideAtt==0 or guideRev~=g.rev then clearGuide();return end
+  local sourceUnit=g.players[seat].field[guideAtt]
+  if not sourceUnit or sourceUnit.uid~=guideUid then clearGuide();return end
+  local src=padFor(seat,guideAtt)
+  local figure=figures[key(seat,guideAtt)]
+  local targetsVisual:{Guide.Target}={}
+  local used:{[string]:boolean}={}
+  local function add(d:T.Target,picked:boolean)
+   local id=if d.direct then "direct" else d.owner..":"..d.lane
+   if used[id] then return end
+   local preview=Preview.describe(g,seat,guideAtt,guideKind,d)
+   if not preview then return end
+   local pad=padFor(d.owner,d.lane)
+   local point=if d.direct then origin+V(opponentX,1.45,(if d.owner==seat then 1 else -1)*(if formation then P.halfDepth+.65 else 8))
+    else pad.Position+V(0,.62,0)
+   table.insert(targetsVisual,{pad=pad,point=point,text=preview.text,selected=picked,direct=d.direct==true})
+   used[id]=true
+  end
+  for _,d in ipairs(guideChosen) do add(d,true) end
+  if #targetsVisual<guideNeed then
+   if guideHover then add(guideHover,false)
+   elseif #guideOptions==1 or (#guideOptions>0 and guideOptions[1].direct) then add(guideOptions[1],false) end
+  end
+  local sourceText:string?=nil
+  if guideKind=="transform" then
+   local info=Preview.describe(g,seat,guideAtt,guideKind,nil);sourceText=if info then info.text else nil
+  end
+  local cue=if guideKind=="support" and C[sourceUnit.id].special=="paralyze" then "paralyze" else guideKind
+  Guide.draw(guide,src,if figure then figure.rig.model else nil,cue,targetsVisual,sourceText,reduced,Input.TouchEnabled)
+ end
  local function inspect(owner:number,lane:number)
-  restoreDecor();inspectedOwner,inspectedLane=owner,lane;inspectedPose=nil
+  clearGuide();restoreDecor();inspectedOwner,inspectedLane=owner,lane;inspectedPose=nil
  end
  local function highlight(slot:number,att:number,targetLane:number?,kind:string?,chosen:{T.Target}?)
+  clearGuide()
   selecting=slot>0 or att>0
   local action=kind or "attack"
   local options:{T.Target}={}
-  if att>0 then options=R.options(g,seat,att,action) end
+  local need:number=0;local err:string?=nil
+  if att>0 then options,need,err=R.options(g,seat,att,action) end
   if att>0 and focus>0 and (action~="attack" or #options>1) then focus=0 end
   selectedSlot=slot;table.clear(validPads)
   if formation and slot>0 and focus>0 then
@@ -411,36 +475,124 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
       if chosen then
        for _,d in ipairs(chosen) do if d.owner==owner and d.lane==i then picked=true end end
       elseif side==2 and i==targetLane then picked=true end
-      Slot.set(markers[k],valid,picked,action=="support",g.players[owner].away[i]~=nil)
+      Slot.set(markers[k],valid,picked,action=="support" and owner==seat,g.players[owner].away[i]~=nil,u==nil)
       if valid then table.insert(validPads,p) end
      else p.Color=if valid then baseColors[k]:Lerp(rgb(244,217,147),.50) else baseColors[k] end
     end
    end
+  end
+  local sourceUnit=if att>0 then g.players[seat].field[att] else nil
+  if att>0 and not err and sourceUnit then
+   guideAtt=att;guideRev=g.rev;guideNeed=need;guideKind=action;guideUid=sourceUnit.uid;guideOptions=options
+   for _,d in ipairs(chosen or {}) do
+    for _,valid in ipairs(options) do
+     if d.owner==valid.owner and d.lane==valid.lane and d.uid==valid.uid then table.insert(guideChosen,valid);break end
+    end
+   end
+   if formation then sourceMarker=markers[key(1,att)];if sourceMarker then Slot.source(sourceMarker,true) end end
+   refreshGuide()
   end
  end
  local function frame(delta:number)
   if g.lanes<=4 then focus=0;return end
   focus=(focus+delta)%(math.ceil(g.lanes/(if formation then 6 else 4))+1)
  end
- local function hitAt(pos:Vector2):BasePart?
+ local function hitAt(pos:Vector2,hoverOnly:boolean?):BasePart?
+  if pos.X<0 or pos.Y<0 or pos.X>cam.ViewportSize.X or pos.Y>cam.ViewportSize.Y then return nil end
   local ray=cam:ViewportPointToRay(pos.X,pos.Y)
-  local rp=RaycastParams.new();rp.FilterType=Enum.RaycastFilterType.Include
+  local originRay,direction=ray.Origin,ray.Direction
+  local range=750
+  -- O aro pertence ao plano da mesa: a projeção é uma elipse, não
+  -- um círculo que também aceitaria cliques nas tropas vizinhas.
   if formation and selecting and #validPads>0 then
-   rp.FilterDescendantsInstances=validPads
-   local hit=workspace:Raycast(ray.Origin,ray.Direction*750,rp)
-   if hit and hit.Instance:IsA("BasePart") then
-    -- O centro elevado do disco é a referência visual do clique, não um alvo atrás da tropa.
-    local pad=hit.Instance
-    local center=pad.Position+V(0,P.ringY,0)
-    local q=cam:WorldToViewportPoint(center)
-    local edge=cam:WorldToViewportPoint(center+V(P.radius,0,0))
-    local radius=math.abs(edge.X-q.X)
-    if (pos-Vector2.new(q.X,q.Y)).Magnitude<=radius*1.05 then return pad end
+   local selected:BasePart?=nil;local nearest=range
+   for _,candidate in ipairs(validPads) do if candidate:IsA("BasePart") and candidate.Parent and (focus==0 or W.world(candidate:GetAttribute("Coluna") :: number)==focus or not formation) then
+    local t=SelectRay.ring(originRay,direction,candidate.Position+V(0,P.ringY,0),P.radius*1.05,nearest)
+    if t and t<nearest then selected=candidate;nearest=t end
+   end end
+   if selected then return selected end
+  end
+  if hoverOnly then return nil end
+  local function inSector(lane:number):boolean
+   return focus==0 or (if formation then W.world(lane) else math.ceil(lane/4))==focus
+  end
+  -- Restrinja a consulta aos objetos do tabuleiro. A decoração, avatares,
+  -- FX e auxiliares nunca têm direito a consumir um clique.
+  local choices:{Instance}={}
+  local ownerByModel:{[Model]:BasePart}={}
+  local padSet:{[BasePart]:boolean}={}
+  for _,p in pairs(pads) do if p.Parent and inSector(p:GetAttribute("Coluna") :: number) then table.insert(choices,p);padSet[p]=true end end
+  for _,f in pairs(figures) do
+   if g.players[f.unit.owner].field[f.unit.lane]==f.unit and f.rig.model.Parent and inSector(f.unit.lane) and (tonumber(f.rig.model:GetAttribute("AnimeFade")) or 0)<.95 then
+    local pad=padFor(f.unit.owner,f.unit.lane)
+    local w=if formation then P.slotWidth else 3.48
+    local d=if formation then P.slotDepth else 4.05
+    local height=if formation then P.height else 4.25
+    if SelectRay.box(originRay,direction,cf(pad.Position+V(0,height*.5,0)),V(w,height,d),range) then
+     ownerByModel[f.rig.model]=pad
+     for _,part in ipairs(f.rig.model:GetDescendants()) do
+      if part:IsA("BasePart") and part.CanQuery and SelectRay.visible(part) then table.insert(choices,part) end
+     end
+    end
    end
   end
-  rp.FilterDescendantsInstances={scene}
-  local hit=workspace:Raycast(ray.Origin,ray.Direction*750,rp)
-  return if hit and hit.Instance:IsA("BasePart") then hit.Instance else nil
+  local rp=RaycastParams.new();rp.FilterType=Enum.RaycastFilterType.Include;rp.FilterDescendantsInstances=choices
+  local hit=workspace:Raycast(originRay,direction*range,rp)
+  local actual:BasePart?=nil;local actualDistance=range
+  if hit and hit.Instance:IsA("BasePart") then
+   local part=hit.Instance
+   if padSet[part] then
+    actual=part;actualDistance=hit.Distance
+   else
+    local node:Instance?=part
+    while node and node~=scene do
+     if node:IsA("Model") and ownerByModel[node] then
+      if part.Transparency<.95 and part.LocalTransparencyModifier<.95 and part:GetAttribute("Auxiliar")~=true then
+       actual=ownerByModel[node];actualDistance=hit.Distance
+      end
+      break
+     end
+     node=node.Parent
+    end
+   end
+  end
+  -- Consulta precisa do envelope por peça, mesmo se MeshPart/Cabelo
+  -- perdeu CanQuery durante uma troca. Só quando a consulta nativa
+  -- não encontrou uma tropa visível. Se encontrou, só compara peças sem
+  -- CanQuery mais próximas, sem substituir a silhueta consultável real.
+  local best=actual;local nearest=actualDistance
+  local hitTroop=actual~=nil and hit~=nil and hit.Instance~=actual
+  do
+   for model,pad in pairs(ownerByModel) do
+    local w=if formation then P.slotWidth else 3.48
+    local d=if formation then P.slotDepth else 4.05
+    local height=if formation then P.height else 4.25
+    local broad=SelectRay.box(originRay,direction,cf(pad.Position+V(0,height*.5,0)),V(w,height,d),nearest)
+    if broad then
+     local t=SelectRay.parts(model,originRay,direction,nearest,hitTroop)
+     if t and t<nearest then best=pad;nearest=t end
+    end
+   end
+  end
+  -- A espada só é acionada pela peça visível, fora da seleção em curso.
+  -- Sua área invisível não pode roubar a ficha da miniatura.
+  if not selecting and inspectedLane==0 and not combatFrom then
+   for _,f in pairs(figures) do
+    local sword=f.sword
+    if sword and sword.Parent and inSector(f.unit.lane) and g.players[f.unit.owner].field[f.unit.lane]==f.unit and f.unit.owner==seat and g.turn==seat and R.ready(g,f.unit) then
+     local pad=padFor(f.unit.owner,f.unit.lane)
+     if (sword:GetPivot().Position-pad.Position).Magnitude<4 then
+      for _,piece in ipairs(sword:GetDescendants()) do
+       if piece:IsA("BasePart") and piece.Transparency<.95 then
+        local t=SelectRay.box(originRay,direction,piece.CFrame,piece.Size,nearest)
+        if t and t<nearest then best=piece;nearest=t end
+       end
+      end
+     end
+    end
+   end
+  end
+  return best
  end
  local function pick(pos:Vector2)
   if destroyed then return end
@@ -455,12 +607,18 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
   if onBlank then onBlank() end
  end
  local hoverConn=Input.InputChanged:Connect(function(io)
-  if io.UserInputType~=Enum.UserInputType.MouseMovement or selectedSlot==0 or not formation then return end
-  local hit=hitAt(Input:GetMouseLocation());local nextMarker:Slot.Marker?=nil
-  if hit and hit:GetAttribute("SlotArena")==true and hit:GetAttribute("Lado")==1 then
-   local lane=hit:GetAttribute("Coluna")
-   if type(lane)=="number" then nextMarker=markers[key(1,lane)] end
+  if io.UserInputType~=Enum.UserInputType.MouseMovement or (selectedSlot==0 and guideAtt==0) or not formation then return end
+  local hit=hitAt(Input:GetMouseLocation(),true);local nextMarker:Slot.Marker?=nil
+  local nextTarget:T.Target?=nil
+  if hit and hit:GetAttribute("SlotArena")==true then
+   local lane,side=hit:GetAttribute("Coluna"),hit:GetAttribute("Lado")
+   if type(lane)=="number" and type(side)=="number" then
+    nextMarker=markers[key(side,lane)]
+    local owner=if side==1 then seat else 3-seat
+    for _,d in ipairs(guideOptions) do if d.owner==owner and d.lane==lane then nextTarget=d;break end end
+   end
   end
+  if guideAtt~=0 and guideHover~=nextTarget then guideHover=nextTarget;refreshGuide() end
   if hovered~=nextMarker then
    if hovered then Slot.hover(hovered,false) end
    hovered=nextMarker;if hovered then Slot.hover(hovered,true) end
@@ -481,6 +639,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
  local rivalOutline:{Vector3}={};local outlineModel:Model?=nil
  local conn=Run.RenderStepped:Connect(function(dt)
   if destroyed then return end
+  if guideAtt~=0 and guideRev~=g.rev then clearGuide() end
   local t=os.clock()-startTime
   if pendingMaterial and t>=retryAt and actionKind=="" then
    retryAt=t+1
@@ -611,23 +770,63 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
    for _,clone in copies do clone.model:Destroy() end
    table.clear(copies)
   end
+  -- A trilha persistente das sombras pertence à sessão visual. Reutiliza
+  -- duas placas sem colisão/raycast por origem, sem temporizadores próprios.
+  for _,link in pairs(shadows) do link.edge.Transparency=1;link.body.Transparency=1 end
+  if inspectedLane==0 then
+   local byUid:{[number]:Figure}={}
+   for _,f in pairs(figures) do
+    if f.unit.uid then byUid[f.unit.uid]=f end
+   end
+   for k,f in pairs(figures) do
+    local u=f.unit
+    if not u.channelUntil or u.channelUntil<=g.round or not u.channelTargetUid then continue end
+    if k==movingKey and actionKind=="support" and age<contact then continue end
+    local target=byUid[u.channelTargetUid]
+    local liveSource=g.players[u.owner].field[u.lane]
+    if not liveSource or liveSource.uid~=u.uid or not target or target.unit.returnRound then continue end
+    local liveTarget=g.players[target.unit.owner].field[target.unit.lane]
+    if not liveTarget or liveTarget.uid~=target.unit.uid then continue end
+    local a=padFor(u.owner,u.lane).Position+V(0,.147,0)
+    local b=padFor(target.unit.owner,target.unit.lane).Position+V(0,.147,0)
+    local dist=(b-a).Magnitude;if dist<.05 then continue end
+    local entry=shadows[k]
+    if not entry then
+     local edge=F.part(scene,"Possessão das sombras · margem",V(.31,.024,1),cf(),rgb(112,75,152))
+     local body=F.part(scene,"Possessão das sombras · núcleo",V(.19,.025,1),cf(),rgb(19,10,33))
+     for _,part in ipairs({edge,body}) do part.CastShadow=false;part:SetAttribute("Auxiliar",true) end
+     entry={edge=edge,body=body};shadows[k]=entry
+    end
+    local middle=(a+b)*.5
+    local basis=CFrame.lookAt(middle,b)
+    entry.edge.CFrame=basis;entry.body.CFrame=basis+V(0,.016,0)
+    entry.edge.Size=V(.31,.024,dist);entry.body.Size=V(.19,.025,dist)
+    entry.edge.Transparency=if reduced then .55 else .43+.055*math.sin(t*2.2)
+    entry.body.Transparency=.12
+   end
+  end
   for k,f in pairs(figures) do
    local u=f.unit;local pad=padFor(u.owner,u.lane)
    local dir=if u.owner==seat then -1 else 1
    local lunge=if not move and movingKey==k and not reduced and actionKind=="attack" and not f.rig.missing then gesture*math.min(5.0,if combatFrom and combatTo then (combatTo-combatFrom).Magnitude*.6 else 2.3) else 0
    local reaction=reactions[k]
    local elapsedHit=age-contact-(if reaction then reaction.delay else 0)
-   local hurt,drop=0,0
+   local hurt,drop,grabRoll=0,0,0
    local pos=pad.Position+V(0,P.baseY,dir*lunge)
    local entrance=os.clock()-f.born
    if reaction then
     local dist,dy
     hurt,drop,dist,dy=Stage.hurt(elapsedHit,reaction.strength,reaction.die,reaction.banish,reduced)
-    if reaction.guard and not reduced then FX.guard(mirrors,pos+V(0,1.42,0),-reaction.dir,age-contact) end
+    if (reaction.guard or reaction.visualGuard) and not reduced then FX.guard(mirrors,pos+V(0,1.42,0),-reaction.dir,age-contact,reaction.visualGuard) end
     if move and not reaction.guard and not reaction.banish and age<contact then
      for _,at in ipairs(move.plan.pulses) do
       if at<1 then hurt+=.26*math.sin(math.pi*math.clamp((age-at*contact)/.28,0,1)) end
      end
+    end
+    if reaction.sasoriLift then
+     local h,roll,push=Impact.sasoriLift(age/math.max(.01,contact),reduced)
+     dy+=h;dist+=push;grabRoll=roll
+     hurt+=.50*math.clamp(h/2.45,0,1)
     end
     if reaction.banish and not reduced then dy+=.72*Cine.ramp(age/contact,.76,1)*(1-Cine.ramp(elapsedHit,0,.43)) end
     pos+=reaction.dir*dist+V(0,dy,0)
@@ -638,7 +837,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
     Stage.fade(f.rig.model,1-Cine.ramp(entrance,0,.22))
    elseif k~=movingKey then
     Stage.fade(f.rig.model,0)
-    if inspectedLane==0 and (cam.CFrame.Position-pos).Magnitude>40 and t-f.last<.078 then continue end
+    if inspectedLane==0 and (cam.CFrame.Position-pos).Magnitude>(if formation then 40*P.spacing/15 else 40) and t-f.last<.078 then continue end
    end
    f.last=t
    local ageAnime:number?=nil
@@ -657,7 +856,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
      end
     end
    end
-   local base=if f.rig.anime then Orientation.facing(pos,V(math.sin(angle),0,math.cos(angle)))*CFrame.Angles(drop*1.3,0,0) else cf(pos)*CFrame.Angles(drop*1.3,angle,0)
+   local base=if f.rig.anime then Orientation.facing(pos,V(math.sin(angle),0,math.cos(angle)))*CFrame.Angles(drop*1.3,0,grabRoll) else cf(pos)*CFrame.Angles(drop*1.3,angle,grabRoll)
    local clock=os.clock()+(f.unit.uid or f.unit.lane)*.37
    if movingKey==k and sample and move then
     F.pose(f.rig,sample.base,clock,0,0,0,nil,sample.act)
@@ -665,8 +864,10 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
     FX.draw(pool,move,sample,f.rig,age,targets)
    else
     local selectWeight=if u.lane==inspectedLane and u.owner==inspectedOwner then .34 else 0
-    F.pose(f.rig,base,clock,if movingKey==k then gesture else selectWeight,hurt,0,ageAnime)
-    if not reduced and not reaction and (cam.CFrame.Position-pos).Magnitude<52 then FX.ambient(ambient,f.rig,clock,inspectedLane==0) end
+    local lifecycle=if reaction and reaction.die then Stage.lifecycle(f.rig.key,"death",elapsedHit,reduced)
+     elseif not reaction and entrance<.86 then Stage.lifecycle(f.rig.key,if f.restore then "restore" else "summon",entrance,reduced) else nil
+    F.pose(f.rig,base,clock,if movingKey==k then gesture else selectWeight,hurt,0,ageAnime,lifecycle)
+    if not reduced and not reaction and (cam.CFrame.Position-pos).Magnitude<(if formation then 52*P.spacing/15 else 52) then FX.ambient(ambient,f.rig,clock,inspectedLane==0) end
    end
    if movingKey==k and special and chakra and f.rig.anime then
     if age<special.duration then
@@ -678,18 +879,25 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
    end
    local sword=f.sword
    if sword then
-    local ready=not selecting and not combatFrom and u.owner==seat and g.turn==seat and R.ready(g,u) and g.winner==0 and inspectedLane==0 and not activeCinematic
-    sword:PivotTo(if ready then cf(pos+V(.93,1.15,0)*P.scale)*CFrame.Angles(0,if dir==-1 then math.pi else 0,-.38) else cf(origin+V(0,-100,0)))
+    local ready=not selecting and not combatFrom and u.owner==seat and g.turn==seat and R.ready(g,u) and u.blockedRound~=g.round and g.winner==0 and inspectedLane==0 and not activeCinematic
+    sword:PivotTo(if ready then cf(pos+V(.93,1.15,0)*P.troopScale)*CFrame.Angles(0,if dir==-1 then math.pi else 0,-.38) else cf(origin+V(0,-100,0)))
    end
   end
   FX.finish(pool);FX.finish(mirrors);FX.finish(ambient)
-  for _,marker in pairs(markers) do Slot.pulse(marker,t,reduced) end
+  local shownWorlds=if focus>0 then 1 else math.max(1,g.lanes/6)
+  local badgeScale=(if shownWorlds>=4 then .78 elseif shownWorlds>=3 then .88 else 1)*(if cam.ViewportSize.X<900 then .90 else 1)
+  for k,marker in pairs(markers) do
+   Slot.pulse(marker,t,reduced)
+   Slot.layout(marker,badgeScale)
+   local lane=(k-1)%24+1
+   Slot.statusVisible(marker,inspectedLane==0 and not activeCinematic and (focus==0 or W.world(lane)==focus))
+  end
   for i,label in pairs(labels) do label.Visible=(focus==0 or focus==math.ceil(i/2)) and (g.lanes<=8 or focus~=0) and inspectedLane==0 end
   -- Os nomes dos mundos ficam sempre à frente (AlwaysOnTop); na inspeção cobririam a tropa.
   for _,title in pairs(terrainLabels) do title.Visible=inspectedLane==0 and not combatFrom end
  end)
  local function cancelAnimation()
-  ImpactFX.reset(feedback)
+  clearGuide();ImpactFX.reset(feedback)
   move=nil;clearAt=0;table.clear(copies);FX.begin(pool);FX.finish(pool);FX.begin(mirrors);FX.finish(mirrors)
   for _,f in pairs(figures) do Stage.fade(f.rig.model,0) end
   track=nil;effects:SetAttribute("Fase","IDLE")
@@ -725,8 +933,10 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
      if n==1 then hitKey=k end
      if (r.change=="damage" and not r.dodged) or r.change=="banish" then
       local diff=V(dest.X-source.X,0,dest.Z-source.Z)
+      local defending=if C[r.id] then C[r.id].visual else nil
+      local visualGuard=if r.change=="damage" and (defending=="SasoriMarionnette" or defending=="Hashirama") then defending else nil
       reactions[k]={dir=if diff.Magnitude>.001 then diff.Unit else V(0,0,1),delay=if Impact.guarded(r) then (if reduced then .07 else .19) else 0,
-       strength=math.clamp(.26+math.abs(r.before-r.after)*.118+(if r.crit then .24 else 0),.33,1.32),guard=Impact.guarded(r),die=r.change=="damage" and r.removed,banish=r.change=="banish"}
+       strength=math.clamp(.26+math.abs(r.before-r.after)*.118+(if r.crit then .24 else 0),.33,1.32),guard=Impact.guarded(r),visualGuard=visualGuard,sasoriLift=keyVisual=="SasoriMarionnette" and a.kind=="attack" and r.change=="damage" and not r.dodged,die=r.change=="damage" and r.removed,banish=r.change=="banish"}
      end
     end
     table.insert(targets,dest)
@@ -777,7 +987,7 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
    return duration/rate+.06
   elseif a.kind~="endTurn" then
    rivalAction=if actor~=seat then "cast" else ""
-   local from=origin+V(opponentX+1,4.3,-7)
+   local from=origin+V(opponentX+1,4.3,if formation then -P.halfDepth+5.9 else -7)
    if actor==seat then
     local p=screenPoint or Vector2.new(cam.ViewportSize.X*.5,cam.ViewportSize.Y*.85)
     local ray=if screenPoint then cam:ScreenPointToRay(p.X,p.Y) else cam:ViewportPointToRay(p.X,p.Y);from=ray.Origin+ray.Direction*6
@@ -797,13 +1007,13 @@ function Scene.open(g:T.Match,seat:number,onPick:(number,number)->(),userIds:{nu
  local function close()
   if destroyed then return end
   animToken+=1;Attacks.destroy(chakra);chakra=nil
-  restoreDecor();ImpactFX.destroy(feedback);destroyed=true;A.destroy(rival);A.destroy(own);conn:Disconnect();mouse:Disconnect();touch:Disconnect();hoverConn:Disconnect();scene:Destroy()
+  restoreDecor();Guide.close(guide);ImpactFX.destroy(feedback);destroyed=true;A.destroy(rival);A.destroy(own);conn:Disconnect();mouse:Disconnect();touch:Disconnect();hoverConn:Disconnect();scene:Destroy()
   CAS:UnbindAction("AnimeCarssMovement");Input.MouseBehavior=oldMouse
   cam.FieldOfViewMode=oldFovMode;cam.FieldOfView=oldFov;cam.CFrame=oldPose;cam.Focus=oldFocus
   if oldSubject and oldSubject.Parent then cam.CameraSubject=oldSubject end
   cam.CameraType=oldType
  end
  return {sync=sync,highlight=highlight,inspect=inspect,animate=animate,cancelAnimation=cancelAnimation,close=close,frame=frame,
- motion=function(value:boolean) reduced=value;inspectedPose=nil;restoreDecor() end,hitAt=hitAt,region=function() return focus end,ending=function(w:number) result=w end}
+ motion=function(value:boolean) reduced=value;inspectedPose=nil;restoreDecor();if guideAtt~=0 then refreshGuide() end end,hitAt=hitAt,region=function() return focus end,ending=function(w:number) result=w end}
 end
 return Scene

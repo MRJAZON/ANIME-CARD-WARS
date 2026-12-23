@@ -1,3 +1,5 @@
+> **Atualização v145:** a Arena agora inicia com 40 HP, alterna a iniciativa entre rodadas, concede +1 mana por fusão válida e usa os poderes atualizados. Consulte [balanceamento v145](BALANCEAMENTO_V145.md); o texto abaixo registra a versão histórica quando houver divergência. A implantação no Studio permanece pendente.
+
 # Arena · regras e troca de mensagens
 
 ## Compra, custo e fusão
@@ -7,6 +9,10 @@ As rodadas 1, 3, 5 e 9 introduzem T1, T2, T3 e T4 nas compras. Os custos são 1,
 O catálogo conserva as famílias legadas. O primeiro T1 de cada mundo prioriza a família em destaque, se houver. As garantias são duas T2 na rodada 3, uma T3 na 5 e uma T4 na 9. A escolha de terreno é cíclica com drawOffset. Nos marcos, a escolha de família começa no destaque. Se a forma não existe, a busca segue o ciclo Akari, Goro, Rei e Yuna **no mesmo terreno e tipo**. Geleira usa Rei em T4 e Bosque usa Akari. Todos os mundos têm alternativa. Se uma edição futura eliminar todas as candidatas, eligible interrompe com o mundo e tipo inválidos, para expor a inconsistência do catálogo. Não existe compra de Shukaku.
 
 Na fusão, duas cartas distintas precisam ter o mesmo tipo e a mesma classe. A carta arrastada determina a cadeia de evolução. O campo nextId garante que a evolução mantém família, mundo e classe. A ausência de destino impede o consumo. A evolução em campo do perfil anterior preserva sua própria regra. Série, família, forma, classe, mundo e chave visual são campos distintos. Veja [todas as variantes](MODELOS.md).
+
+## Vida dos jogadores (v140)
+
+A Arena inicia com **30/30 HP** por jogador por solicitação explícita do proprietário em 22/12/2026. É um parâmetro provisório de balanceamento; dano das cartas, custo, mana, sorte, cura, habilidades, condição de vitória e progressão continuam inalterados. Aurora cura até o máximo real. Os modos legados Referência e Progressão conservam 12/12.
 
 ## Campo e ações
 

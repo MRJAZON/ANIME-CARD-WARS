@@ -15,7 +15,7 @@ function P.health(parent:Frame,mirror:boolean,name:string,uid:number?):Health
  if uid and uid>0 then task.spawn(function()
   local ok,img=pcall(function() return Players:GetUserThumbnailAsync(uid,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150) end)
   if ok and face.Parent then face.Image=img end
- end) else UI.label(face,if name=="Bot" then "BOT" else string.sub(name,1,1),0,.1,1,.8,14) end
+ end) else UI.label(face,if string.sub(name,1,3)=="Bot" then "BOT" else string.sub(name,1,1),0,.1,1,.8,14) end
  local tag=UI.label(box,name,if mirror then x+.36 else x,.10,.35,.40,18)
  local hp=UI.label(box,"",if mirror then x else x+.36,.10,.35,.40,20);hp.Font=T.numero
  local track=UI.frame(box,x,.56,.715,.253,T.tinta)

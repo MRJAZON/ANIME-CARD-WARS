@@ -23,6 +23,21 @@ needs={
  'TsunadeGuerra':'Traje cinza sem casaco, marcas pretas e braço apoiado acima do cotovelo. Dois socos e cura com o braço em chakra.',
  'Shukaku':'Rig próprio de criatura, garras assimétricas, apoio de peso, impulso, ondas simultâneas e transição de escala.'
 }
+extras={
+ "TeuchiIchiraku":("West","Restaurante Ichiraku: ramen de escudo e pedra de ataque."),
+ "SasoriMarionnette":("West","Hiruko; salto, cauda articulada e defesa da marionete."),
+ "KillerBeeShippuden":("West","Corpo robusto, espadas e giro de breakdance."),
+ "JirayaClassico":("Rock","Três saltos alternados e Rasengan de duas mãos."),
+ "SasukeShippuden":("Rock","Raikiri com avanço rápido, raios e impacto monocromático."),
+ "Tobi":("Rock","Máscara espiral, giro do braço e passagem dimensional."),
+ "KonanShippuden":("Sky","Manto da Akatsuki, flor no cabelo e rajada de papel."),
+ "KaguyaOtsutsuki":("Sky","Levita, cabelo longo e aura verde de buff."),
+ "ShikamaruShippuden":("Sky","Rabo de cabelo, guarda pensativa e possessão sustentada."),
+ "Hashirama":("Dark","Armadura antiga, raiz pontiaguda e muralha de madeira."),
+ "MadaraUchiha":("Dark","Armadura antiga, mechas longas e jutsu bola de fogo."),
+ "Orochimaru":("Dark","Túnica clássica, corda roxa e braço serpentiforme."),
+}
+needs.update({k:v[1] for k,v in extras.items()})
 script="""
 local C=require("./CardCatalog").cards
 local W=require("./Mundos").names
@@ -59,10 +74,19 @@ for line in run_luau('for k,v in require("./OriginaisDados") do print(k.."|"..v.
     k,name,n=line.split("|")
     art[k]=(name,int(n))
 assert len(art)==14
+for family in ("West","Rock","Sky","Dark"):
+ for line in run_luau('for k,v in require("./Modelos'+family+'143") do print(k.."|"..v.nome.."|"..#v.p) end',capture=True).splitlines():
+    k,name,n=line.split("|");art[k]=(name,int(n))
 art['NarutoSage']=('Sábio • R6 fornecido',12)
 for r in rows:
     key=r['chave']
     name,count=art[key]
+    if key in extras:
+        source='Fonte/Modelos'+extras[key][0]+'143.luau'
+        preview='Originais3D/Previas143/'+key+'.jpg'
+        assert (ROOT/preview).is_file()
+        r.update(pacote='AnimeCarss-Arena3D-v145.rbxmx',tipoRoblox='Model nativo articulado',arte=name,pecas=count,modeloIncluido=True,original=source,arquivo=Path(source).name,previa=preview,sha256=hashlib.sha256((ROOT/source).read_bytes()).hexdigest(),estado='Implementado, aguardando validação visual',materialDeFranquia='Geometria nativa sem importação',controle='Originais + RigTropa + Anim'+extras[key][0]+'143',movimentos='Movimentos + Encenacao',fonte='Adaptação das imagens fornecidas',cabeloDetalhado='Modelo nativo preservado' if key in ('TeuchiIchiraku','Tobi','SasoriMarionnette') else 'Originais3D/Cabelos143/AnimeCarss-Cabelos-v1433.glb',malhaLocal=None if key in ('TeuchiIchiraku','Tobi','SasoriMarionnette') else 'Cabelos143Dados')
+        continue
     stem=unicodedata.normalize('NFD',name.replace(' • ','-').replace(' ','_')).encode('ascii','ignore').decode()
     preview='Originais3D/Previas/'+stem+'.png'
     assert (ROOT/preview).is_file()
@@ -77,15 +101,15 @@ for r in rows:
        movimentos='Cinematica' if given else 'Movimentos + Encenacao',
        fonte='Proprietário' if given else 'Adaptação das imagens fornecidas')
 for r in rows:
-    if r['chave'] not in ('NarutoSage','Shukaku'):
+    if r['chave'] not in ('NarutoSage','Shukaku') and r['chave'] not in extras:
         r['cabeloDetalhado']='Originais3D/Cabelos/Hair_'+r['chave']+'.glb'
         r['malhaLocal']='Cabelos'
         assert (ROOT/r['cabeloDetalhado']).is_file()
-assert len(rows)==15 and len({r['id'] for r in rows})==15 and set(needs)=={r['chave'] for r in rows}
-assert len({r['modelo'] for r in rows})==15
+assert len(rows)==27 and len({r['id'] for r in rows})==27 and set(needs)=={r['chave'] for r in rows}
+assert len({r['modelo'] for r in rows})==27
 md="""# Manifesto dos modelos
 
-A [lista de materiais](../MODELOS.json) inclui o [Sábio recebido](../ModelosTropa/Naruto_Sage_R6.glb) e 14 modelos projetados a partir das imagens fornecidas. Consulte as [sete vistas por forma](REVISAO_3D.md).
+A [lista de materiais](../MODELOS.json) inclui o [Sábio recebido](../ModelosTropa/Naruto_Sage_R6.glb) e 26 modelos projetados a partir das imagens fornecidas. As 12 novas tropas T1 da v143 são construídas no cliente a partir de módulos nativos; o GLB de cabelos v143.3 adiciona as nove esculturas texturizadas sem substituir os pacotes anteriores. Consulte as [sete vistas por forma](REVISAO_3D.md).
 
 Na v135 o servidor instala as 14 esculturas em `ReplicatedStorage/Assets/Troops/<chave>/Model/<modelo>`. A prioridade do material do lugar em ReplicatedStorage ou Workspace vale para o Sábio. Use um Model com Archivable habilitado, peças visíveis, texturas autorizadas e sem scripts. Forneça um Attachment AnimeFront ou calibre o atributo numérico AnimeYawDegrees. A frente lógica aponta para +Z. Consulte [a referência do Sábio](NARUTO_SAGE.md) para as articulações específicas do R6.
 
@@ -118,11 +142,12 @@ tests={
  'TsunadeHokage':'Mão na cintura, salto e chute, fissuras temporárias e cura por contato.',
  'TsunadeGuerra':'Apoio do braço, dois golpes alternados, onda final e cura com energia no braço.'
 }
-review="""# Validação individual das 15 formas
+tests.update({k:v[1] for k,v in extras.items()})
+review="""# Validação individual das 27 formas
 
 [Comparativo](../Originais3D/Previas/Elenco.png) · [Vídeo externo](../Originais3D/Previas/Elenco.mp4) · [Instalação](../GUIA.md)
 
-As 14 novas esculturas articuladas adaptam as referências anexadas em estilo Roblox. O Sábio preserva o GLB de origem. Cada link abre uma prancha com sete vistas.
+As 26 esculturas articuladas adaptam as referências anexadas em estilo Roblox. [Prancha das 12 novas](../Originais3D/Previas143/Elenco143.jpg). O Sábio preserva o GLB de origem. Cada link abre uma prancha com sete vistas.
 
 **V** significa Concluído e validado na prova indicada. **I** significa Implementado, aguardando validação visual no Roblox Studio. **NA** significa Não aplicável. A coluna de origem distingue o GLB recebido das adaptações das imagens.
 
@@ -131,7 +156,7 @@ As 14 novas esculturas articuladas adaptam as referências anexadas em estilo Ro
 """
 for r in rows:
     k=r['chave']
-    review+=f"| {r['familia']} {r['forma']} | [{r['arte']}](../{r['previa']}) | [GLB](../{r['original']}) | {r['pecas']} | {'GLB' if k=='NarutoSage' else 'Imagem'} | I | {tests[k]} |\n"
+    review+=f"| {r['familia']} {r['forma']} | [{r['arte']}](../{r['previa']}) | [{'Fonte' if k in extras else 'GLB'}](../{r['original']}) | {r['pecas']} | {'GLB' if k=='NarutoSage' else 'Imagem'} | I | {tests[k]} |\n"
 review+="""
 ## Critérios por chave
 
@@ -142,7 +167,7 @@ V na coluna GLB cobre a existência do arquivo, malhas e materiais reabertos ext
 """
 for r in rows:
     k=r['chave']
-    cells=[k,'V',*['I']*6,'NA' if k=='Shukaku' else 'I','I','NA' if k=='TsunadeSenju' else 'I','I','I',
+    cells=[k,'NA' if k in extras else 'V',*['I']*6,'NA' if k=='Shukaku' else 'I','I','NA' if k=='TsunadeSenju' else 'I','I','I',
            'I' if r['cura'] or k in ('NarutoBaryon','GaaraBeast') else 'NA',*['I']*5]
     review+='| '+' | '.join(cells)+' |\n'
 review+="""
@@ -153,4 +178,4 @@ O [manifesto](MODELOS.md) registra as fichas. O [catálogo](../MODELOS.json) inc
 for path,content in [(ROOT/'docs/REVISAO_3D.md',review),(ROOT/'MODELOS.json',json.dumps(rows,indent=2,ensure_ascii=False)+'\n'),(ROOT/'docs/MODELOS.md',md)]:
     if args.check: assert path.read_text(encoding='utf8')==content,path.name
     else: path.write_text(content,encoding='utf8')
-print('Manifesto conferido com o catálogo de 14 cartas e uma transformação.')
+print('Manifesto conferido com 26 cartas nomeadas e uma transformação.')

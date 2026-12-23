@@ -11,10 +11,25 @@ end
 function C.travel(source:Vector3,dest:Vector3,t:number):Vector3
  local diff=V(dest.X-source.X,0,dest.Z-source.Z)
  if diff.Magnitude<.001 then return source end
- local progress=Cine.sample(t).travel
- local travel=math.max(0,diff.Magnitude-1.05)*progress
- local lift=math.sin(math.pi*progress)*math.min(2.8,math.max(0,diff.Magnitude-3)*.42)
- return source+diff.Unit*travel+V(0,lift,0)
+ -- Arrancada real, contato fixo e salto de retorno independente.
+ -- Câmera e figura continuam amostrando o mesmo percurso absoluto.
+ local direction=diff.Unit
+ local distance=math.max(0,diff.Magnitude-1.05)
+ local target=source+direction*distance
+ if t<Cine.hold then return source end
+ if t<Cine.dash then
+  local u=math.clamp((t-Cine.hold)/(Cine.dash-Cine.hold),0,1)
+  local p=Cine.smooth(u)
+  local lift=math.sin(math.pi*u)*math.min(2.10,.40+distance*.22)
+  return source:Lerp(target,p)+V(0,lift,0)
+ end
+ if t<Cine.impactEnd then return target end
+ if t<Cine.recover then
+  local u=math.clamp((t-Cine.impactEnd)/(Cine.recover-Cine.impactEnd),0,1)
+  local lift=math.sin(math.pi*u)*math.min(1.50,.32+distance*.19)
+  return target:Lerp(source,Cine.smooth(u))+V(0,lift,0)
+ end
+ return source
 end
 function C.begin(model:Model,source:Vector3,dest:Vector3,viewport:Vector2,scene:Model,height:number,target:Model?):(Shot,{BasePart})
  local flat=V(dest.X-source.X,0,dest.Z-source.Z)

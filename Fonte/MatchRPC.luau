@@ -8,7 +8,7 @@ local History=require(script.Parent.HistoricoVisual)
 
 type ReceiptCache={order:{string},seen:{[string]:boolean}}
 type Last={actor:number,action:T.Action,event:T.Event?,rev:number,message:string,eventId:string}
-type Session={id:string,g:T.Match,mode:string,users:{number},last:Last?,history:{[number]:History.Queue},receipts:{[number]:ReceiptCache},left:boolean}
+type Session={id:string,g:T.Match,mode:string,botDifficulty:Bot.Difficulty?,users:{number},last:Last?,history:{[number]:History.Queue},receipts:{[number]:ReceiptCache},left:boolean}
 local WINDOW=64
 local PERIOD=.055
 local commands:{[string]:boolean}={start=true,leave=true,state=true,select=true,action=true,bot=true}
@@ -30,7 +30,7 @@ local function snapshot(s:Session,userId:number):any
  local assigned=seat(s,userId)
  local last=s.last
  local data:any={
-  matchId=s.id,choosing=g.choosing,players={},turn=g.turn,round=g.round,
+  matchId=s.id,botDifficulty=s.botDifficulty,choosing=g.choosing,players={},turn=g.turn,round=g.round,
   lanes=g.lanes,winner=g.winner,rev=g.rev,log={},cfg=table.clone(g.cfg),users=table.clone(s.users),
   last=last,endReason=if g.winner==0 then nil elseif s.left then "left" else "rules",
  }
@@ -68,8 +68,8 @@ local function newService(clock:()->number,newId:()->string,localScenario:((T.Ma
  local highRevision=0
  local lastCall:{[number]:number}={}
  local lastState:{[number]:number}={}
- local function make(mode:string,users:{number},profile:string,luck:string):Session
-  local s:Session={id=newId(),g=R.new(Config.make(profile,luck)),mode=mode,users=users,last=nil,history={},receipts={},left=false}
+ local function make(mode:string,users:{number},profile:string,luck:string,difficulty:Bot.Difficulty?):Session
+  local s:Session={id=newId(),g=R.new(Config.make(profile,luck)),mode=mode,botDifficulty=difficulty,users=users,last=nil,history={},receipts={},left=false}
   if localScenario and mode=="local" and profile=="Arena" then localScenario(s.g) end
   highRevision+=1
   s.g.rev=highRevision
@@ -120,6 +120,10 @@ local function newService(clock:()->number,newId:()->string,localScenario:((T.Ma
   if cmd=="start" then
    local mode=args.mode
    if mode~="bot" and mode~="local" and mode~="online" then return false,"Modo inválido." end
+   local requested=args.difficulty
+   if requested~=nil and (mode~="bot" or (requested~="facil" and requested~="normal" and requested~="dificil")) then
+    return false,"Dificuldade inválida."
+   end
    if s and s.g.winner==0 then
     if s.mode==mode then return reply(s,userId,true,"Partida já iniciada.") end
     return false,"Saia da partida atual antes de trocar de modo."
@@ -135,7 +139,7 @@ local function newService(clock:()->number,newId:()->string,localScenario:((T.Ma
     end
    else
     if waiting==userId then waiting=nil end
-    s=make(mode,{userId},profile,luck)
+    s=make(mode,{userId},profile,luck,if mode=="bot" then (requested or "normal") else nil)
    end
    return reply(s,userId,true,"")
   elseif cmd=="leave" then
@@ -182,7 +186,7 @@ local function newService(clock:()->number,newId:()->string,localScenario:((T.Ma
    local a:T.Action
    if cmd=="bot" then
     if s.mode~="bot" or g.turn~=2 or g.winner~=0 or g.choosing~=0 then return false,"Bot indisponível." end
-    a=Bot.choose(g)
+    a=Bot.choose(g,s.botDifficulty)
    else
     if s.mode=="bot" and g.turn~=1 then return false,"Turno do bot." end
     local raw=args.action

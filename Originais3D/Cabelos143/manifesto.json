@@ -1,0 +1,236 @@
+{
+  "KillerBeeShippuden": {
+    "triangulos": 1150,
+    "vertices": 637,
+    "cores": 11,
+    "centro": [
+      -0.004443810480483895,
+      2.72395126303266,
+      -0.01643062568911413
+    ],
+    "dimensoes": [
+      0.9619600114730626,
+      0.9425680621699741,
+      0.8380912513782283
+    ],
+    "restaurado": true,
+    "importar": true,
+    "layout": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "SasoriMarionnette": {
+    "triangulos": 976,
+    "vertices": 542,
+    "cores": 12,
+    "centro": [
+      -0.0024876984732682406,
+      1.3057044392352541,
+      0.41655534679313316
+    ],
+    "dimensoes": [
+      0.7165093735308826,
+      0.7562727419229031,
+      0.7558609269667708
+    ],
+    "revisado": true,
+    "preservado": true,
+    "importar": false
+  },
+  "JirayaClassico": {
+    "triangulos": 1708,
+    "vertices": 942,
+    "cores": 12,
+    "centro": [
+      -0.020992008981392918,
+      2.1986,
+      -0.17365449969265456
+    ],
+    "dimensoes": [
+      1.198015982037214,
+      1.504,
+      1.212691000614691
+    ],
+    "restaurado": true,
+    "importar": true,
+    "layout": [
+      6.0,
+      0.0,
+      0.0
+    ]
+  },
+  "SasukeShippuden": {
+    "triangulos": 1510,
+    "vertices": 823,
+    "cores": 9,
+    "centro": [
+      0.010000000000000009,
+      2.2861761231438753,
+      -0.0651662136984967
+    ],
+    "dimensoes": [
+      0.94,
+      0.8391522462877505,
+      0.9696675726030066
+    ],
+    "remodelado": true,
+    "importar": true,
+    "layout": [
+      9.0,
+      0.0,
+      0.0
+    ]
+  },
+  "Tobi": {
+    "triangulos": 790,
+    "vertices": 439,
+    "cores": 11,
+    "centro": [
+      2.7755575615628914e-17,
+      2.2809131555309854,
+      -0.033505830128416014
+    ],
+    "dimensoes": [
+      0.7757270783872532,
+      0.628626311061971,
+      0.737691660256832
+    ],
+    "revisado": true,
+    "preservado": true,
+    "importar": false
+  },
+  "KonanShippuden": {
+    "triangulos": 3742,
+    "vertices": 2015,
+    "cores": 18,
+    "centro": [
+      0.01799167179690314,
+      2.242541669610527,
+      0.010742052374728667
+    ],
+    "dimensoes": [
+      0.9689051722470737,
+      0.8422833392210545,
+      0.8344381611094245
+    ],
+    "remodelado": true,
+    "importar": true,
+    "layout": [
+      0.0,
+      0.0,
+      3.0
+    ]
+  },
+  "KaguyaOtsutsuki": {
+    "triangulos": 2704,
+    "vertices": 1450,
+    "cores": 9,
+    "centro": [
+      0.0,
+      1.4489439947443095,
+      -0.10909210296690675
+    ],
+    "dimensoes": [
+      1.58,
+      2.1785879894886193,
+      0.8557442059338134
+    ],
+    "restaurado": true,
+    "importar": true,
+    "layout": [
+      3.0,
+      0.0,
+      3.0
+    ]
+  },
+  "ShikamaruShippuden": {
+    "triangulos": 2576,
+    "vertices": 1346,
+    "cores": 11,
+    "centro": [
+      0.0,
+      2.5821858162210947,
+      -0.09012220896588058
+    ],
+    "dimensoes": [
+      0.865255236277214,
+      1.167571632442189,
+      0.8525612049075187
+    ],
+    "remodelado": true,
+    "importar": true,
+    "layout": [
+      6.0,
+      0.0,
+      3.0
+    ]
+  },
+  "Hashirama": {
+    "triangulos": 2996,
+    "vertices": 1580,
+    "cores": 11,
+    "centro": [
+      0.0,
+      1.7461619480130022,
+      -0.12632837338571853
+    ],
+    "dimensoes": [
+      1.0115960469955279,
+      1.7100143270684305,
+      1.001028313631562
+    ],
+    "remodelado": true,
+    "importar": true,
+    "layout": [
+      9.0,
+      0.0,
+      3.0
+    ]
+  },
+  "MadaraUchiha": {
+    "triangulos": 3120,
+    "vertices": 1654,
+    "cores": 12,
+    "centro": [
+      -0.011177931158820709,
+      1.7293669846179323,
+      -0.12666484961978944
+    ],
+    "dimensoes": [
+      1.3614918836712668,
+      1.78333990710897,
+      1.0825532448993715
+    ],
+    "remodelado": true,
+    "importar": true,
+    "layout": [
+      12.0,
+      0.0,
+      3.0
+    ]
+  },
+  "Orochimaru": {
+    "triangulos": 2996,
+    "vertices": 1580,
+    "cores": 11,
+    "centro": [
+      -2.6083020737255325e-05,
+      1.870528819045327,
+      -0.09344214586027288
+    ],
+    "dimensoes": [
+      0.9831438210278396,
+      1.4612805850037804,
+      1.0666916280276468
+    ],
+    "remodelado": true,
+    "importar": true,
+    "layout": [
+      0.0,
+      0.0,
+      6.0
+    ]
+  }
+}

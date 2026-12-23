@@ -31,6 +31,29 @@ end
 function S.portal(m:Move,index:number,total:number):Vector3
  return m.dst+m.dir*1.53+m.side*(index-(total+1)*.5)*1.76
 end
+
+-- v138: families individually authored. Approved poses bypass this map.
+local AnimNaruto138=require(script.Parent.AnimNaruto138)
+local AnimGaara138=require(script.Parent.AnimGaara138)
+local AnimHaku138=require(script.Parent.AnimHaku138)
+local AnimTsunade138=require(script.Parent.AnimTsunade138)
+local AnimShukaku138=require(script.Parent.AnimShukaku138)
+local AnimWest143=require(script.Parent.AnimWest143)
+local AnimRock143=require(script.Parent.AnimRock143)
+local AnimSky143=require(script.Parent.AnimSky143)
+local AnimDark143=require(script.Parent.AnimDark143)
+local novos:{[string]:{stage:(Move,Sample,number)->Sample}}={
+ NarutoKurama1=AnimNaruto138,NarutoBaryon=AnimNaruto138,
+ GaaraFerido=AnimGaara138,GaaraGuerra=AnimGaara138,GaaraBeast=AnimGaara138,
+ HakuClassico=AnimHaku138,HakuFerida=AnimHaku138,HakuEdo=AnimHaku138,
+ TsunadeSenju=AnimTsunade138,TsunadeHokage=AnimTsunade138,TsunadeGuerra=AnimTsunade138,
+ Shukaku=AnimShukaku138,
+ TeuchiIchiraku=AnimWest143,SasoriMarionnette=AnimWest143,KillerBeeShippuden=AnimWest143,
+ JirayaClassico=AnimRock143,SasukeShippuden=AnimRock143,Tobi=AnimRock143,
+ KonanShippuden=AnimSky143,KaguyaOtsutsuki=AnimSky143,ShikamaruShippuden=AnimSky143,
+ Hashirama=AnimDark143,MadaraUchiha=AnimDark143,Orochimaru=AnimDark143,
+
+}
 function S.stage(m:Move,t:number):Sample
  local key,kind=m.key,m.kind
  local x,y=m.src,m.dst
@@ -57,7 +80,7 @@ function S.stage(m:Move,t:number):Sample
   pos=x:Lerp(goal,flight*(1-back))+V(0,lift*air,0)
  end
  if m.short then
-  pos=x+dir*.14*hit
+  pos=if key=="GaaraShippuden" then x else x+dir*.14*hit
  elseif kind=="support" then
   leap(math.min(2.6,.7+distance*.23),.23,.94)
   reach=ramp(q,.56,.97)*(1-back)
@@ -73,11 +96,27 @@ function S.stage(m:Move,t:number):Sample
   pos=Camera.travel(x,y,t)
   weight=ramp(t,C.prepare,C.open)*(1-ramp(t,C.impactEnd,C.recover))
  elseif key=="NarutoBase" then
-  local lift=ramp(q,.27,.52)*(1-ramp(q,.59,.91))
-  local travel=ramp(q,.57,1)
-  squat=pulse(q,.23,.20);air=(lift*.68+sin(pi*travel)*.67)*(1-back)
-  pos=x:Lerp(goal,travel*(1-back))+V(0,air*2.05+sin(pi*back)*.52,0)
-  reach=hit
+  -- v137: clone-assisted launch, a true arcing flight, hit-stop, landing
+  -- at the target and spring back home. No linear sliding on the floor.
+  local launch,land,retreat=.54,2.035,2.13
+  if t<launch then
+   pos=x;squat=ramp(t,.05,.34)*(1-ramp(t,.43,launch))
+  elseif t<plan.contact then
+   local u=math.clamp((t-launch)/(plan.contact-launch),0,1)
+   local travel=C.smooth(u)
+   air=sin(pi*u)
+   pos=x:Lerp(goal,travel)+V(0,1.72*air+.20*travel,0)+side*(.34*sin(pi*u)*sin(pi*u))
+  elseif t<plan.release then
+   pos=goal+V(0,.20,0)
+  elseif t<land then
+   pos=goal+V(0,.20*(1-ramp(t,plan.release,land)),0)
+  elseif t<retreat then pos=goal
+  else
+   local u=math.clamp((t-retreat)/(plan.duration-retreat),0,1)
+   air=sin(pi*u)
+   pos=goal:Lerp(x,C.smooth(u))+V(0,.72*air,0)
+  end
+  reach=ramp(t,1.47,plan.contact)*(1-ramp(t,plan.release,land))
  elseif key=="NarutoKurama1" then
   local step=0
   for _,at in ipairs({.24,.46,.68}) do
@@ -139,11 +178,25 @@ function S.stage(m:Move,t:number):Sample
   pos=x:Lerp(goal,ramp(q,.28,.95)*(1-back))
   reach=hit
  end
- turn(face)
+ -- Gaara mantém a base plantada; mira pelo quadril, tórax e ombro.
+ if key=="NarutoBase" and kind=="attack" and not m.short then
+  local targetAngle=math.atan2(dir.X,dir.Z)
+  local turnIn=ramp(t,.54,.76)*(1-ramp(t,2.20,2.65))
+  angle+=math.atan2(sin(targetAngle-angle),math.cos(targetAngle-angle))*turnIn
+ elseif key~="GaaraShippuden" then turn(face) end
  local target=y+V(0,1.38,0)
- local action:G.Action={key=key,kind=kind,t=t,weight=weight,returning=back,strike=hit,other=other,air=air,squat=squat,goal=target,reach=reach,progress=q}
+ local action:G.Action={key=key,kind=kind,t=t,weight=weight,returning=back,strike=hit,other=other,air=air,squat=squat,goal=target,reach=reach,progress=q,reduced=m.short}
  local phase=M.sample(plan,t)
- return {base=cf(pos)*rot(0,angle,0)*rot(tilt,0,0),alpha=opacity,act=action,phase=phase,q=q,returning=back,weight=weight}
+ local sample:Sample={base=cf(pos)*rot(0,angle,0)*rot(tilt,0,0),alpha=opacity,act=action,phase=phase,q=q,returning=back,weight=weight}
+ local family=novos[key]
+ if family and not m.short then return family.stage(m,sample,t) end
+ return sample
+end
+-- Contexto exclusivamente visual da revisão v136. A entrada, morte e
+-- retorno já têm percurso/fade; Gaara recebe também pose corporal por idade.
+function S.lifecycle(key:string?,kind:string,t:number,reduced:boolean):G.Action?
+ if key==nil or (key~="GaaraShippuden" and key~="NarutoBase" and not novos[key]) or reduced or t<0 then return nil end
+ return {key=key,kind=kind,t=t,weight=0,returning=0,strike=0,other=0,air=0,squat=0,reach=0,reduced=reduced}
 end
 function S.hurt(t:number,strength:number,die:boolean,banish:boolean,reduced:boolean):(number,number,number,number)
  local knock=sin(pi*math.clamp(t/.43,0,1))*math.clamp(strength,.25,1.32)
@@ -181,9 +234,14 @@ function S.lift(m:Move,s:Sample,copies:Copies,clock:number)
  for i,rig in ipairs(copies) do
   local sign=if i==1 then 1 else -1
   local lift=table.clone(s.act);lift.kind="lift";lift.weight=ramp(q,.27,.53)*(1-ramp(q,.68,.85));lift.squat=pulse(q,.25,.19);lift.reach=ramp(q,.24,.4)*(1-ramp(q,.58,.72))
+  if m.key=="NarutoBase" then
+   lift.weight=ramp(lift.t,.14,.39)*(1-ramp(lift.t,.58,.75))
+   lift.squat=pulse(lift.t,.37,.20)
+   lift.reach=ramp(lift.t,.23,.42)*(1-ramp(lift.t,.54,.68))
+  end
   local grip=s.base.Position+m.side*sign*.30*rig.scale+V(0,rig.scale*.84,0)
   lift.goal=grip;lift.goalLeft=grip+m.dir*.22*rig.scale;lift.goalRight=grip-m.dir*.22*rig.scale
-  local distance=(1.70-.28*pulse(q,.45,.26))*rig.scale
+  local distance=if m.key=="NarutoBase" then 1.18*rig.scale else (1.70-.28*pulse(q,.45,.26))*rig.scale
   F.pose(rig,facing(m.src+m.side*distance*sign,-m.side*sign),clock+i*.51,0,0,0,nil,lift)
   S.fade(rig.model,math.max(1-ramp(q,.08,.19),ramp(q,.69,.91)))
  end

@@ -1,0 +1,153 @@
+{
+  "palette": {
+    "SkinSage": "cf9d64",
+    "SkinBaryon": "c78f5b",
+    "SkinGaara": "c29b76",
+    "SkinHaku": "c7ac90",
+    "SkinTsunade": "c99e74",
+    "SkinChakra": "e5b05d",
+    "Ink": "201e2a",
+    "Charcoal": "292834",
+    "Navy": "28374e",
+    "Orange": "d46919",
+    "Gold": "c9982f",
+    "ChakraGold": "e4b647",
+    "Brown": "633422",
+    "BaryonRed": "b23c28",
+    "Carmine": "8b2631",
+    "Wine": "722439",
+    "WineLight": "8b3448",
+    "Rusted": "65303c",
+    "Teal": "26716a",
+    "TealDark": "254a56",
+    "BlueTeal": "2f626c",
+    "Steel": "747789",
+    "SteelLight": "9297a1",
+    "Slate": "58677b",
+    "Olive": "78947c",
+    "ArmorBone": "afa99d",
+    "Mauve": "4c434b",
+    "WarmCloth": "b7a48a"
+  },
+  "map": {
+    "ffbb8b": "SkinSage",
+    "f7b58b": "SkinBaryon",
+    "f1c6ad": "SkinGaara",
+    "e5b797": "SkinGaara",
+    "f5c4a8": "SkinGaara",
+    "efbe9b": "SkinGaara",
+    "ffdbbd": "SkinHaku",
+    "f3cdaf": "SkinHaku",
+    "ebd5b3": "SkinHaku",
+    "ffd3b3": "SkinTsunade",
+    "ffdab5": "SkinTsunade",
+    "ffd6b1": "SkinTsunade",
+    "fff3a0": "SkinChakra",
+    "171521": "Ink",
+    "242432": "Charcoal",
+    "2d364a": "Navy",
+    "ef741e": "Orange",
+    "ffcf36": "ChakraGold",
+    "f4b63c": "Gold",
+    "582b20": "Brown",
+    "d84b2a": "BaryonRed",
+    "b32c27": "Carmine",
+    "782136": "Wine",
+    "8a2c3b": "Rusted",
+    "842b3d": "Wine",
+    "9a2f47": "WineLight",
+    "187b79": "Teal",
+    "117864": "Teal",
+    "286d7c": "BlueTeal",
+    "155c61": "TealDark",
+    "20515e": "TealDark",
+    "125b4f": "TealDark",
+    "3c3436": "Mauve",
+    "9499a9": "Steel",
+    "7a7888": "Slate",
+    "9195a6": "Steel",
+    "989ba9": "Steel",
+    "a9b0cb": "SteelLight",
+    "68778e": "Slate",
+    "3f8056": "Olive",
+    "c6b6a4": "ArmorBone",
+    "c9d0d9": "SteelLight"
+  },
+  "hair": {
+    "NarutoBase": {
+      "center": [
+        -0.00812412343749519,
+        2.550937269231676,
+        -0.03170404009502148
+      ],
+      "size": [
+        1.0916723397967183,
+        0.6590399698788607,
+        0.9965919198099571
+      ]
+    },
+    "NarutoKurama1": {
+      "center": [
+        -0.00812412343749519,
+        2.574469585385576,
+        -0.03170404009502148
+      ],
+      "size": [
+        1.0916723397967183,
+        0.6985823680715924,
+        0.9965919198099571
+      ]
+    },
+    "NarutoBaryon": {
+      "center": [
+        -0.00812412343749519,
+        2.5806866722456654,
+        -0.03170404009502148
+      ],
+      "size": [
+        1.0916723397967183,
+        0.736090655508669,
+        0.9965919198099571
+      ]
+    }
+  },
+  "assets": [
+    "MatSkinSage",
+    "MatSkinBaryon",
+    "MatSkinGaara",
+    "MatSkinHaku",
+    "MatSkinTsunade",
+    "MatSkinChakra",
+    "MatInk",
+    "MatCharcoal",
+    "MatNavy",
+    "MatOrange",
+    "MatGold",
+    "MatChakraGold",
+    "MatBrown",
+    "MatBaryonRed",
+    "MatCarmine",
+    "MatWine",
+    "MatWineLight",
+    "MatRusted",
+    "MatTeal",
+    "MatTealDark",
+    "MatBlueTeal",
+    "MatSteel",
+    "MatSteelLight",
+    "MatSlate",
+    "MatOlive",
+    "MatArmorBone",
+    "MatMauve",
+    "MatWarmCloth",
+    "HeadSkinSage",
+    "HeadSkinBaryon",
+    "HeadSkinGaara",
+    "HeadSkinHaku",
+    "HeadSkinTsunade",
+    "HeadSkinChakra",
+    "NarutoBase",
+    "NarutoKurama1",
+    "NarutoBaryon"
+  ]
+}

@@ -71,7 +71,7 @@ local entries:{[string]:Personagem}={
 for _,v in ipairs(require(script.Parent.Elenco)) do
  if v.key~="NarutoSage" then
   entries[v.key]={key=v.key,asset=v.model,attack="Contato",rig="doAutor",front="AnimeFront",
-   idle="Importada",portrait="Busto",outline=true,height=if v.exclusive then 3.25 else 2.6}
+   idle="Importada",portrait="Busto",outline=true,height=if v.exclusive then 3.25 elseif v.key=="KillerBeeShippuden" then 3.05 else 2.6}
  end
 end
 C.entries=entries

@@ -1,0 +1,644 @@
+-- ANIME CARD WARS v137: materiais + animação de Naruto Base.
+-- Execute com Play parado, depois de importar o GLB v137 em ReplicatedStorage.
+assert(not game:GetService("RunService"):IsRunning(),"Pare o Play antes de executar")
+local root=game.StarterPlayer.StarterPlayerScripts:FindFirstChild("AnimeCarssArenaV111")
+assert(root,"Pasta AnimeCarssArenaV111 ausente")
+local rs=game:GetService("ReplicatedStorage")
+local pack=rs:FindFirstChild("AnimeCarssMateriaisV137") or rs:FindFirstChild("AnimeCarss-Materiais-v137")
+assert(pack,"Importe AnimeCarss-Materiais-v137.glb em ReplicatedStorage e nomeie AnimeCarssMateriaisV137")
+local function exists(name)
+ for _,n in {name,name.."_Node",name.."_Mesh",name.."_Node_Mesh",name..".001"} do
+  local x=pack:FindFirstChild(n,true)
+  if x and x:IsA("Model") then x=x:FindFirstChildWhichIsA("MeshPart",true) end
+  if x and x:IsA("MeshPart") then return true end
+ end
+ return false
+end
+for _,key in {"ACW_Origin","ACW_Front","ACW_Up","ACW_Right","Hair_MatSkinSage","Hair_MatSkinBaryon","Hair_MatSkinGaara","Hair_MatSkinHaku","Hair_MatSkinTsunade","Hair_MatSkinChakra","Hair_MatInk","Hair_MatCharcoal","Hair_MatNavy","Hair_MatOrange","Hair_MatGold","Hair_MatChakraGold","Hair_MatBrown","Hair_MatBaryonRed","Hair_MatCarmine","Hair_MatWine","Hair_MatWineLight","Hair_MatRusted","Hair_MatTeal","Hair_MatTealDark","Hair_MatBlueTeal","Hair_MatSteel","Hair_MatSteelLight","Hair_MatSlate","Hair_MatOlive","Hair_MatArmorBone","Hair_MatMauve","Hair_MatWarmCloth","Hair_HeadSkinSage","Hair_HeadSkinBaryon","Hair_HeadSkinGaara","Hair_HeadSkinHaku","Hair_HeadSkinTsunade","Hair_HeadSkinChakra","Hair_NarutoBase","Hair_NarutoKurama1","Hair_NarutoBaryon"} do assert(exists(key),"Malha ausente/mesclada: "..key) end
+local patches={
+{name="Gestos",old=2369995292,new=81257006,edits={
+{[====[ end
+ return true
+end
+function G.pose(r:Rig.Rig,key:string,base:CFrame,t:number,selected:number,hurt:number,act:Action?)
+ if key=="GaaraShippuden" and gaaraPose(r,base,t,selected,hurt,act) then return end
+ local cycle=t/G.period(key)
+ local breath=wave(cycle)*(if act then 1-.80*act.weight else 1)
+ local weight=if act then act.weight else 0
+]====],[====[ end
+ return true
+end
+
+-- v137: Naruto Base. Tracks in seconds for each anatomical chain.
+-- Pelvis moves first, torso/shoulders follow, legs tuck during the spin.
+-- Values: crouch x/y/z (fraction of height), whole-body pitch/yaw/roll.
+local narutoRoot:Track={
+ {0,0,-.020,0,0,0,0},{.16,-.018,-.055,-.025,0,0,0},
+ {.33,-.01,-.092,-.032,0,0,0},{.46,0,-.077,-.018,0,0,0},
+ {.54,0,0,0,0,0,0},{.70,0,0,0,26,-38,-18},
+ {.90,0,0,0,48,-112,-24},{1.10,0,0,0,62,-200,23},
+ {1.31,0,0,0,44,-301,19},{1.52,0,0,0,24,-348,-11},
+ {1.76,0,0,0,28,-360,-14},{1.845,0,0,0,28,-360,-14},
+ {2.035,0,-.094,.020,0,-360,0},{2.13,0,-.085,.012,0,-360,0},
+ {2.24,0,0,0,-27,-375,12},{2.43,0,0,0,-35,-351,-14},
+ {2.59,0,-.022,0,0,-360,0},{2.65,0,-.020,0,0,-360,0},
+}
+-- Spine torque continues relative to pelvis. Hip rotation leads arms.
+local narutoChest:Track={
+ {0,8,6,0},{.18,24,-12,4},{.36,35,-22,-5},{.54,-7,21,-7},
+ {.70,25,34,8},{.90,22,42,-11},{1.10,4,20,-22},
+ {1.31,-10,-30,15},{1.52,16,-36,-8},{1.76,22,28,-7},
+ {1.845,22,28,-7},{1.98,67,10,-12},{2.035,72,6,-10},{2.13,50,-14,9},
+ {2.27,-14,23,-13},{2.48,18,-15,11},{2.65,8,6,0},
+}
+-- Each arm: shoulder pitch, yaw, roll, elbow pitch and roll, wrist.
+-- Right hand retains kunai; left counterbalances, then reaches toward
+-- the floor at landing. Poses differ in the air, not merely translation.
+local narutoRight:Track={
+ {0,-34,0,-15,-68,0,0},{.20,12,0,-24,-62,-11,3},
+ {.38,35,12,-27,-94,6,16},{.54,-35,-10,-25,-73,0,-9},
+ {.72,-94,19,-32,-40,-8,-17},{.90,-132,-15,-36,-62,15,7},
+ {1.10,-168,0,-43,-31,0,18},{1.31,-123,-17,-25,-65,0,-15},
+ {1.49,-42,18,-37,-105,3,11},{1.60,-80,2,-18,-49,0,-10},
+ {1.76,-105,0,-12,-16,0,-25},{1.845,-105,0,-12,-16,0,-25},
+ {2.02,32,14,-28,-76,0,4},{2.13,17,13,-25,-82,0,5},
+ {2.26,-50,0,-13,-45,0,-10},{2.48,22,0,-24,-52,0,12},
+ {2.65,-34,0,-15,-68,0,0},
+}
+local narutoLeft:Track={
+ {0,-20,0,15,-25,0,0},{.20,22,-10,28,-36,7,-4},
+ {.39,-8,12,34,-61,8,9},{.54,-116,0,20,-32,0,4},
+ {.73,-155,5,27,-18,0,8},{.90,-40,-24,60,-85,0,11},
+ {1.10,-69,17,51,-97,-9,-9},{1.31,-33,0,59,-55,0,8},
+ {1.52,34,-8,36,-40,0,10},{1.76,50,-10,31,-55,0,12},
+ {1.845,50,-10,31,-55,0,12},{1.98,-14,0,12,-8,0,-12},
+ {2.035,-8,0,10,-12,0,-15},{2.13,-18,0,20,-30,0,-10},
+ {2.26,-125,0,24,-40,0,4},{2.48,-51,0,36,-46,0,6},
+ {2.65,-20,0,15,-25,0,0},
+}
+-- Asymmetric tuck and kick; each leg uses upper/lower/foot angles.
+local narutoLegR:Track={
+ {0,0,0,0},{.54,0,0,0},{.71,-48,86,-38},{.91,-91,112,-17},
+ {1.10,-74,100,-22},{1.31,-35,65,-27},{1.51,-18,40,-11},
+ {1.76,25,52,-36},{1.845,25,52,-36},{2.035,0,0,0},
+ {2.13,0,0,0},{2.27,-62,96,-20},{2.46,-35,55,-10},{2.59,0,0,0},{2.65,0,0,0},
+}
+local narutoLegL:Track={
+ {0,0,0,0},{.54,0,0,0},{.71,27,45,-29},{.91,-48,94,-27},
+ {1.10,-96,112,-17},{1.31,-44,86,-22},{1.51,-23,48,-12},
+ {1.76,-48,64,-14},{1.845,-48,64,-14},{2.035,0,0,0},
+ {2.13,0,0,0},{2.27,11,66,-20},{2.46,-58,88,-13},{2.59,0,0,0},{2.65,0,0,0},
+}
+-- Plant pose for Naruto can be solved even while the pelvis is rotating
+-- during landing. Foot orientation counter-rotates the entire chain.
+local function narutoPlant(r:Rig.Rig,side:string,root:CFrame):Rig.Pose
+ local p:Rig.Pose={}
+ local upper,lower,foot=r.nodes[side.."UpperLeg"],r.nodes[side.."LowerLeg"],r.nodes[side.."Foot"]
+ if not upper or not lower or not foot then return p end
+ local hip,knee,ankle=upper.pivot,lower.pivot,foot.pivot
+ local u,l=knee-hip,ankle-knee
+ local len1,len2=u.Magnitude,l.Magnitude
+ local delta=root:PointToObjectSpace(ankle)-hip
+ if math.min(len1,len2,delta.Magnitude)<1e-5 then return p end
+ local axis=delta.Unit
+ local d=math.clamp(delta.Magnitude,math.abs(len1-len2)+1e-6,len1+len2)
+ local along=(len1*len1-len2*len2+d*d)/(2*d)
+ local depth=math.sqrt(math.max(0,len1*len1-along*along))
+ local forward=root:VectorToObjectSpace(V(0,0,1))
+ local pole=forward-axis*forward:Dot(axis)
+ if pole.Magnitude<1e-5 then pole=V(1,0,0)-axis*axis.X end
+ local newKnee=hip+axis*along+pole.Unit*depth
+ local reached=hip+axis*d
+ local hipRot=align(u,newKnee-hip)
+ local kneeRot=align(l,hipRot:VectorToObjectSpace(reached-newKnee))
+ p[upper.name]=hipRot;p[lower.name]=kneeRot
+ p[foot.name]=(hipRot*kneeRot):Inverse()*root.Rotation:Inverse()
+ return p
+end
+local function narutoPose(r:Rig.Rig,base:CFrame,t:number,selected:number,hurt:number,act:Action?):boolean
+ if not (r.nodes.RightUpperArm and r.nodes.RightLowerArm and r.nodes.LeftLowerArm and r.nodes.RightFoot and r.nodes.LeftFoot) then return false end
+ if act and act.reduced then return false end -- preserve compact v135 reduced animation
+ local h=r.height
+ local p:Rig.Pose={}
+ local attacking=act~=nil and act.kind=="attack"
+ local clone=act~=nil and act.kind=="lift"
+ local age=if attacking and act then math.clamp(act.t,0,2.65) else 0
+ local root,chest=track(narutoRoot,age),track(narutoChest,age)
+ local armsR,armsL=track(narutoRight,age),track(narutoLeft,age)
+ local moving=if attacking then math.clamp(math.min(age/.16,(2.65-age)/.16),0,1) else 0
+ local breathing=wave(t/G.period("NarutoBase"))*(1-.82*moving)
+ local posture=if act then act.kind else ""
+ local reaction=math.clamp(hurt,0,1.32)
+ local settle=0
+ local collapse=0
+ if act then
+  if posture=="summon" or posture=="restore" then settle=track({{0,0},{.51,.28},{.66,1},{.86,0}},act.t)[1]
+  elseif posture=="death" then collapse=math.clamp((act.t-.12)/.66,0,1) end
+ end
+ if clone and act then
+  -- Clone absorbs the crouch then extends his legs and both arms to push.
+  local liftAge=math.clamp(act.t,0,1.2)
+  local load=track({{0,.015},{.18,.04},{.37,.09},{.54,.012},{.77,.025},{1.2,.02}},liftAge)[1]
+  root={0,-load,0,0,0,0};chest={12+load*200,-14,0}
+  local push=track({{0,0},{.24,.1},{.37,.28},{.54,1},{.77,.4},{1.2,0}},liftAge)[1]
+  armsR={-35-push*106,0,-16,-75+push*62,0,-10*push}
+  armsL={-35-push*106,0,16,-75+push*62,0,-10*push}
+ end
+ local flight=0
+ if attacking then
+  flight=track({{0,0},{.54,0},{.68,1},{1.845,1},{2.035,0},{2.13,0},{2.26,1},{2.48,1},{2.65,0}},age)[1]
+ end
+ local dx,dy,dz=root[1],root[2]-.025*selected-.035*reaction-.055*settle-.045*collapse,root[3]
+ local offset=V(dx,math.min(dy,-2*(dx*dx+dz*dz)),dz)*h
+ local pivot=(r.nodes.RightUpperLeg.pivot+r.nodes.LeftUpperLeg.pivot)*.5
+ local spin=a(rad(root[4]),rad(root[5]),rad(root[6]))
+ p.Root=cf(offset)*cf(pivot)*spin*cf(-pivot)
+ p.LowerTorso=a(0,rad(chest[2]*.35),rad(chest[3]*.30))
+ p.Torso=a(rad(chest[1])+.023*breathing+.12*selected-.26*reaction+.25*settle+.38*collapse,rad(chest[2]*.65),rad(chest[3]*.70))
+ p.UpperTorso=a(.020*breathing,0,0)
+ p.Head=a(rad(-chest[1]*.25)-.036*breathing-.10*selected+.15*reaction,-rad(chest[2]*.48),-rad(chest[3]*.45))
+ local drag=if attacking then track(narutoChest,math.max(0,age-.12))[3] else 0
+ p.Hair=a(.04*breathing- rad(root[4])*.15,0,rad(-drag)*.35)
+ p.Clothing=a(.04*breathing+rad(root[4])*.22,0,rad(drag)*.44)
+ p.Cape=a(rad(root[4])*.30,0,rad(drag)*.32)
+ p.Accessories=a(.02*breathing+rad(drag)*.28,0,rad(drag)*.27)
+ local land=if attacking then math.clamp((age-1.845)/.16,0,1)*math.clamp((2.16-age)/.085,0,1) else 0
+ for _,side in {"Right","Left"} do
+  local right=side=="Right";local sg=if right then -1 else 1
+  local rArm=if right then armsR else armsL
+  -- Shoulder blade glide is small and follows the twist. Landing hand lowers.
+  p[side.."Shoulder"]=cf(sg*h*(.012+(if right then 0 else .023*land)),.004*h*breathing-(if right then 0 else .060*h*land),.045*h*land)
+  local open=math.clamp(settle*.65+collapse*.72+reaction*.36,0,1)
+  local pitch=rad(rArm[1])+.031*breathing-.10*selected+.55*open
+  p[side.."UpperArm"]=a(0,rad(rArm[2]),0)*a(pitch,0,rad(rArm[3])+sg*.18*open)
+  p[side.."LowerArm"]=a(rad(rArm[4])-.18*settle-.20*reaction,0,rad(rArm[5]))
+  p[side.."Hand"]=a(rad(rArm[6])+.035*breathing,0,0)
+  if right then p.RightWeapon=a(.59+.12*moving,0,.44-.20*moving) end
+  local planted=narutoPlant(r,side,p.Root)
+  local l=track(if right then narutoLegR else narutoLegL,age)
+  local u=side.."UpperLeg";local k=side.."LowerLeg";local f=side.."Foot"
+  p[u]=(planted[u] or cf()):Lerp(a(rad(l[1]),0,sg*.11*math.sin(age*5)),flight)
+  p[k]=(planted[k] or cf()):Lerp(a(rad(l[2]),0,0),flight)
+  p[f]=(planted[f] or cf()):Lerp(a(rad(l[3]),0,0),flight)
+ end
+ Rig.apply(r,base,p)
+ -- Clamp the last few centimetres during the air-to-ground blend without
+ -- shifting horizontal support. Ground height comes from the target slot.
+ if attacking and act and act.goal then
+  local ground=act.goal.Y-1.38
+  local minY=math.huge
+  for _,side in {"Right","Left"} do
+   local foot=r.nodes[side.."Foot"]
+   if foot then for _,item in foot.items do
+    local c=item.part.CFrame;local half=item.part.Size*.5
+    local y=c.Position.Y-(math.abs(c.RightVector.Y)*half.X+math.abs(c.UpVector.Y)*half.Y+math.abs(c.LookVector.Y)*half.Z)
+    minY=math.min(minY,y)
+   end end
+  end
+  if minY<ground-.001 then Rig.apply(r,base+V(0,ground-minY,0),p) end
+ end
+ if clone and act and act.goal and act.reach>0 then
+  Rig.aim(r,"Right",act.goalRight or act.goal,act.reach*.80)
+  Rig.aim(r,"Left",act.goalLeft or act.goal,act.reach*.80)
+ elseif attacking and act and act.goal and act.reach>0 then
+  Rig.aim(r,"Right",act.goal,act.reach*.30)
+ end
+ if land>0 then
+  Rig.aim(r,"Left",base:PointToWorldSpace(V(.32*h,.048*h,.49*h)),land)
+ end
+ return true
+end
+function G.pose(r:Rig.Rig,key:string,base:CFrame,t:number,selected:number,hurt:number,act:Action?)
+ if key=="GaaraShippuden" and gaaraPose(r,base,t,selected,hurt,act) then return end
+ if key=="NarutoBase" and narutoPose(r,base,t,selected,hurt,act) then return end
+ local cycle=t/G.period(key)
+ local breath=wave(cycle)*(if act then 1-.80*act.weight else 1)
+ local weight=if act then act.weight else 0
+]====]}
+}},
+{name="Encenacao",old=3106031667,new=3352869905,edits={
+{[====[  pos=Camera.travel(x,y,t)
+  weight=ramp(t,C.prepare,C.open)*(1-ramp(t,C.impactEnd,C.recover))
+ elseif key=="NarutoBase" then
+  local lift=ramp(q,.27,.52)*(1-ramp(q,.59,.91))
+  local travel=ramp(q,.57,1)
+  squat=pulse(q,.23,.20);air=(lift*.68+sin(pi*travel)*.67)*(1-back)
+  pos=x:Lerp(goal,travel*(1-back))+V(0,air*2.05+sin(pi*back)*.52,0)
+  reach=hit
+ elseif key=="NarutoKurama1" then
+  local step=0
+  for _,at in ipairs({.24,.46,.68}) do
+]====],[====[  pos=Camera.travel(x,y,t)
+  weight=ramp(t,C.prepare,C.open)*(1-ramp(t,C.impactEnd,C.recover))
+ elseif key=="NarutoBase" then
+  -- v137: clone-assisted launch, a true arcing flight, hit-stop, landing
+  -- at the target and spring back home. No linear sliding on the floor.
+  local launch,land,retreat=.54,2.035,2.13
+  if t<launch then
+   pos=x;squat=ramp(t,.05,.34)*(1-ramp(t,.43,launch))
+  elseif t<plan.contact then
+   local u=math.clamp((t-launch)/(plan.contact-launch),0,1)
+   local travel=C.smooth(u)
+   air=sin(pi*u)
+   pos=x:Lerp(goal,travel)+V(0,1.72*air+.20*travel,0)+side*(.34*sin(pi*u)*sin(pi*u))
+  elseif t<plan.release then
+   pos=goal+V(0,.20,0)
+  elseif t<land then
+   pos=goal+V(0,.20*(1-ramp(t,plan.release,land)),0)
+  elseif t<retreat then pos=goal
+  else
+   local u=math.clamp((t-retreat)/(plan.duration-retreat),0,1)
+   air=sin(pi*u)
+   pos=goal:Lerp(x,C.smooth(u))+V(0,.72*air,0)
+  end
+  reach=ramp(t,1.47,plan.contact)*(1-ramp(t,plan.release,land))
+ elseif key=="NarutoKurama1" then
+  local step=0
+  for _,at in ipairs({.24,.46,.68}) do
+]====]},
+{[====[  reach=hit
+ end
+ -- Gaara mantém a base plantada; mira pelo quadril, tórax e ombro.
+ if key~="GaaraShippuden" then turn(face) end
+ local target=y+V(0,1.38,0)
+ local action:G.Action={key=key,kind=kind,t=t,weight=weight,returning=back,strike=hit,other=other,air=air,squat=squat,goal=target,reach=reach,progress=q,reduced=m.short}
+ local phase=M.sample(plan,t)
+]====],[====[  reach=hit
+ end
+ -- Gaara mantém a base plantada; mira pelo quadril, tórax e ombro.
+ if key=="NarutoBase" and kind=="attack" and not m.short then
+  local targetAngle=math.atan2(dir.X,dir.Z)
+  local turnIn=ramp(t,.54,.76)*(1-ramp(t,2.20,2.65))
+  angle+=math.atan2(sin(targetAngle-angle),math.cos(targetAngle-angle))*turnIn
+ elseif key~="GaaraShippuden" then turn(face) end
+ local target=y+V(0,1.38,0)
+ local action:G.Action={key=key,kind=kind,t=t,weight=weight,returning=back,strike=hit,other=other,air=air,squat=squat,goal=target,reach=reach,progress=q,reduced=m.short}
+ local phase=M.sample(plan,t)
+]====]},
+{[====[-- Contexto exclusivamente visual da revisão v136. A entrada, morte e
+-- retorno já têm percurso/fade; Gaara recebe também pose corporal por idade.
+function S.lifecycle(key:string?,kind:string,t:number,reduced:boolean):G.Action?
+ if key~="GaaraShippuden" or reduced or t<0 then return nil end
+ return {key=key,kind=kind,t=t,weight=0,returning=0,strike=0,other=0,air=0,squat=0,reach=0,reduced=reduced}
+end
+function S.hurt(t:number,strength:number,die:boolean,banish:boolean,reduced:boolean):(number,number,number,number)
+]====],[====[-- Contexto exclusivamente visual da revisão v136. A entrada, morte e
+-- retorno já têm percurso/fade; Gaara recebe também pose corporal por idade.
+function S.lifecycle(key:string?,kind:string,t:number,reduced:boolean):G.Action?
+ if (key~="GaaraShippuden" and key~="NarutoBase") or reduced or t<0 then return nil end
+ return {key=key,kind=kind,t=t,weight=0,returning=0,strike=0,other=0,air=0,squat=0,reach=0,reduced=reduced}
+end
+function S.hurt(t:number,strength:number,die:boolean,banish:boolean,reduced:boolean):(number,number,number,number)
+]====]},
+{[====[ for i,rig in ipairs(copies) do
+  local sign=if i==1 then 1 else -1
+  local lift=table.clone(s.act);lift.kind="lift";lift.weight=ramp(q,.27,.53)*(1-ramp(q,.68,.85));lift.squat=pulse(q,.25,.19);lift.reach=ramp(q,.24,.4)*(1-ramp(q,.58,.72))
+  local grip=s.base.Position+m.side*sign*.30*rig.scale+V(0,rig.scale*.84,0)
+  lift.goal=grip;lift.goalLeft=grip+m.dir*.22*rig.scale;lift.goalRight=grip-m.dir*.22*rig.scale
+  local distance=(1.70-.28*pulse(q,.45,.26))*rig.scale
+  F.pose(rig,facing(m.src+m.side*distance*sign,-m.side*sign),clock+i*.51,0,0,0,nil,lift)
+  S.fade(rig.model,math.max(1-ramp(q,.08,.19),ramp(q,.69,.91)))
+ end
+]====],[====[ for i,rig in ipairs(copies) do
+  local sign=if i==1 then 1 else -1
+  local lift=table.clone(s.act);lift.kind="lift";lift.weight=ramp(q,.27,.53)*(1-ramp(q,.68,.85));lift.squat=pulse(q,.25,.19);lift.reach=ramp(q,.24,.4)*(1-ramp(q,.58,.72))
+  if m.key=="NarutoBase" then
+   lift.weight=ramp(lift.t,.14,.39)*(1-ramp(lift.t,.58,.75))
+   lift.squat=pulse(lift.t,.37,.20)
+   lift.reach=ramp(lift.t,.23,.42)*(1-ramp(lift.t,.54,.68))
+  end
+  local grip=s.base.Position+m.side*sign*.30*rig.scale+V(0,rig.scale*.84,0)
+  lift.goal=grip;lift.goalLeft=grip+m.dir*.22*rig.scale;lift.goalRight=grip-m.dir*.22*rig.scale
+  local distance=if m.key=="NarutoBase" then 1.18*rig.scale else (1.70-.28*pulse(q,.45,.26))*rig.scale
+  F.pose(rig,facing(m.src+m.side*distance*sign,-m.side*sign),clock+i*.51,0,0,0,nil,lift)
+  S.fade(rig.model,math.max(1-ramp(q,.08,.19),ramp(q,.69,.91)))
+ end
+]====]}
+}},
+{name="Cabelos",old=787994254,new=3680398330,edits={
+{[====[-- v136: malhas esculpidas e texturizadas em um pacote separado. A orientação
+-- é medida por marcadores do próprio GLB após a importação, não adivinhada.
+local finishData:{[string]:{center:Vector3,size:Vector3}}={
+ GaaraShippuden={center=V(-0.004208,2.373397,0.018622),size=V(0.891584,0.716296,0.897040)},
+ GaaraFerido={center=V(-0.004208,2.385097,0.018622),size=V(0.891584,0.739696,0.897040)},
+ GaaraGuerra={center=V(-0.004208,2.373397,0.018622),size=V(0.891584,0.716296,0.897040)},
+]====],[====[-- v136: malhas esculpidas e texturizadas em um pacote separado. A orientação
+-- é medida por marcadores do próprio GLB após a importação, não adivinhada.
+local finishData:{[string]:{center:Vector3,size:Vector3}}={
+ NarutoBase={center=V(-0.008124,2.550937,-0.031704),size=V(1.091672,0.659040,0.996592)},
+ NarutoKurama1={center=V(-0.008124,2.574470,-0.031704),size=V(1.091672,0.698582,0.996592)},
+ NarutoBaryon={center=V(-0.008124,2.580687,-0.031704),size=V(1.091672,0.736091,0.996592)},
+ GaaraShippuden={center=V(-0.004208,2.373397,0.018622),size=V(0.891584,0.716296,0.897040)},
+ GaaraFerido={center=V(-0.004208,2.385097,0.018622),size=V(0.891584,0.739696,0.897040)},
+ GaaraGuerra={center=V(-0.004208,2.373397,0.018622),size=V(0.891584,0.716296,0.897040)},
+]====]},
+{[====[ TsunadeHokage={center=V(-0.002786,1.933184,-0.018453),size=V(0.936257,1.408903,0.898893)},
+ TsunadeGuerra={center=V(-0.002786,1.933184,-0.018453),size=V(0.936257,1.408903,0.898893)},
+}
+local function finishPack():Instance?
+ return RS:FindFirstChild("AnimeCarssAcabamentoV136") or RS:FindFirstChild("AnimeCarss-Acabamento-v136")
+end
+]====],[====[ TsunadeHokage={center=V(-0.002786,1.933184,-0.018453),size=V(0.936257,1.408903,0.898893)},
+ TsunadeGuerra={center=V(-0.002786,1.933184,-0.018453),size=V(0.936257,1.408903,0.898893)},
+}
+local paintPalette:{[string]:Color3}={
+ SkinSage=Color3.fromHex("cf9d64"),
+ SkinBaryon=Color3.fromHex("c78f5b"),
+ SkinGaara=Color3.fromHex("c29b76"),
+ SkinHaku=Color3.fromHex("c7ac90"),
+ SkinTsunade=Color3.fromHex("c99e74"),
+ SkinChakra=Color3.fromHex("e5b05d"),
+ Ink=Color3.fromHex("201e2a"),
+ Charcoal=Color3.fromHex("292834"),
+ Navy=Color3.fromHex("28374e"),
+ Orange=Color3.fromHex("d46919"),
+ Gold=Color3.fromHex("c9982f"),
+ ChakraGold=Color3.fromHex("e4b647"),
+ Brown=Color3.fromHex("633422"),
+ BaryonRed=Color3.fromHex("b23c28"),
+ Carmine=Color3.fromHex("8b2631"),
+ Wine=Color3.fromHex("722439"),
+ WineLight=Color3.fromHex("8b3448"),
+ Rusted=Color3.fromHex("65303c"),
+ Teal=Color3.fromHex("26716a"),
+ TealDark=Color3.fromHex("254a56"),
+ BlueTeal=Color3.fromHex("2f626c"),
+ Steel=Color3.fromHex("747789"),
+ SteelLight=Color3.fromHex("9297a1"),
+ Slate=Color3.fromHex("58677b"),
+ Olive=Color3.fromHex("78947c"),
+ ArmorBone=Color3.fromHex("afa99d"),
+ Mauve=Color3.fromHex("4c434b"),
+ WarmCloth=Color3.fromHex("b7a48a"),
+}
+local paintMap:{[string]:string}={
+ ["ffbb8b"]="SkinSage",
+ ["f7b58b"]="SkinBaryon",
+ ["f1c6ad"]="SkinGaara",
+ ["e5b797"]="SkinGaara",
+ ["f5c4a8"]="SkinGaara",
+ ["efbe9b"]="SkinGaara",
+ ["ffdbbd"]="SkinHaku",
+ ["f3cdaf"]="SkinHaku",
+ ["ebd5b3"]="SkinHaku",
+ ["ffd3b3"]="SkinTsunade",
+ ["ffdab5"]="SkinTsunade",
+ ["ffd6b1"]="SkinTsunade",
+ ["fff3a0"]="SkinChakra",
+ ["171521"]="Ink",
+ ["242432"]="Charcoal",
+ ["2d364a"]="Navy",
+ ["ef741e"]="Orange",
+ ["ffcf36"]="ChakraGold",
+ ["f4b63c"]="Gold",
+ ["582b20"]="Brown",
+ ["d84b2a"]="BaryonRed",
+ ["b32c27"]="Carmine",
+ ["782136"]="Wine",
+ ["8a2c3b"]="Rusted",
+ ["842b3d"]="Wine",
+ ["9a2f47"]="WineLight",
+ ["187b79"]="Teal",
+ ["117864"]="Teal",
+ ["286d7c"]="BlueTeal",
+ ["155c61"]="TealDark",
+ ["20515e"]="TealDark",
+ ["125b4f"]="TealDark",
+ ["3c3436"]="Mauve",
+ ["9499a9"]="Steel",
+ ["7a7888"]="Slate",
+ ["9195a6"]="Steel",
+ ["989ba9"]="Steel",
+ ["a9b0cb"]="SteelLight",
+ ["68778e"]="Slate",
+ ["3f8056"]="Olive",
+ ["c6b6a4"]="ArmorBone",
+ ["c9d0d9"]="SteelLight",
+}
+local function materialsPack():Instance?
+ return RS:FindFirstChild("AnimeCarssMateriaisV137") or RS:FindFirstChild("AnimeCarss-Materiais-v137")
+end
+local function finishPack():Instance?
+ return RS:FindFirstChild("AnimeCarssAcabamentoV136") or RS:FindFirstChild("AnimeCarss-Acabamento-v136")
+end
+]====]},
+{[====[ end
+ return nil
+end
+local function calibrated(key:string):(MeshPart?,CFrame?)
+ local pack=finishPack()
+ if not pack then return nil,nil end
+ local source=node(pack,"Hair_"..key)
+ local origin=node(pack,"ACW_Origin");local front=node(pack,"ACW_Front")
+ local up=node(pack,"ACW_Up");local right=node(pack,"ACW_Right")
+]====],[====[ end
+ return nil
+end
+local calibratedCache:{[string]:{pack:Instance,source:MeshPart,rotation:CFrame}}={}
+local function calibratedIn(pack:Instance?,key:string):(MeshPart?,CFrame?)
+ if not pack then return nil,nil end
+ local cacheKey=pack.Name..":"..key
+ local cached=calibratedCache[cacheKey]
+ if cached and cached.pack==pack and cached.source:IsDescendantOf(pack) then return cached.source,cached.rotation end
+ local source=node(pack,"Hair_"..key)
+ local origin=node(pack,"ACW_Origin");local front=node(pack,"ACW_Front")
+ local up=node(pack,"ACW_Up");local right=node(pack,"ACW_Right")
+]====]},
+{[====[ -- se o importador refletiu o eixo X.
+ x=y:Cross(z).Unit
+ local correction=CFrame.fromMatrix(Vector3.zero,x,y,z):Inverse()
+ return source,correction
+end
+local function orientedSize(rotation:CFrame,size:Vector3):Vector3
+ -- Se o importador trocou eixos, as dimensões acompanham a correção.
+]====],[====[ -- se o importador refletiu o eixo X.
+ x=y:Cross(z).Unit
+ local correction=CFrame.fromMatrix(Vector3.zero,x,y,z):Inverse()
+ calibratedCache[cacheKey]={pack=pack,source=source,rotation=correction}
+ return source,correction
+end
+local function calibrated(key:string):(MeshPart?,CFrame?)
+ local source,rotation=calibratedIn(materialsPack(),key)
+ if source and rotation then return source,rotation end
+ return calibratedIn(finishPack(),key)
+end
+local function orientedSize(rotation:CFrame,size:Vector3):Vector3
+ -- Se o importador trocou eixos, as dimensões acompanham a correção.
+]====]},
+{[====[ return revised or packPart(key,135) or localParts[key] or packPart(key,134)
+end
+local function sourceVersion(key:string):string
+ if finishData[key] and finishReady(key) then return "v136 calibrado" end
+ if packPart(key,135) then return "v135 importado" end
+ if localParts[key] then return "v135 local" end
+ if packPart(key,134) then return "v134 importado" end
+]====],[====[ return revised or packPart(key,135) or localParts[key] or packPart(key,134)
+end
+local function sourceVersion(key:string):string
+ if finishData[key] and finishReady(key) then
+  local source=calibratedIn(materialsPack(),key)
+  return if source then "v137 calibrado" else "v136 calibrado"
+ end
+ if packPart(key,135) then return "v135 importado" end
+ if localParts[key] then return "v135 local" end
+ if packPart(key,134) then return "v134 importado" end
+]====]},
+{[====[  for _,k in {"ShuBody","ShuHead","ShuLimb","ShuTail","ShuFeet"} do table.insert(flags,if finishReady(k) then "v136" else "nativo") end
+  return table.concat(flags,"|")
+ end
+ return sourceVersion(key).."|"..sourceVersion("HeadRoblox").."|"..sourceVersion("VolumeBisel")
+end
+function H.sourceStatus(key:string):string return revision(key) end
+function H.changed(model:Model):boolean
+]====],[====[  for _,k in {"ShuBody","ShuHead","ShuLimb","ShuTail","ShuFeet"} do table.insert(flags,if finishReady(k) then "v136" else "nativo") end
+  return table.concat(flags,"|")
+ end
+ return sourceVersion(key).."|"..sourceVersion("HeadRoblox").."|"..sourceVersion("VolumeBisel").."|"..(if finishReady("MatInk") then "materiais v137" else "cores nativas")
+end
+function H.sourceStatus(key:string):string return revision(key) end
+function H.changed(model:Model):boolean
+]====]},
+{[====[  end
+ end
+end
+local function replace(p:BasePart,source:MeshPart):()
+ local parent=p.Parent;if not parent then return end
+ local part=source:Clone()
+ if not part then return end
+ part.Name=p.Name;part.CFrame=p.CFrame;part.Size=p.Size
+ -- HeadRoblox/VolumeBisel são geometria neutra. O SurfaceAppearance
+ -- importado parece branco em alguns clientes. A cor pertence à peça original.
+ for _,a in ipairs(part:GetDescendants()) do if a:IsA("SurfaceAppearance") then a:Destroy() end end
+ part.TextureID="";part.Color=p.Color;part.Material=p.Material;part.Transparency=p.Transparency
+ part.Anchored=p.Anchored;part.CanCollide=p.CanCollide;part.CanTouch=p.CanTouch;part.CanQuery=p.CanQuery;part.CastShadow=p.CastShadow
+ for name,value in pairs(p:GetAttributes()) do part:SetAttribute(name,value) end
+ for _,child in ipairs(p:GetChildren()) do
+  if child:IsA("Attachment") then child:Clone().Parent=part end
+ end
+ part.Parent=parent;p:Destroy()
+end
+]====],[====[  end
+ end
+end
+local function colorKey(c:Color3):string
+ return string.format("%02x%02x%02x",math.round(c.R*255),math.round(c.G*255),math.round(c.B*255))
+end
+local function materialName(c:Color3,isHead:boolean):string?
+ local name=paintMap[colorKey(c)]
+ if not name then return nil end
+ if isHead and not name:match("^Skin") then return nil end
+ return (if isHead then "Head" else "Mat")..name
+end
+local function baseColor(c:Color3):Color3
+ local name=paintMap[colorKey(c)]
+ if name then local c=paintPalette[name];return Color3.new(c.R*.93,c.G*.93,c.B*.93) end
+ local h,s,v=c:ToHSV()
+ return Color3.fromHSV(h,s,math.max(0,v*(if v>.65 and s>.12 then .88 else .96)))
+end
+local function replace(p:BasePart,source:MeshPart):()
+ local parent=p.Parent;if not parent then return end
+ local key=materialName(p.Color,p.Name=="Head" or p.Name=="Cabeça")
+ local painted:MeshPart?=nil
+ local rotation:CFrame?=nil
+ if key then painted,rotation=calibratedIn(materialsPack(),key) end
+ local texture=false
+ if painted then
+  texture=painted.TextureID~="" or painted:FindFirstChildWhichIsA("SurfaceAppearance",true)~=nil
+ end
+ local chosen=if painted and rotation and texture then painted else source
+ local turn=if chosen==painted and rotation then rotation else CFrame.identity
+ local part=chosen:Clone()
+ if not part then return end
+ part.Name=p.Name;part.CFrame=p.CFrame*turn;part.Size=orientedSize(turn,p.Size)
+ if chosen==painted and rotation and texture then
+  -- A cor já está na própria textura, como no Sábio. Nunca multiplicar por tint.
+  part.Color=Color3.new(1,1,1)
+  part:SetAttribute("AnimeMaterialV137",key)
+ else
+  -- Fallback neutro sem bug branco; preserva material usando nova paleta.
+  for _,a in ipairs(part:GetDescendants()) do if a:IsA("SurfaceAppearance") then a:Destroy() end end
+  part.TextureID="";part.Color=baseColor(p.Color)
+ end
+ part.Material=p.Material;part.Transparency=p.Transparency
+ part.Anchored=p.Anchored;part.CanCollide=p.CanCollide;part.CanTouch=p.CanTouch;part.CanQuery=p.CanQuery;part.CastShadow=p.CastShadow
+ for name,value in pairs(p:GetAttributes()) do part:SetAttribute(name,value) end
+ for _,child in ipairs(p:GetChildren()) do
+  if child:IsA("Attachment") then local copy=child:Clone();copy.CFrame=turn:Inverse()*child.CFrame;copy.Parent=part end
+ end
+ part.Parent=parent;p:Destroy()
+end
+]====]},
+{[====[  part.CFrame=base*cf(layout.center*scale)*rotation
+  part.Size=orientedSize(rotation,layout.size*scale)
+  part:SetAttribute("AnimeCalibradoV136",true)
+ else
+  part.CFrame=base*cf(vec(record.centro)*scale)*CFrame.Angles(0,math.rad(yaw),0);part.Size=vec(record.size)*scale
+ end
+]====],[====[  part.CFrame=base*cf(layout.center*scale)*rotation
+  part.Size=orientedSize(rotation,layout.size*scale)
+  part:SetAttribute("AnimeCalibradoV136",true)
+  if source:IsDescendantOf(materialsPack() or RS) and materialsPack() then part:SetAttribute("AnimeMaterialV137",key) end
+ else
+  part.CFrame=base*cf(vec(record.centro)*scale)*CFrame.Angles(0,math.rad(yaw),0);part.Size=vec(record.size)*scale
+ end
+]====]},
+{[====[  local j=p:GetAttribute("AnimeJoint")
+  if copy and j=="Hair" and rawHair[p.Name] then p:Destroy()
+  elseif j=="Head" and p.Name=="Head" and head then replace(p,head)
+  elseif core[p.Name] and j~="Head" and j~="Hair" and j~="Mask" and volume and p:IsA("Part") and p.Shape==Enum.PartType.Block then replace(p,volume) end
+ end
+ model:SetAttribute("AnimeHairKey",key);model:SetAttribute("AnimeHairState",style(key));model:SetAttribute("AnimeHairRevision",revision(key))
+end
+]====],[====[  local j=p:GetAttribute("AnimeJoint")
+  if copy and j=="Hair" and rawHair[p.Name] then p:Destroy()
+  elseif j=="Head" and p.Name=="Head" and head then replace(p,head)
+  elseif core[p.Name] and j~="Head" and j~="Hair" and j~="Mask" and volume and p:IsA("Part") and p.Shape==Enum.PartType.Block then replace(p,volume)
+  elseif j~="Hair" and j~="Mask" and p.Material~=Enum.Material.Neon then
+   -- Detalhes nativos conservam identidade; pele e tecido seguem as novas bases.
+   p.Color=baseColor(p.Color)
+  end
+ end
+ model:SetAttribute("AnimeHairKey",key);model:SetAttribute("AnimeHairState",style(key));model:SetAttribute("AnimeHairRevision",revision(key))
+end
+]====]}
+}}
+}
+local function hash(s)
+ local n=0
+ for i=1,#s do n=(n*31+string.byte(s,i))%4294967296 end
+ return n
+end
+local plan={}
+for _,p in ipairs(patches) do
+ local m=root:FindFirstChild(p.name)
+ assert(m and m:IsA("ModuleScript"),"ModuleScript ausente: "..p.name)
+ local source=m.Source:gsub("\r\n","\n")
+ if hash(source)==p.new then print(p.name.." já atualizado")
+ else
+  assert(hash(source)==p.old,"Versão de "..p.name.." diferente da v136. Nada alterado. Não reinstale o cliente; mande a Saída.")
+  local result=source
+  for _,edit in ipairs(p.edits) do
+   local first,last=result:find(edit[1],1,true)
+   assert(first and last and not result:find(edit[1],last+1,true),"Trecho não corresponde: "..p.name)
+   result=result:sub(1,first-1)..edit[2]..result:sub(last+1)
+  end
+  assert(hash(result)==p.new,"Falha na verificação: "..p.name)
+  table.insert(plan,{module=m,before=m.Source,after=result})
+ end
+end
+if #plan==0 then print("[ACW] v137 já instalada.");return end
+local hist=game:GetService("ChangeHistoryService")
+pcall(function() hist:SetWaypoint("Antes v137") end)
+local changed={}
+local ok,err=pcall(function()
+ for _,p in ipairs(plan) do
+  table.insert(changed,p);p.module.Source=p.after
+  assert(hash(p.module.Source:gsub("\r\n","\n"))==hash(p.after))
+ end
+end)
+if not ok then
+ for i=#changed,1,-1 do pcall(function() changed[i].module.Source=changed[i].before end) end
+ error("Patch interrompido; restauração tentada: "..tostring(err))
+end
+pcall(function() hist:SetWaypoint("Depois v137") end)
+print("[ACW V137] Instalado: "..#changed.." módulos. Naruto Base articulado + cores texturizadas. Gaara e Sábio preservados.")

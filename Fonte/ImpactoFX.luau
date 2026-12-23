@@ -14,6 +14,8 @@ local white=Color3.new(1,1,1)
 local mobile=UserInput.TouchEnabled
 type Theme={main:Color3,accent:Color3,dust:Color3,kind:string}
 local function theme(key:string,kind:string):Theme
+ if key=="TeuchiIchiraku" and kind=="support" then return {main=RGB(106,203,255),accent=RGB(231,247,255),dust=RGB(48,99,151),kind="shield"} end
+ if key=="ShikamaruShippuden" and kind=="support" then return {main=RGB(102,77,160),accent=RGB(203,175,246),dust=RGB(49,44,82),kind="shadow"} end
  if kind=="support" then return {main=RGB(68,255,194),accent=RGB(169,255,244),dust=RGB(46,148,180),kind="heal"} end
  if key:sub(1,5)=="Gaara" or key=="Shukaku" or kind=="transform" then
   return {main=RGB(223,156,72),accent=RGB(255,223,149),dust=RGB(143,90,47),kind="sand"}
@@ -56,6 +58,16 @@ function F.frame(f:Feedback,p:Motion.Timeline,key:string,kind:string,t:number,re
  f.bloom.Size=20+14*strength
  f.tone.Enabled=true;f.tone.Contrast=.025+.10*strength;f.tone.Saturation=.05+.12*strength
  f.tone.Brightness=.022*strength;f.tone.TintColor=white:Lerp(s.accent,.07*strength)
+ -- Raikiri: uma única desaturação e claridade no contato; sem alternância
+ -- estroboscópica nem luz em movimento reduzido.
+ if key=="SasukeShippuden" and kind=="attack" then
+  local dt=t-p.contact
+  local flash=C.ramp(dt,-.065,0)*(1-C.ramp(dt,.045,.16))
+  f.tone.Saturation=-.92*flash
+  f.tone.Contrast=.045+.24*flash
+  f.tone.Brightness=(if mobile then .14 else .24)*flash
+  f.tone.TintColor=white
+ end
 end
 local function emitter(parent:BasePart,name:string,color:Color3,other:Color3,dust:boolean,count:number,scale:number)
  local p=Instance.new("ParticleEmitter")

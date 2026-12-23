@@ -128,7 +128,7 @@ for _,entry in entries do
  n+=check(entry,m)
  for _,sign in {-1,1} do
   local base=CFrame.new(4,2,sign*6)*CFrame.Angles(0,if sign==1 then math.pi else 0,0)
-  local rig=F.make(target,entry.id,require("./PosicoesArena").scale*(1+.065*math.max(0,C[entry.id].cost-1)),false)
+  local rig=F.make(target,entry.id,require("./PosicoesArena").troopScale*(1+.065*math.max(0,C[entry.id].cost-1)),false)
   F.pose(rig,base,0,0,0,0)
   local head=rig.skeleton.nodes.Head.items[1].part
   local begin=head.CFrame

@@ -1,8 +1,8 @@
-# Validação individual das 15 formas
+# Validação individual das 27 formas
 
 [Comparativo](../Originais3D/Previas/Elenco.png) · [Vídeo externo](../Originais3D/Previas/Elenco.mp4) · [Instalação](../GUIA.md)
 
-As 14 novas esculturas articuladas adaptam as referências anexadas em estilo Roblox. O Sábio preserva o GLB de origem. Cada link abre uma prancha com sete vistas.
+As 26 esculturas articuladas adaptam as referências anexadas em estilo Roblox. [Prancha das 12 novas](../Originais3D/Previas143/Elenco143.jpg). O Sábio preserva o GLB de origem. Cada link abre uma prancha com sete vistas.
 
 **V** significa Concluído e validado na prova indicada. **I** significa Implementado, aguardando validação visual no Roblox Studio. **NA** significa Não aplicável. A coluna de origem distingue o GLB recebido das adaptações das imagens.
 
@@ -23,6 +23,18 @@ As 14 novas esculturas articuladas adaptam as referências anexadas em estilo Ro
 | Tsunade Hokage | [Tsunade • Hokage](../Originais3D/Previas/Tsunade-Hokage.png) | [GLB](../Originais3D/Malhas/Tsunade-Hokage.glb) | 79 | Imagem | I | Mão na cintura, salto e chute, fissuras temporárias e cura por contato. |
 | Tsunade Guerra Ninja | [Tsunade • Guerra Ninja](../Originais3D/Previas/Tsunade-Guerra_Ninja.png) | [GLB](../Originais3D/Malhas/Tsunade-Guerra_Ninja.glb) | 72 | Imagem | I | Apoio do braço, dois golpes alternados, onda final e cura com energia no braço. |
 | Gaara Shukaku | [Shukaku](../Originais3D/Previas/Shukaku.png) | [GLB](../Originais3D/Malhas/Shukaku.glb) | 153 | Imagem | I | Shukaku com garras assimétricas e cauda. Salto e ondas simultâneas nos dois alvos. A última é maior. |
+| Teuchi no Ichiraku | [Teuchi • Ichiraku Ramen](../Originais3D/Previas143/TeuchiIchiraku.jpg) | [Fonte](../Fonte/ModelosWest143.luau) | 341 | Imagem | I | Restaurante Ichiraku: ramen de escudo e pedra de ataque. |
+| Sasori Marionnette | [Sasori • Hiruko](../Originais3D/Previas143/SasoriMarionnette.jpg) | [Fonte](../Fonte/ModelosWest143.luau) | 283 | Imagem | I | Hiruko; salto, cauda articulada e defesa da marionete. |
+| Killer Bee Shippuden | [Killer Bee • Shippuden](../Originais3D/Previas143/KillerBeeShippuden.jpg) | [Fonte](../Fonte/ModelosWest143.luau) | 207 | Imagem | I | Corpo robusto, espadas e giro de breakdance. |
+| Jiraya Clássico | [Jiraya • Clássico](../Originais3D/Previas143/JirayaClassico.jpg) | [Fonte](../Fonte/ModelosRock143.luau) | 191 | Imagem | I | Três saltos alternados e Rasengan de duas mãos. |
+| Sasuke Shippuden | [Sasuke • Shippuden](../Originais3D/Previas143/SasukeShippuden.jpg) | [Fonte](../Fonte/ModelosRock143.luau) | 305 | Imagem | I | Raikiri com avanço rápido, raios e impacto monocromático. |
+| Tobi  | [Tobi](../Originais3D/Previas143/Tobi.jpg) | [Fonte](../Fonte/ModelosRock143.luau) | 336 | Imagem | I | Máscara espiral, giro do braço e passagem dimensional. |
+| Konan Shippuden | [Konan • Shippuden](../Originais3D/Previas143/KonanShippuden.jpg) | [Fonte](../Fonte/ModelosSky143.luau) | 176 | Imagem | I | Manto da Akatsuki, flor no cabelo e rajada de papel. |
+| Kaguya Otsutsuki | [Kaguya • Ōtsutsuki](../Originais3D/Previas143/KaguyaOtsutsuki.jpg) | [Fonte](../Fonte/ModelosSky143.luau) | 183 | Imagem | I | Levita, cabelo longo e aura verde de buff. |
+| Shikamaru Shippuden | [Shikamaru • Shippuden](../Originais3D/Previas143/ShikamaruShippuden.jpg) | [Fonte](../Fonte/ModelosSky143.luau) | 157 | Imagem | I | Rabo de cabelo, guarda pensativa e possessão sustentada. |
+| Hashirama  | [Hashirama • Senju](../Originais3D/Previas143/Hashirama.jpg) | [Fonte](../Fonte/ModelosDark143.luau) | 246 | Imagem | I | Armadura antiga, raiz pontiaguda e muralha de madeira. |
+| Madara Uchiha | [Madara • Uchiha](../Originais3D/Previas143/MadaraUchiha.jpg) | [Fonte](../Fonte/ModelosDark143.luau) | 249 | Imagem | I | Armadura antiga, mechas longas e jutsu bola de fogo. |
+| Orochimaru  | [Orochimaru • Clássico](../Originais3D/Previas143/Orochimaru.jpg) | [Fonte](../Fonte/ModelosDark143.luau) | 240 | Imagem | I | Túnica clássica, corda roxa e braço serpentiforme. |
 
 ## Critérios por chave
 
@@ -45,6 +57,18 @@ V na coluna GLB cobre a existência do arquivo, malhas e materiais reabertos ext
 | TsunadeHokage | V | I | I | I | I | I | I | I | I | I | I | I | I | I | I | I | I | I |
 | TsunadeGuerra | V | I | I | I | I | I | I | I | I | I | I | I | I | I | I | I | I | I |
 | Shukaku | V | I | I | I | I | I | I | NA | I | I | I | I | NA | I | I | I | I | I |
+| TeuchiIchiraku | NA | I | I | I | I | I | I | I | I | I | I | I | NA | I | I | I | I | I |
+| SasoriMarionnette | NA | I | I | I | I | I | I | I | I | I | I | I | NA | I | I | I | I | I |
+| KillerBeeShippuden | NA | I | I | I | I | I | I | I | I | I | I | I | NA | I | I | I | I | I |
+| JirayaClassico | NA | I | I | I | I | I | I | I | I | I | I | I | NA | I | I | I | I | I |
+| SasukeShippuden | NA | I | I | I | I | I | I | I | I | I | I | I | NA | I | I | I | I | I |
+| Tobi | NA | I | I | I | I | I | I | I | I | I | I | I | NA | I | I | I | I | I |
+| KonanShippuden | NA | I | I | I | I | I | I | I | I | I | I | I | NA | I | I | I | I | I |
+| KaguyaOtsutsuki | NA | I | I | I | I | I | I | I | I | I | I | I | NA | I | I | I | I | I |
+| ShikamaruShippuden | NA | I | I | I | I | I | I | I | I | I | I | I | NA | I | I | I | I | I |
+| Hashirama | NA | I | I | I | I | I | I | I | I | I | I | I | NA | I | I | I | I | I |
+| MadaraUchiha | NA | I | I | I | I | I | I | I | I | I | I | I | NA | I | I | I | I | I |
+| Orochimaru | NA | I | I | I | I | I | I | I | I | I | I | I | NA | I | I | I | I | I |
 
 As sete vistas usam as malhas do R6 ou peças avaliadas no Lune, em iluminação e projeção externas. O vídeo compara movimentos em tempo normalizado. A translucidez dos efeitos é aproximada. Não representa o tempo de jogo, a iluminação de um mapa, alvos reais nem o enquadramento cinematográfico do cliente. A placa do Sábio pode reaparecer se EditableMesh não estiver disponível e o modelo não tiver sido importado. Siga o [guia](../GUIA.md).
 

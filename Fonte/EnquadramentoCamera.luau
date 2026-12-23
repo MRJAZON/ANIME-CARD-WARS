@@ -103,9 +103,31 @@ end
 -- (Avatares.envelope): cabelo, chapéu e cartas que passem desse topo mínimo também ficam dentro da área.
 function E.strategicPoints(center:Vector3,half:number,halfDepth:number,rival:Duelist,outline:{Vector3}?):{Vector3}
  local points:{Vector3}={}
- for _,x in ipairs({-half,half}) do for _,z in ipairs({-halfDepth,halfDepth}) do
-  table.insert(points,center+V(x,.25,z));table.insert(points,center+V(x,P.height,z))
+ local rim=halfDepth+.25*P.scale
+ for _,x in ipairs({-half,half}) do for _,z in ipairs({-rim,rim}) do
+  table.insert(points,center+V(x,-1.56,z));table.insert(points,center+V(x,P.top,z))
  end end
+ -- Enquadra a ocupação real das casas, não uma parede imaginária na extremidade
+ -- da mesa. Volumes superiores só estão sobre casas/vegetação.
+ local bands=math.max(1,math.floor(half*2/P.spacing+.5))
+ for band=1,bands do for side=1,2 do for row=1,2 do for depth=1,3 do
+  local x,z=P.offset(row,depth,side)
+  local base=center+V((band-(bands+1)/2)*P.spacing+x,P.top,z)
+  for _,dx in ipairs({-2.30,2.30}) do for _,dz in ipairs({-2.05,2.05}) do
+   table.insert(points,base+V(dx,P.height-P.top,dz))
+  end end
+ end end end end
+ -- Os ornamentos altos dos oito biomas ficam nas faixas laterais,
+ -- nos dois pontos de composição (z≈7 e 15), não na borda extrema.
+ -- Envelope conservador medido na arte v139 (até 5,91 studs).
+ for band=1,bands do
+  local wx=(band-(bands+1)/2)*P.spacing
+  for _,side in ipairs({-1,1}) do for _,edge in ipairs({-1,1}) do
+   for _,x in ipairs({7.6,11.45}) do for _,z in ipairs({4.9,9.5,12.2,18.15}) do
+    table.insert(points,center+V(wx+edge*x,6.0,side*z))
+   end end
+  end end
+ end
  local top=math.max(6.3,rival.height+.35)
  local halfAvatar=math.max(2.8,rival.width*.5)
  for _,x in ipairs({-halfAvatar,halfAvatar}) do table.insert(points,center+V(x,top,-halfDepth-rival.gap)) end
@@ -114,14 +136,62 @@ function E.strategicPoints(center:Vector3,half:number,halfDepth:number,rival:Due
 end
 -- Visão estratégica: mesa e rival entre a linha dos retratos e a barra de ações, ajustados pelas duas bordas.
 function E.strategyFront(half:number,viewport:Vector2):Vector3
- -- A visão por setor conserva a inclinação mais alta para separar as profundidades.
- if half>16 and half<24 then return V(0,.43,1) end
- if half<14 or half>16 then return V(0,.56,1) end
- local wide=math.clamp((viewport.X/math.max(viewport.Y,1)-1.78)/.38,0,1)
- return V(0,.43-.15*wide,1)
+ -- Inclinação superior separa as três profundidades, sem trocar de FOV nem
+ -- alterar as câmeras de inspeção/ataque. Em vertical, a largura já limita
+ -- o enquadramento, portanto a elevação pode aumentar sem reduzir o tabuleiro.
+ local aspect=viewport.X/math.max(viewport.Y,1)
+ local bands=math.max(1,math.floor(half*2/P.spacing+.5))
+ local slope=if bands==1 then .98 elseif bands==2 then .76 else .94
+ return V(0,slope+.12*math.clamp((1.25-aspect)/.65,0,1),1)
 end
-function E.strategic(center:Vector3,half:number,halfDepth:number,rival:Duelist,viewport:Vector2,inset:number,outline:{Vector3}?):(CFrame,Vector3)
- return E.fitEdges(E.strategicPoints(center,half,halfDepth,rival,outline),E.strategyFront(half,viewport),viewport,42,E.strategicArea(viewport,inset),.97)
+-- Regiões do HUD que continuam ocupadas fora da faixa central. Não são
+-- retângulos vazios permanentes: conserve toda a largura quando a mesa
+-- projetada está abaixo dos botões. Coordenadas da ScreenGui, com margem.
+local blockers={{.010,.096,.129,.295},{.113,.096,.214,.146},{.890,.096,.990,.249}}
+local function strategicClear(pose:CFrame,points:{Vector3},viewport:Vector2,inset:number):boolean
+ local sy=math.tan(math.rad(21));local sx=sy*math.max(.15,viewport.X/math.max(viewport.Y,1))
+ local inner=math.max(1,viewport.Y-inset)
+ for _,point in ipairs(points) do
+  local q=pose:PointToObjectSpace(point);local depth=-q.Z
+  if depth<.1 then return false end
+  local x=.5+q.X/(depth*sx*2)
+  local y=(viewport.Y*(.5-q.Y/(depth*sy*2))-inset)/inner
+  for _,b in ipairs(blockers) do
+   if x>b[1] and x<b[3] and y>b[2] and y<b[4] then return false end
+  end
+ end
+ return true
+end
+function E.strategic(center:Vector3,half:number,halfDepth:number,rival:Duelist,viewport:Vector2,inset:number,outline:{Vector3}?):(CFrame,Vector3,Area)
+ local points=E.strategicPoints(center,half,halfDepth,rival,outline)
+ local front=E.strategyFront(half,viewport)
+ local broad=E.strategicArea(viewport,inset)
+ local checks=points
+ local initial,middle=E.fitEdges(points,front,viewport,42,broad,.97)
+ if strategicClear(initial,checks,viewport,inset) then return initial,middle,broad end
+ -- As bordas da área livre impõem só as margens necessárias. Experimenta
+ -- primeiro o topo largo e depois combinações simétricas, escolhe a menor
+ -- distância axial válida. Cálculo somente quando troca resolução/faixa.
+ local best,bestCenter,bestArea=initial,middle,broad
+ local bestDistance=math.huge
+ local height=math.max(1,viewport.Y);local inner=math.max(1,height-inset)
+ for _,left in ipairs({.036,.06,.08,.10,.132}) do
+  for _,top in ipairs({.096,.112,.134,.151,.180,.214,.250,.296}) do
+   local area={left=left,right=1-left,top=(inset+top*inner)/height,bottom=broad.bottom}
+   local pose,mid=E.fitEdges(points,front,viewport,42,area,.97)
+   local dist=(pose.Position-center):Dot(front.Unit)
+   if dist<bestDistance and strategicClear(pose,checks,viewport,inset) then
+    best,bestCenter,bestArea=pose,mid,area;bestDistance=dist
+   end
+  end
+ end
+ -- A combinação .132/.151 nunca intersecta os blocos acima, e a parte
+ -- superior também fica abaixo da linha de retratos.
+ if bestDistance==math.huge then
+  bestArea={left=.132,right=.868,top=(inset+.151*inner)/height,bottom=broad.bottom}
+  best,bestCenter=E.fitEdges(points,front,viewport,42,bestArea,.97)
+ end
+ return best,bestCenter,bestArea
 end
 -- Grupos (tropa inteira, objeto de decoração) que ficariam entre a câmera e o modelo enquadrado:
 -- algum vértice dentro do quadro e mais perto que o vértice mais próximo do modelo, ou alguma peça
